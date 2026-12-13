@@ -29,9 +29,12 @@ import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.AcUnit
 import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.BusinessCenter
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.MarkEmailRead
+import androidx.compose.material.icons.outlined.MeetingRoom
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Policy
@@ -66,6 +69,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
 import com.example.data.local.StoredSessionState
+import com.example.domain.model.HostStatus
 import com.example.domain.model.MatchFilter
 import com.example.domain.model.UserProfile
 import com.example.domain.model.UserSettingsPreferences
@@ -91,6 +95,9 @@ fun ProfileAndSettingsTab(
     onEditProfile: () -> Unit,
     onOpenEmailVerification: () -> Unit,
     onUpdateSettings: (UserSettingsPreferences) -> Unit,
+    onOpenBiometricCenter: () -> Unit,
+    onOpenAgencyHub: () -> Unit,
+    onOpenVoiceRooms: () -> Unit,
     onOpenWallet: () -> Unit,
     onOpenBlockedUsers: () -> Unit,
     onOpenModeratorPanel: () -> Unit,
@@ -232,11 +239,25 @@ fun ProfileAndSettingsTab(
                     }
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     ProfileStatusBadge(
                         text = if (profile.emailVerified) "E-posta doğrulandı" else "E-posta doğrulanmadı",
                         verified = profile.emailVerified
                     )
+                    if (profile.biometricVerified) {
+                        ProfileStatusBadge(text = "Biyometrik Doğrulandı", verified = true)
+                    }
+                    if (profile.voiceVerified) {
+                        ProfileStatusBadge(text = "Ses Doğrulandı", verified = true)
+                    }
+                    if (profile.hostStatus == HostStatus.APPROVED) {
+                        ProfileStatusBadge(text = "Onaylı Yayıncı", verified = true)
+                    } else if (profile.hostStatus == HostStatus.PENDING) {
+                        ProfileStatusBadge(text = "Ajans Başvurusu Bekliyor", verified = false)
+                    }
                     if (profile.phoneVerified) {
                         ProfileStatusBadge(text = "Telefon doğrulandı", verified = true)
                     }
@@ -262,7 +283,7 @@ fun ProfileAndSettingsTab(
             }
         }
 
-        // Cüzdan, VIP ve Moderatör Paneli
+        // Biyometri, Ajans, Sesli Odalar, Cüzdan ve Moderatör Paneli
         Surface(
             color = MaterialTheme.colorScheme.surface,
             shape = RoundedCornerShape(16.dp),
@@ -273,9 +294,31 @@ fun ProfileAndSettingsTab(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("Üyelik ve yönetim", style = MaterialTheme.typography.titleMedium)
+                Text("Üyelik, biyometri ve ajans", style = MaterialTheme.typography.titleMedium)
                 KarsimaSecondaryButton(
-                    text = "Jeton cüzdanı ve VIP (${wallet.coinBalance} jeton)",
+                    text = if (profile.biometricVerified) {
+                        "Biyometrik Doğrulama Merkezi (Onaylı)"
+                    } else {
+                        "Biyometrik Doğrulama Merkezi"
+                    },
+                    leadingIcon = Icons.Outlined.Fingerprint,
+                    onClick = onOpenBiometricCenter,
+                    testTag = "settings_biometric_button"
+                )
+                KarsimaSecondaryButton(
+                    text = "Ajanslar ve Yayıncı Merkezi (${wallet.diamondBalance} Elmas)",
+                    leadingIcon = Icons.Outlined.BusinessCenter,
+                    onClick = onOpenAgencyHub,
+                    testTag = "settings_agency_button"
+                )
+                KarsimaSecondaryButton(
+                    text = "Canlı Sesli Odalar",
+                    leadingIcon = Icons.Outlined.MeetingRoom,
+                    onClick = onOpenVoiceRooms,
+                    testTag = "settings_voice_rooms_button"
+                )
+                KarsimaSecondaryButton(
+                    text = "Jeton cüzdanı ve VIP (${wallet.coinBalance} jeton • ${wallet.diamondBalance} elmas)",
                     leadingIcon = Icons.Outlined.WorkspacePremium,
                     onClick = onOpenWallet,
                     testTag = "settings_wallet_button"
@@ -328,11 +371,25 @@ fun ProfileAndSettingsTab(
                     testTag = "switch_block_screenshots"
                 )
                 SettingSwitchRow(
-                    title = "Otomatik görüntü güvenlik denetimi",
-                    subtitle = "Uygunsuz kare tespitinde görüşmeyi otomatik sonlandırır",
+                    title = "Otomatik ses güvenlik denetimi",
+                    subtitle = "Uygunsuz ses veya hakaret tespitinde görüşmeyi sonlandırır",
                     checked = settings.autoSafetyModerationEnabled,
                     onCheckedChange = { onUpdateSettings(settings.copy(autoSafetyModerationEnabled = it)) },
                     testTag = "switch_auto_safety"
+                )
+                SettingSwitchRow(
+                    title = "Biyometrik uygulama kilidi",
+                    subtitle = "Joyo açılışında cihaz biyometrisi (parmak izi / yüz) ister",
+                    checked = settings.biometricAppLockEnabled,
+                    onCheckedChange = { onUpdateSettings(settings.copy(biometricAppLockEnabled = it)) },
+                    testTag = "switch_biometric_lock"
+                )
+                SettingSwitchRow(
+                    title = "Gürültü engelleme (HD Ses)",
+                    subtitle = "Sesli görüşme ve odalarda arka plan gürültüsünü filtreler",
+                    checked = settings.voiceNoiseSuppressionEnabled,
+                    onCheckedChange = { onUpdateSettings(settings.copy(voiceNoiseSuppressionEnabled = it)) },
+                    testTag = "switch_noise_suppression"
                 )
                 SettingSwitchRow(
                     title = "Arkadaşlık isteği bildirimleri",
@@ -373,7 +430,7 @@ fun ProfileAndSettingsTab(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = "Kamera: ${if (cameraGranted) "Açık" else "Kapalı"} • Mikrofon: ${if (micGranted) "Açık" else "Kapalı"}",
+                    text = "Mikrofon (sesli sohbet): ${if (micGranted) "Açık" else "Kapalı"} • Kamera (yalnızca biyometrik selfie): ${if (cameraGranted) "Açık" else "İsteğe bağlı"}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

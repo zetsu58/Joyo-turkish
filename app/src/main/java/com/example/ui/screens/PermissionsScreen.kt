@@ -27,9 +27,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -60,26 +60,19 @@ fun PermissionsScreen(
 ) {
     val context = LocalContext.current
 
-    fun checkPermissionsGranted(): Pair<Boolean, Boolean> {
-        val cam = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+    fun checkMicGranted(): Boolean =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED
-        val mic = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
-            PackageManager.PERMISSION_GRANTED
-        return cam to mic
-    }
 
-    var cameraGranted by remember { mutableStateOf(checkPermissionsGranted().first) }
-    var micGranted by remember { mutableStateOf(checkPermissionsGranted().second) }
+    var micGranted by remember { mutableStateOf(checkMicGranted()) }
     var wasDeniedAfterPrompt by remember { mutableStateOf(false) }
 
     val launcher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestMultiplePermissions()
-    ) { result ->
-        val cam = result[Manifest.permission.CAMERA] == true || checkPermissionsGranted().first
-        val mic = result[Manifest.permission.RECORD_AUDIO] == true || checkPermissionsGranted().second
-        cameraGranted = cam
-        micGranted = mic
-        if (cam && mic) {
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val ok = granted || checkMicGranted()
+        micGranted = ok
+        if (ok) {
             wasDeniedAfterPrompt = false
             onContinue()
         } else {
@@ -104,7 +97,7 @@ fun PermissionsScreen(
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 Text(
-                    text = "Kamera ve mikrofon izni",
+                    text = "Mikrofon ve sesli doğrulama izni",
                     style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.onBackground
                 )
@@ -125,21 +118,21 @@ fun PermissionsScreen(
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
                         PermissionStatusRow(
-                            icon = Icons.Outlined.Videocam,
-                            title = "Kamera",
-                            description = "Görüntülü eşleşmelerde kendini göstermek için",
-                            granted = cameraGranted
+                            icon = Icons.Outlined.Mic,
+                            title = "Mikrofon (Zorunlu)",
+                            description = "1-1 sesli eşleşmelerde ve çok kişili sesli odalarda konuşabilmek için",
+                            granted = micGranted
                         )
                         PermissionStatusRow(
-                            icon = Icons.Outlined.Mic,
-                            title = "Mikrofon",
-                            description = "Sesli ve görüntülü sohbet edebilmek için",
-                            granted = micGranted
+                            icon = Icons.Outlined.Fingerprint,
+                            title = "Biyometrik doğrulama (İsteğe bağlı)",
+                            description = "Ajans başvurusu ve yayıncı rozeti için yalnızca doğrulama anında istenir",
+                            granted = true
                         )
                     }
                 }
 
-                if (wasDeniedAfterPrompt && (!cameraGranted || !micGranted)) {
+                if (wasDeniedAfterPrompt && !micGranted) {
                     KarsimaMessageBanner(
                         message = stringResource(R.string.permission_denied_message),
                         isError = true,
@@ -151,7 +144,7 @@ fun PermissionsScreen(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Spacer(modifier = Modifier.height(16.dp))
 
-                if (cameraGranted && micGranted) {
+                if (micGranted) {
                     KarsimaPrimaryButton(
                         text = stringResource(R.string.action_continue),
                         onClick = onContinue,
@@ -160,14 +153,7 @@ fun PermissionsScreen(
                 } else {
                     KarsimaPrimaryButton(
                         text = stringResource(R.string.action_allow_permissions),
-                        onClick = {
-                            launcher.launch(
-                                arrayOf(
-                                    Manifest.permission.CAMERA,
-                                    Manifest.permission.RECORD_AUDIO
-                                )
-                            )
-                        },
+                        onClick = { launcher.launch(Manifest.permission.RECORD_AUDIO) },
                         testTag = "request_permissions_button"
                     )
                     if (wasDeniedAfterPrompt) {
@@ -227,7 +213,7 @@ private fun PermissionStatusRow(
         if (granted) {
             Icon(
                 imageVector = Icons.Outlined.CheckCircle,
-                contentDescription = "İzin verildi",
+                contentDescription = "Hazır",
                 tint = KarsimaSuccess,
                 modifier = Modifier.size(22.dp)
             )

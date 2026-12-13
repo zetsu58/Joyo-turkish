@@ -14,6 +14,7 @@ import com.example.domain.model.GenderFilter
 import com.example.domain.model.MatchFilter
 import com.example.domain.model.SessionTokens
 import com.example.domain.model.UserSettingsPreferences
+import com.example.domain.model.VoiceVibe
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -46,7 +47,8 @@ class SessionDataStore(private val context: Context) {
     val settingsFlow: Flow<UserSettingsPreferences> = context.sessionDataStore.data.map { prefs ->
         UserSettingsPreferences(
             defaultFilter = MatchFilter(
-                mode = CallMode.fromNameOrDefault(prefs[KEY_FILTER_MODE]),
+                mode = CallMode.AUDIO,
+                vibe = VoiceVibe.entries.firstOrNull { it.name == prefs[KEY_FILTER_VIBE] } ?: VoiceVibe.SERBEST,
                 genderFilter = GenderFilter.entries.firstOrNull { it.name == prefs[KEY_FILTER_GENDER] } ?: GenderFilter.ALL,
                 country = prefs[KEY_FILTER_COUNTRY] ?: "Hepsi",
                 city = prefs[KEY_FILTER_CITY] ?: "Hepsi",
@@ -58,7 +60,9 @@ class SessionDataStore(private val context: Context) {
             notificationsMessages = prefs[KEY_NOTIF_MESSAGES] ?: true,
             notificationsFriendOnline = prefs[KEY_NOTIF_FRIEND_ONLINE] ?: false,
             blockScreenshotsInCall = prefs[KEY_BLOCK_SCREENSHOTS] ?: true,
-            autoSafetyModerationEnabled = prefs[KEY_AUTO_SAFETY] ?: true
+            autoSafetyModerationEnabled = prefs[KEY_AUTO_SAFETY] ?: true,
+            biometricAppLockEnabled = prefs[KEY_BIOMETRIC_LOCK] ?: false,
+            voiceNoiseSuppressionEnabled = prefs[KEY_NOISE_SUPPRESSION] ?: true
         )
     }
 
@@ -91,7 +95,8 @@ class SessionDataStore(private val context: Context) {
 
     suspend fun saveSettings(settings: UserSettingsPreferences) {
         context.sessionDataStore.edit { prefs ->
-            prefs[KEY_FILTER_MODE] = settings.defaultFilter.mode.name
+            prefs[KEY_FILTER_MODE] = CallMode.AUDIO.name
+            prefs[KEY_FILTER_VIBE] = settings.defaultFilter.vibe.name
             prefs[KEY_FILTER_GENDER] = settings.defaultFilter.genderFilter.name
             prefs[KEY_FILTER_COUNTRY] = settings.defaultFilter.country
             prefs[KEY_FILTER_CITY] = settings.defaultFilter.city
@@ -103,6 +108,8 @@ class SessionDataStore(private val context: Context) {
             prefs[KEY_NOTIF_FRIEND_ONLINE] = settings.notificationsFriendOnline
             prefs[KEY_BLOCK_SCREENSHOTS] = settings.blockScreenshotsInCall
             prefs[KEY_AUTO_SAFETY] = settings.autoSafetyModerationEnabled
+            prefs[KEY_BIOMETRIC_LOCK] = settings.biometricAppLockEnabled
+            prefs[KEY_NOISE_SUPPRESSION] = settings.voiceNoiseSuppressionEnabled
         }
     }
 
@@ -124,6 +131,7 @@ class SessionDataStore(private val context: Context) {
         val KEY_ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
 
         val KEY_FILTER_MODE = stringPreferencesKey("filter_mode")
+        val KEY_FILTER_VIBE = stringPreferencesKey("filter_vibe")
         val KEY_FILTER_GENDER = stringPreferencesKey("filter_gender")
         val KEY_FILTER_COUNTRY = stringPreferencesKey("filter_country")
         val KEY_FILTER_CITY = stringPreferencesKey("filter_city")
@@ -135,5 +143,7 @@ class SessionDataStore(private val context: Context) {
         val KEY_NOTIF_FRIEND_ONLINE = booleanPreferencesKey("notif_friend_online")
         val KEY_BLOCK_SCREENSHOTS = booleanPreferencesKey("block_screenshots")
         val KEY_AUTO_SAFETY = booleanPreferencesKey("auto_safety")
+        val KEY_BIOMETRIC_LOCK = booleanPreferencesKey("biometric_lock")
+        val KEY_NOISE_SUPPRESSION = booleanPreferencesKey("voice_noise_suppression")
     }
 }

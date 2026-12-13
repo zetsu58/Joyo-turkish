@@ -2,61 +2,61 @@ package com.example.safety
 
 import com.example.domain.model.ReportReason
 
-enum class FrameSafetyVerdict {
+enum class AudioSafetyVerdict {
     SAFE,
     WARNING,
     VIOLATION_INAPPROPRIATE,
     VIOLATION_UNDERAGE_RISK
 }
 
-data class FrameInspectionResult(
-    val verdict: FrameSafetyVerdict,
+data class AudioInspectionResult(
+    val verdict: AudioSafetyVerdict,
     val confidence: Float,
     val reasonTr: String? = null,
     val shouldForceEndCall: Boolean = false
 )
 
 /**
- * Adım 6: Otomatik Görüntü Denetimi ve Güvenli Metin Temizleyici
- * Görüşme sırasındaki kare örneklerini değerlendirir; eşik aşılırsa görüşmeyi keser.
- * Üretim ortamında üçüncü taraf / sunucu tarafı sınıflandırıcıya (ör. Hive / Cloud Vision) bağlanır.
+ * Sesli Güvenlik Denetimi ve Metin Temizleyici (Somatch / Xena Sesli Güvenlik Modeli)
+ * Ses akışındaki taciz/müstehcenlik veya reşit olmayan riski skorlarını değerlendirir;
+ * eşik aşılırsa sesli görüşmeyi otomatik sonlandırır.
  */
 object SafetyModerator {
     const val MAX_IN_CALL_CHAT_LENGTH = 500
     const val MAX_DIRECT_MESSAGE_LENGTH = 1000
     private const val VIOLATION_THRESHOLD = 0.80f
 
-    fun evaluateFrameSample(
-        nsfwScore: Float,
+    fun evaluateAudioSample(
+        abuseAudioScore: Float,
         underageRiskScore: Float
-    ): FrameInspectionResult {
+    ): AudioInspectionResult {
         if (underageRiskScore >= 0.65f) {
-            return FrameInspectionResult(
-                verdict = FrameSafetyVerdict.VIOLATION_UNDERAGE_RISK,
+            return AudioInspectionResult(
+                verdict = AudioSafetyVerdict.VIOLATION_UNDERAGE_RISK,
                 confidence = underageRiskScore,
-                reasonTr = "Güvenlik denetimi: Reşit olmayan kişi riski algılandı. Görüşme sonlandırıldı.",
+                reasonTr = "Ses güvenlik denetimi: Reşit olmayan kişi riski algılandı. Sesli görüşme sonlandırıldı.",
                 shouldForceEndCall = true
             )
         }
-        if (nsfwScore >= VIOLATION_THRESHOLD) {
-            return FrameInspectionResult(
-                verdict = FrameSafetyVerdict.VIOLATION_INAPPROPRIATE,
-                confidence = nsfwScore,
-                reasonTr = "Güvenlik denetimi: Uygunsuz görüntü eşiği aşıldı. Görüşme sonlandırıldı.",
+        if (abuseAudioScore >= VIOLATION_THRESHOLD) {
+            return AudioInspectionResult(
+                verdict = AudioSafetyVerdict.VIOLATION_INAPPROPRIATE,
+                confidence = abuseAudioScore,
+                reasonTr = "Ses güvenlik denetimi: Uygunsuz ses veya hakaret eşiği aşıldı. Görüşme sonlandırıldı.",
                 shouldForceEndCall = true
             )
         }
-        if (nsfwScore >= 0.55f) {
-            return FrameInspectionResult(
-                verdict = FrameSafetyVerdict.WARNING,
-                confidence = nsfwScore,
-                reasonTr = "Uyarı: Görüntü kurallarına dikkat edin.",
+        if (abuseAudioScore >= 0.55f) {
+            return AudioInspectionResult(
+                verdict = AudioSafetyVerdict.WARNING,
+                confidence = abuseAudioScore,
+                reasonTr = "Uyarı: Sesli topluluk kurallarına dikkat edin.",
                 shouldForceEndCall = false
             )
         }
-        return FrameInspectionResult(
-            verdict = FrameSafetyVerdict.SAFE,
-            confidence = 1f - maxOf(nsfwScore, underageRiskScore),
+        return AudioInspectionResult(
+            verdict = AudioSafetyVerdict.SAFE,
+            confidence = 1f - maxOf(abuseAudioScore, underageRiskScore),
             shouldForceEndCall = false
         )
     }
@@ -72,9 +72,9 @@ object SafetyModerator {
         return if (stripped.length > maxLength) stripped.substring(0, maxLength) else stripped
     }
 
-    fun mappedReportReasonForSafetyViolation(verdict: FrameSafetyVerdict): ReportReason? = when (verdict) {
-        FrameSafetyVerdict.VIOLATION_UNDERAGE_RISK -> ReportReason.UNDERAGE_SUSPICION
-        FrameSafetyVerdict.VIOLATION_INAPPROPRIATE -> ReportReason.INAPPROPRIATE_VIDEO
+    fun mappedReportReasonForSafetyViolation(verdict: AudioSafetyVerdict): ReportReason? = when (verdict) {
+        AudioSafetyVerdict.VIOLATION_UNDERAGE_RISK -> ReportReason.UNDERAGE_SUSPICION
+        AudioSafetyVerdict.VIOLATION_INAPPROPRIATE -> ReportReason.INAPPROPRIATE_AUDIO
         else -> null
     }
 }

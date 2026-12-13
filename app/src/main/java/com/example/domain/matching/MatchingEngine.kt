@@ -146,6 +146,8 @@ object MatchingEngine {
     ): Int {
         var score = 0
         if (candidate.profile.phoneVerified) score += 25
+        if (candidate.profile.biometricVerified) score += 20
+        if (candidate.profile.voiceVerified) score += 10
         if (candidate.isVip) score += 20
         val sharedInterests = requester.interests.intersect(candidate.profile.interests.toSet()).size
         score += sharedInterests * 8

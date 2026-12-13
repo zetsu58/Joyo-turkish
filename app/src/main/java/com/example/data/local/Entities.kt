@@ -31,6 +31,10 @@ data class UserEntity(
     val emailVerified: Boolean = false,
     val phoneVerified: Boolean = false,
     val phoneNumberMasked: String? = null,
+    val biometricVerified: Boolean = false,
+    val voiceVerified: Boolean = false,
+    val agencyId: String? = null,
+    val hostStatus: String = "NONE",
     val kvkkAcceptedAtMillis: Long = 0L,
     val status: String = "ACTIVE",
     val deletionScheduledAtMillis: Long? = null,
@@ -98,6 +102,114 @@ data class SessionEntity(
     val updatedAtMillis: Long
 )
 
+@Entity(tableName = "biometric_profiles")
+data class BiometricProfileEntity(
+    @PrimaryKey val userId: String,
+    val deviceBiometricPassed: Boolean = false,
+    val voiceprintHash: String? = null,
+    val livenessSelfieUri: String? = null,
+    val verifiedAtMillis: Long? = null
+)
+
+@Entity(
+    tableName = "agencies",
+    indices = [Index(value = ["inviteCode"], unique = true)]
+)
+data class AgencyEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val inviteCode: String,
+    val ownerId: String,
+    val city: String,
+    val description: String,
+    val commissionPercent: Int,
+    val totalDiamondsEarned: Long = 0L,
+    val isVerifiedAgency: Boolean = false,
+    val createdAtMillis: Long
+)
+
+@Entity(
+    tableName = "host_applications",
+    indices = [
+        Index(value = ["userId", "createdAtMillis"]),
+        Index(value = ["agencyId", "status"])
+    ]
+)
+data class HostApplicationEntity(
+    @PrimaryKey val id: String,
+    val userId: String,
+    val agencyId: String,
+    val specialty: String,
+    val pitch: String,
+    val biometricVerifiedAtApply: Boolean,
+    val status: String, // PENDING, APPROVED, REJECTED
+    val reviewerNote: String? = null,
+    val reviewedBy: String? = null,
+    val createdAtMillis: Long
+)
+
+@Entity(
+    tableName = "diamond_payouts",
+    indices = [Index(value = ["userId", "createdAtMillis"])]
+)
+data class DiamondPayoutEntity(
+    @PrimaryKey val id: String,
+    val userId: String,
+    val agencyId: String?,
+    val grossDiamonds: Long,
+    val agencyCommissionDiamonds: Long,
+    val netDiamonds: Long,
+    val ibanMasked: String,
+    val status: String, // PENDING_REVIEW, APPROVED
+    val createdAtMillis: Long
+)
+
+@Entity(
+    tableName = "voice_rooms",
+    indices = [Index(value = ["category", "createdAtMillis"])]
+)
+data class VoiceRoomEntity(
+    @PrimaryKey val id: String,
+    val title: String,
+    val topic: String,
+    val category: String,
+    val hostId: String,
+    val agencyName: String? = null,
+    val listenerCount: Int = 1,
+    val isSimulatedRoom: Boolean = false,
+    val isActive: Boolean = true,
+    val createdAtMillis: Long
+)
+
+@Entity(
+    tableName = "voice_room_seats",
+    primaryKeys = ["roomId", "seatIndex"]
+)
+data class VoiceRoomSeatEntity(
+    val roomId: String,
+    val seatIndex: Int,
+    val occupantId: String? = null,
+    val occupantUsername: String? = null,
+    val occupantAvatarUri: String? = null,
+    val isHostSeat: Boolean = false,
+    val isMuted: Boolean = false,
+    val isLocked: Boolean = false,
+    val isVerifiedBiometric: Boolean = false
+)
+
+@Entity(
+    tableName = "voice_room_messages",
+    indices = [Index(value = ["roomId", "createdAtMillis"])]
+)
+data class VoiceRoomMessageEntity(
+    @PrimaryKey val id: String,
+    val roomId: String,
+    val senderUsername: String,
+    val text: String,
+    val isGiftSystem: Boolean = false,
+    val createdAtMillis: Long
+)
+
 @Entity(
     tableName = "reports",
     indices = [
@@ -143,7 +255,7 @@ data class FriendshipEntity(
     val userA: String,
     val userB: String,
     val requesterId: String,
-    val status: String, // PENDING, ACCEPTED, DECLINED
+    val status: String,
     val createdAtMillis: Long
 )
 
@@ -215,7 +327,7 @@ data class ModerationActionEntity(
     primaryKeys = ["identifierType", "identifierValue"]
 )
 data class BannedIdentifierEntity(
-    val identifierType: String, // EMAIL, DEVICE
+    val identifierType: String,
     val identifierValue: String,
     val reason: String,
     val createdAtMillis: Long
@@ -225,6 +337,7 @@ data class BannedIdentifierEntity(
 data class WalletEntity(
     @PrimaryKey val userId: String,
     val coinBalance: Long = 0L,
+    val diamondBalance: Long = 0L,
     val isVip: Boolean = false,
     val vipExpiresAtMillis: Long? = null,
     val updatedAtMillis: Long = 0L

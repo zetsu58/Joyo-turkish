@@ -31,17 +31,19 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bolt
-import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.outlined.BusinessCenter
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.FilterList
+import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.Flag
 import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.MeetingRoom
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Verified
-import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -54,9 +56,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.RangeSlider
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -73,12 +72,12 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.example.domain.model.CallMode
 import com.example.domain.model.GenderFilter
 import com.example.domain.model.LocationCatalog
 import com.example.domain.model.MatchFilter
 import com.example.domain.model.ReportReason
 import com.example.domain.model.UserProfile
+import com.example.domain.model.VoiceVibe
 import com.example.domain.model.WalletSummary
 import com.example.ui.components.KarsimaInfoCallout
 import com.example.ui.components.KarsimaMessageBanner
@@ -88,17 +87,21 @@ import com.example.ui.state.JoyoFeatureUiState
 import com.example.ui.theme.KarsimaSuccess
 import com.example.ui.theme.KarsimaSuccessContainer
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun HomeMatchTab(
     profile: UserProfile,
     joyoState: JoyoFeatureUiState,
     onlineCount: Int,
+    liveRoomsCount: Int,
     unreadNotificationsCount: Int,
     wallet: WalletSummary,
-    onSelectMode: (CallMode) -> Unit,
+    onSelectVibe: (VoiceVibe) -> Unit,
     onUpdateFilter: (MatchFilter) -> Unit,
     onStartMatch: () -> Unit,
+    onOpenVoiceRooms: () -> Unit,
+    onOpenBiometricCenter: () -> Unit,
+    onOpenAgencyHub: () -> Unit,
     onOpenWallet: () -> Unit,
     onOpenNotifications: () -> Unit,
     modifier: Modifier = Modifier
@@ -111,9 +114,9 @@ fun HomeMatchTab(
             .widthIn(max = 600.dp)
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 24.dp, vertical = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Üst durum satırı: Joyo marka, çevrimiçi sayısı, jeton & bildirim
+        // Üst durum satırı: Joyo Sesli, çevrimiçi sayısı, jeton/elmas & bildirim
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -121,7 +124,7 @@ fun HomeMatchTab(
         ) {
             Column {
                 Text(
-                    text = "Joyo",
+                    text = "Joyo Sesli",
                     style = MaterialTheme.typography.headlineMedium,
                     color = MaterialTheme.colorScheme.onBackground
                 )
@@ -135,7 +138,7 @@ fun HomeMatchTab(
                             .background(KarsimaSuccess, CircleShape)
                     )
                     Text(
-                        text = "$onlineCount kişi çevrimiçi",
+                        text = "$onlineCount kişi seste • $liveRoomsCount canlı oda",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.testTag("home_online_count")
@@ -163,12 +166,12 @@ fun HomeMatchTab(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.WorkspacePremium,
-                            contentDescription = "Jeton cüzdanı ve VIP",
+                            contentDescription = "Jeton, elmas ve VIP",
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
-                            text = "${wallet.coinBalance} Jeton" + if (wallet.isVip) " • VIP" else "",
+                            text = "${wallet.coinBalance} Jeton",
                             style = MaterialTheme.typography.labelLarge
                         )
                     }
@@ -211,7 +214,122 @@ fun HomeMatchTab(
             )
         }
 
-        // Mod Seçimi: Görüntülü / Sesli
+        // Biyometrik Rozet & Ajans Kayıt Hızlı Kartları
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Surface(
+                onClick = onOpenBiometricCenter,
+                color = if (profile.biometricVerified) KarsimaSuccessContainer else MaterialTheme.colorScheme.surface,
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 68.dp)
+                    .testTag("home_biometric_card")
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Fingerprint,
+                        contentDescription = "Biyometrik doğrulama",
+                        tint = if (profile.biometricVerified) KarsimaSuccess else MaterialTheme.colorScheme.primary
+                    )
+                    Column {
+                        Text(
+                            text = if (profile.biometricVerified) "Biyometrik Onaylı" else "Biyometrik Doğrula",
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                        Text(
+                            text = if (profile.voiceVerified) "Ses imzası aktif" else "Ses & yüz rozeti al",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            Surface(
+                onClick = onOpenAgencyHub,
+                color = MaterialTheme.colorScheme.surface,
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 68.dp)
+                    .testTag("home_agency_card")
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.BusinessCenter,
+                        contentDescription = "Ajansa kayıt ve yayıncı paneli",
+                        tint = MaterialTheme.colorScheme.secondary
+                    )
+                    Column {
+                        Text(
+                            text = "Ajans & Yayıncı",
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                        Text(
+                            text = profile.hostStatus.labelTr,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+
+        // Sesli Oda Keşfi (Xena / Somatch Tarzı)
+        Surface(
+            onClick = onOpenVoiceRooms,
+            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("home_open_voice_rooms_card")
+        ) {
+            Row(
+                modifier = Modifier.padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.MeetingRoom,
+                        contentDescription = "Canlı sesli odalar",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(28.dp)
+                    )
+                    Column {
+                        Text(
+                            text = "Sesli Sohbet Odaları ($liveRoomsCount aktif)",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text(
+                            text = "8 kişilik mikrofon koltuklarına otur, canlı sohbet et ve yayıncılara hediye gönder.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        }
+
+        // Somatch Tarzı Sesli Vibe Seçimi & Filtre
         Surface(
             color = MaterialTheme.colorScheme.surface,
             shape = RoundedCornerShape(16.dp),
@@ -220,57 +338,38 @@ fun HomeMatchTab(
         ) {
             Column(
                 modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "Sohbet modu",
+                    text = "Sesli sohbet atmosferi (Somatch modu)",
                     style = MaterialTheme.typography.titleMedium
                 )
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    SegmentedButton(
-                        selected = joyoState.activeFilter.mode == CallMode.VIDEO,
-                        onClick = { onSelectMode(CallMode.VIDEO) },
-                        shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Outlined.Videocam,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        },
-                        modifier = Modifier.testTag("mode_video_button")
-                    ) {
-                        Text("Görüntülü")
-                    }
-                    SegmentedButton(
-                        selected = joyoState.activeFilter.mode == CallMode.AUDIO,
-                        onClick = { onSelectMode(CallMode.AUDIO) },
-                        shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Outlined.Call,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        },
-                        modifier = Modifier.testTag("mode_audio_button")
-                    ) {
-                        Text("Sesli")
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    VoiceVibe.entries.forEach { vibe ->
+                        FilterChip(
+                            selected = joyoState.activeFilter.vibe == vibe,
+                            onClick = { onSelectVibe(vibe) },
+                            label = { Text(vibe.labelTr) },
+                            modifier = Modifier.testTag("vibe_chip_${vibe.name.lowercase()}")
+                        )
                     }
                 }
+                Text(
+                    text = joyoState.activeFilter.vibe.subtitleTr,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
 
-                // Aktif filtre özeti + Filtre butonu
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Aktif filtreler",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                        Text("Aktif sesli filtreler", style = MaterialTheme.typography.labelLarge)
                         val f = joyoState.activeFilter
                         Text(
                             text = "${f.genderFilter.labelTr} • ${f.country} / ${f.city} • ${f.minAge}-${f.maxAge} yaş",
@@ -285,11 +384,7 @@ fun HomeMatchTab(
                             .heightIn(min = 48.dp)
                             .testTag("home_open_filter_button")
                     ) {
-                        Icon(
-                            imageVector = Icons.Outlined.FilterList,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
+                        Icon(Icons.Outlined.FilterList, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text("Filtrele")
                     }
@@ -297,20 +392,17 @@ fun HomeMatchTab(
             }
         }
 
-        // Rozet / öncelik veya test kuyruğu bilgilendirmesi
         KarsimaInfoCallout(
-            title = "Kafede yan masadaki sohbet hissi",
+            title = "Yalnızca sesli, güvenli topluluk",
             body = buildString {
-                if (profile.phoneVerified) {
-                    append("Doğrulanmış rozetinle eşleşme önceliğin aktif. ")
+                if (profile.biometricVerified) {
+                    append("Biyometrik rozetinle eşleşme önceliğin aktif. ")
                 }
-                append("Engellediğin veya şikayet ettiğin kişiler bir daha karşına çıkmaz. Şu an yerel test kuyruğu etkin (canlı WebRTC/TURN sunucusu bağlı değil).")
+                append("Kamera açılmaz; tüm eşleşmeler 1-1 sesli veya çoklu sesli odalarda gerçekleşir. Şu an yerel test kuyruğu etkin (canlı WebRTC/TURN sunucusu bağlı değil).")
             }
         )
 
-        Spacer(modifier = Modifier.height(4.dp))
-
-        // Tek elle erişim için alt yarıda büyük "Eşleş" CTA butonu
+        // Büyük "Sesli Eşleş" CTA butonu
         Button(
             onClick = onStartMatch,
             enabled = joyoState.rateLimitSecondsLeft == 0L,
@@ -325,17 +417,13 @@ fun HomeMatchTab(
                 .testTag("home_match_button")
         ) {
             Icon(
-                imageVector = Icons.Outlined.Bolt,
+                imageVector = Icons.Outlined.Mic,
                 contentDescription = null,
                 modifier = Modifier.size(26.dp)
             )
             Spacer(modifier = Modifier.width(10.dp))
             Text(
-                text = if (joyoState.activeFilter.mode == CallMode.VIDEO) {
-                    "Görüntülü eşleş"
-                } else {
-                    "Sesli eşleş"
-                },
+                text = "Sesli eşleş",
                 style = MaterialTheme.typography.titleLarge
             )
         }
@@ -398,7 +486,7 @@ fun MatchFilterBottomSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text("Eşleşme filtreleri", style = MaterialTheme.typography.titleLarge)
+                Text("Sesli eşleşme filtreleri", style = MaterialTheme.typography.titleLarge)
                 IconButton(onClick = onDismiss) {
                     Icon(Icons.Outlined.Close, contentDescription = "Kapat")
                 }
@@ -481,9 +569,7 @@ fun MatchFilterBottomSheet(
                             style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.weight(1f)
                         )
-                        TextButton(onClick = onOpenWallet) {
-                            Text("VIP'e bak")
-                        }
+                        TextButton(onClick = onOpenWallet) { Text("VIP'e bak") }
                     }
                 }
             }
@@ -512,7 +598,7 @@ fun MatchFilterBottomSheet(
 @Composable
 fun SearchingOverlayScreen(
     elapsedSeconds: Int,
-    mode: CallMode,
+    vibe: VoiceVibe,
     showRelaxSuggestion: Boolean,
     relaxNotice: String?,
     onRelaxFilters: () -> Unit,
@@ -567,12 +653,8 @@ fun SearchingOverlayScreen(
                             .background(MaterialTheme.colorScheme.primary, CircleShape)
                     ) {
                         Icon(
-                            imageVector = if (mode == CallMode.VIDEO) {
-                                Icons.Outlined.Videocam
-                            } else {
-                                Icons.Outlined.GraphicEq
-                            },
-                            contentDescription = "Eşleşme aranıyor",
+                            imageVector = Icons.Outlined.GraphicEq,
+                            contentDescription = "Sesli eşleşme aranıyor",
                             tint = MaterialTheme.colorScheme.onPrimary,
                             modifier = Modifier.size(40.dp)
                         )
@@ -580,13 +662,13 @@ fun SearchingOverlayScreen(
                 }
 
                 Text(
-                    text = "Biri aranıyor…",
+                    text = "Sesli eşleşme aranıyor…",
                     style = MaterialTheme.typography.headlineMedium,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.testTag("searching_title")
                 )
                 Text(
-                    text = "${mode.labelTr} sohbet kuyruğundasın • ${elapsedSeconds} sn",
+                    text = "${vibe.labelTr} kuyruğundasın • ${elapsedSeconds} sn",
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
@@ -666,19 +748,19 @@ fun CallEndedScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = "Görüşme sona erdi",
+                    text = "Sesli görüşme sona erdi",
                     style = MaterialTheme.typography.headlineMedium,
                     modifier = Modifier.testTag("call_ended_title")
                 )
                 Text(
-                    text = "@${peer.username} (${peer.city}, ${peer.country}) ile sohbet tamamlandı.",
+                    text = "@${peer.username} (${peer.city}, ${peer.country}) ile sesli sohbet tamamlandı.",
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
                 )
                 if (endReason == "RECONNECT_TIMEOUT") {
                     KarsimaMessageBanner(
-                        message = "Bağlantı 10 saniye içinde yeniden kurulamadı.",
+                        message = "Ses bağlantısı 10 saniye içinde yeniden kurulamadı.",
                         isError = true
                     )
                 }
@@ -703,7 +785,7 @@ fun CallEndedScreen(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Text("@${peer.username}", style = MaterialTheme.typography.titleMedium)
-                                if (peer.phoneVerified) {
+                                if (peer.phoneVerified || peer.biometricVerified) {
                                     Icon(
                                         imageVector = Icons.Outlined.Verified,
                                         contentDescription = "Doğrulanmış hesap",
@@ -724,7 +806,7 @@ fun CallEndedScreen(
                 }
 
                 KarsimaPrimaryButton(
-                    text = "Yeniden eşleş",
+                    text = "Yeniden sesli eşleş",
                     leadingIcon = Icons.Outlined.Refresh,
                     onClick = onMatchAgain,
                     testTag = "call_ended_rematch_button"

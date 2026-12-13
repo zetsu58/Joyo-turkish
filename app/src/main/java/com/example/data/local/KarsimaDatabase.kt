@@ -12,6 +12,13 @@ import androidx.room.RoomDatabase
         UserInterestCrossRef::class,
         VerificationCodeEntity::class,
         SessionEntity::class,
+        BiometricProfileEntity::class,
+        AgencyEntity::class,
+        HostApplicationEntity::class,
+        DiamondPayoutEntity::class,
+        VoiceRoomEntity::class,
+        VoiceRoomSeatEntity::class,
+        VoiceRoomMessageEntity::class,
         ReportEntity::class,
         BlockEntity::class,
         FriendshipEntity::class,
@@ -24,7 +31,7 @@ import androidx.room.RoomDatabase
         TransactionEntity::class,
         NotificationEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class KarsimaDatabase : RoomDatabase() {

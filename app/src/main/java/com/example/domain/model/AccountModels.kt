@@ -24,6 +24,18 @@ enum class AccountStatus(val labelTr: String) {
     }
 }
 
+enum class HostStatus(val labelTr: String) {
+    NONE("Başvurmadı"),
+    PENDING("Ajans incelemesinde"),
+    APPROVED("Onaylı Yayıncı"),
+    REJECTED("Reddedildi");
+
+    companion object {
+        fun fromNameOrDefault(raw: String?): HostStatus =
+            entries.firstOrNull { it.name == raw } ?: NONE
+    }
+}
+
 data class UserProfile(
     val id: String,
     val email: String,
@@ -38,6 +50,10 @@ data class UserProfile(
     val emailVerified: Boolean = false,
     val phoneVerified: Boolean = false,
     val phoneNumberMasked: String? = null,
+    val biometricVerified: Boolean = false,
+    val voiceVerified: Boolean = false,
+    val agencyId: String? = null,
+    val hostStatus: HostStatus = HostStatus.NONE,
     val kvkkAcceptedAtMillis: Long = 0L,
     val status: AccountStatus = AccountStatus.ACTIVE,
     val deletionScheduledAtMillis: Long? = null,

@@ -3,19 +3,46 @@ package com.example
 import android.app.Activity
 import android.os.Bundle
 import android.view.WindowManager
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Fingerprint
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.security.BiometricAuthHelper
+import com.example.ui.components.KarsimaMessageBanner
+import com.example.ui.components.KarsimaPrimaryButton
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.EmailVerificationScreen
 import com.example.ui.screens.MainShellScreen
@@ -28,7 +55,7 @@ import com.example.ui.state.JoyoViewModel
 import com.example.ui.state.MatchFlowStage
 import com.example.ui.theme.KarsimaTheme
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -168,8 +195,17 @@ fun KarsimaApp(
                     val joyoState by joyoViewModel.uiState.collectAsStateWithLifecycle()
                     val settings by joyoViewModel.settings.collectAsStateWithLifecycle()
 
-                    // Görüşme sırasında ekran görüntüsü / ekran kaydı engelleme (FLAG_SECURE)
-                    val shouldSecureScreen = joyoState.stage == MatchFlowStage.IN_CALL &&
+                    var isBiometricSessionUnlocked by remember(user.id) { mutableStateOf(false) }
+
+                    LaunchedEffect(settings.biometricAppLockEnabled) {
+                        if (!settings.biometricAppLockEnabled) {
+                            isBiometricSessionUnlocked = true
+                        }
+                    }
+
+                    // Sesli görüşme veya oda sırasında ekran kaydı / görüntüsü koruması (FLAG_SECURE)
+                    val shouldSecureScreen = (joyoState.stage == MatchFlowStage.IN_CALL ||
+                        joyoState.activeVoiceRoomId != null) &&
                         settings.blockScreenshotsInCall
                     DisposableEffect(shouldSecureScreen) {
                         val activity = context as? Activity
@@ -183,24 +219,117 @@ fun KarsimaApp(
                         }
                     }
 
-                    MainShellScreen(
-                        profile = user,
-                        sessionState = sessionState,
-                        uiState = uiState,
-                        joyoViewModel = joyoViewModel,
-                        onEditProfile = {
-                            isEditingExistingProfile = true
-                            viewModel.navigateTo(AppStep.PROFILE_SETUP)
-                        },
-                        onOpenEmailVerification = {
-                            viewModel.resendEmailCode()
-                            viewModel.navigateTo(AppStep.EMAIL_VERIFY)
-                        },
-                        onRefreshSessionToken = viewModel::refreshSessionToken,
-                        onFreezeAccount = viewModel::freezeAccount,
-                        onDeleteAccount = viewModel::requestAccountDeletion,
-                        onLogout = viewModel::logout
+                    if (settings.biometricAppLockEnabled && !isBiometricSessionUnlocked) {
+                        BiometricAppLockGate(
+                            username = user.username,
+                            onUnlocked = { isBiometricSessionUnlocked = true },
+                            onLogout = viewModel::logout
+                        )
+                    } else {
+                        MainShellScreen(
+                            profile = user,
+                            sessionState = sessionState,
+                            uiState = uiState,
+                            joyoViewModel = joyoViewModel,
+                            onEditProfile = {
+                                isEditingExistingProfile = true
+                                viewModel.navigateTo(AppStep.PROFILE_SETUP)
+                            },
+                            onOpenEmailVerification = {
+                                viewModel.resendEmailCode()
+                                viewModel.navigateTo(AppStep.EMAIL_VERIFY)
+                            },
+                            onRefreshSessionToken = viewModel::refreshSessionToken,
+                            onFreezeAccount = viewModel::freezeAccount,
+                            onDeleteAccount = viewModel::requestAccountDeletion,
+                            onLogout = viewModel::logout
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BiometricAppLockGate(
+    username: String,
+    onUnlocked: () -> Unit,
+    onLogout: () -> Unit
+) {
+    val context = LocalContext.current
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    Surface(
+        color = MaterialTheme.colorScheme.background,
+        modifier = Modifier.fillMaxSize()
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                modifier = Modifier.widthIn(max = 420.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(88.dp)
+                        .background(MaterialTheme.colorScheme.primaryContainer, CircleShape)
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Fingerprint,
+                        contentDescription = "Biyometrik kilit",
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(44.dp)
                     )
+                }
+                Text(
+                    text = "Joyo Biyometrik Kilit",
+                    style = MaterialTheme.typography.headlineMedium,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = "@$username hesabını açmak için parmak izi, yüz tanıma veya cihaz kilidini doğrula.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+                if (errorMessage != null) {
+                    KarsimaMessageBanner(message = errorMessage!!, isError = true)
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                KarsimaPrimaryButton(
+                    text = "Biyometrik kilidi aç",
+                    leadingIcon = Icons.Outlined.Fingerprint,
+                    onClick = {
+                        val activity = context as? FragmentActivity
+                        if (activity == null) {
+                            onUnlocked()
+                        } else {
+                            val capability = BiometricAuthHelper.checkCapability(context)
+                            if (!capability.isAvailable) {
+                                errorMessage = capability.statusLabelTr
+                                onUnlocked()
+                            } else {
+                                BiometricAuthHelper.authenticate(
+                                    activity = activity,
+                                    title = "Joyo Biyometrik Kilit",
+                                    subtitle = "@$username hesabına erişimi onayla",
+                                    onSuccess = onUnlocked,
+                                    onError = { msg -> errorMessage = msg }
+                                )
+                            }
+                        }
+                    },
+                    testTag = "biometric_lock_unlock_button"
+                )
+                TextButton(onClick = onLogout) {
+                    Text("Hesaptan çıkış yap")
                 }
             }
         }

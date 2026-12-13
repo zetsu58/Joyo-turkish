@@ -1,13 +1,28 @@
 package com.example.domain.model
 
 enum class CallMode(val labelTr: String) {
-    VIDEO("Görüntülü"),
     AUDIO("Sesli");
 
     companion object {
-        fun fromNameOrDefault(raw: String?): CallMode =
-            entries.firstOrNull { it.name == raw } ?: VIDEO
+        fun fromNameOrDefault(raw: String?): CallMode = AUDIO
     }
+}
+
+enum class VoiceVibe(val labelTr: String, val subtitleTr: String) {
+    SERBEST("Serbest Sohbet", "Kafede yan masadaki samimi sohbet"),
+    MUZIK("Müzik & Akustik", "Şarkı önerileri ve akustik muhabbet"),
+    DIL("Dil & Gurbet", "Farklı şehirlerden pratik ve kültür"),
+    DERIN("Gece Muhabbeti", "Sakin tempolu derin sohbetler")
+}
+
+object VoiceIcebreakerCatalog {
+    val prompts: List<String> = listOf(
+        "Bugün seni en çok gülümseten küçük şey neydi?",
+        "Sabah ilk iş kahve mi, çay mı içersin?",
+        "Hayatında bir kez mutlaka gitmek istediğin şehir hangisi?",
+        "Tek bir şarkıyı ömür boyu dinleyecek olsan hangisini seçerdin?",
+        "Çocukken en sevdiğin oyun veya mahalle anısı neydi?"
+    )
 }
 
 enum class GenderFilter(val labelTr: String) {
@@ -23,7 +38,8 @@ enum class GenderFilter(val labelTr: String) {
 }
 
 data class MatchFilter(
-    val mode: CallMode = CallMode.VIDEO,
+    val mode: CallMode = CallMode.AUDIO,
+    val vibe: VoiceVibe = VoiceVibe.SERBEST,
     val genderFilter: GenderFilter = GenderFilter.ALL,
     val country: String = "Hepsi",
     val city: String = "Hepsi",
@@ -34,11 +50,11 @@ data class MatchFilter(
 enum class FilterRelaxLevel(val noticeTr: String?) {
     NONE(null),
     CITY_RELAXED("Şu an yakınında az kişi var. Şehir filtresi genişletildi."),
-    COUNTRY_RELAXED("Daha hızlı eşleşme için ülke filtresi de genişletildi.")
+    COUNTRY_RELAXED("Daha hızlı sesli eşleşme için ülke filtresi de genişletildi.")
 }
 
 enum class ReportReason(val labelTr: String, val isHighPriority: Boolean = false) {
-    INAPPROPRIATE_VIDEO("Uygunsuz görüntü"),
+    INAPPROPRIATE_AUDIO("Uygunsuz ses veya davranış"),
     HARASSMENT("Taciz veya hakaret"),
     SPAM("Spam veya reklam"),
     UNDERAGE_SUSPICION("Reşit olmayan şüphesi", isHighPriority = true),
@@ -60,10 +76,10 @@ enum class ModerationActionType(val labelTr: String) {
     DISMISS("Şikayeti kapat")
 }
 
-enum class ConnectionQuality(val labelTr: String, val resolutionLabel: String) {
-    EXCELLENT("Mükemmel", "720p"),
-    GOOD("İyi", "480p"),
-    WEAK("Zayıf bağlantı (çözünürlük düşürüldü)", "240p"),
+enum class ConnectionQuality(val labelTr: String, val bitrateLabel: String) {
+    EXCELLENT("Mükemmel Ses", "48 kbps HD"),
+    GOOD("İyi Bağlantı", "32 kbps"),
+    WEAK("Zayıf bağlantı (düşük bant ses)", "16 kbps"),
     RECONNECTING("Yeniden bağlanılıyor…", "—")
 }
 
@@ -75,7 +91,7 @@ enum class AudioOutputRoute(val labelTr: String) {
 data class PeerCandidate(
     val profile: UserProfile,
     val filter: MatchFilter,
-    val mode: CallMode,
+    val mode: CallMode = CallMode.AUDIO,
     val reportCountLast24h: Int = 0,
     val totalReports: Int = 0,
     val isOnline: Boolean = true,
@@ -89,7 +105,9 @@ data class ActiveCallSession(
     val peer: UserProfile,
     val peerIsVip: Boolean,
     val peerIsSimulated: Boolean,
-    val mode: CallMode,
+    val mode: CallMode = CallMode.AUDIO,
+    val vibe: VoiceVibe = VoiceVibe.SERBEST,
+    val icebreakerPrompt: String = VoiceIcebreakerCatalog.prompts.first(),
     val isInitiator: Boolean,
     val startedAtMillis: Long,
     val iceServersSummary: List<String> = emptyList()
@@ -102,6 +120,124 @@ data class InCallMessage(
     val text: String,
     val sentAtMillis: Long
 )
+
+// --- Xena / Somatch Tarzı Sesli Odalar ---
+
+enum class VoiceRoomCategory(val labelTr: String) {
+    SOHBET("Sohbet"),
+    MUZIK("Müzik"),
+    TANISMA("Sesli Tanışma"),
+    OYUN("Oyun & Muhabbet"),
+    GURBET("Gurbet & Dil");
+
+    companion object {
+        fun fromNameOrDefault(raw: String?): VoiceRoomCategory =
+            entries.firstOrNull { it.name == raw } ?: SOHBET
+    }
+}
+
+data class VoiceRoomSeat(
+    val seatIndex: Int,
+    val occupantId: String?,
+    val occupantUsername: String?,
+    val occupantAvatarUri: String?,
+    val isHostSeat: Boolean,
+    val isMuted: Boolean,
+    val isLocked: Boolean,
+    val isVerifiedBiometric: Boolean = false
+)
+
+data class VoiceRoomSummary(
+    val id: String,
+    val title: String,
+    val topic: String,
+    val category: VoiceRoomCategory,
+    val hostId: String,
+    val hostUsername: String,
+    val agencyName: String?,
+    val listenerCount: Int,
+    val occupiedSeatsCount: Int,
+    val isSimulatedRoom: Boolean,
+    val isActive: Boolean
+)
+
+data class VoiceRoomMessage(
+    val id: String,
+    val roomId: String,
+    val senderUsername: String,
+    val text: String,
+    val isGiftSystem: Boolean,
+    val createdAtMillis: Long
+)
+
+// --- Biyometrik Doğrulama & Ajans Ekonomisi ---
+
+data class BiometricVerificationStatus(
+    val hardwareAvailable: Boolean,
+    val hardwareStatusLabelTr: String,
+    val deviceBiometricPassed: Boolean,
+    val voiceprintCaptured: Boolean,
+    val livenessSelfieCaptured: Boolean,
+    val voiceprintDigestShort: String?,
+    val verifiedAtMillis: Long?
+) {
+    val isFullyVerified: Boolean
+        get() = deviceBiometricPassed && voiceprintCaptured && livenessSelfieCaptured
+}
+
+data class AgencySummary(
+    val id: String,
+    val name: String,
+    val inviteCode: String,
+    val ownerId: String,
+    val ownerUsername: String,
+    val city: String,
+    val description: String,
+    val commissionPercent: Int,
+    val activeHostsCount: Int,
+    val totalDiamondsEarned: Long,
+    val isVerifiedAgency: Boolean
+)
+
+enum class HostSpecialty(val labelTr: String) {
+    SOHBET_HOSTU("Sesli Sohbet Yayıncısı"),
+    MUZIK_AKUSTIK("Müzik & Akustik Oda Hostu"),
+    DIL_KULTUR("Dil Pratiği & Kültür Moderatörü"),
+    OYUN_YARISMA("Oyun & Bilgi Yarışması Hostu");
+
+    companion object {
+        fun fromNameOrDefault(raw: String?): HostSpecialty =
+            entries.firstOrNull { it.name == raw } ?: SOHBET_HOSTU
+    }
+}
+
+data class HostApplicationItem(
+    val id: String,
+    val userId: String,
+    val username: String,
+    val agencyId: String,
+    val agencyName: String,
+    val specialty: HostSpecialty,
+    val pitch: String,
+    val biometricVerifiedAtApply: Boolean,
+    val status: HostStatus,
+    val reviewerNote: String?,
+    val createdAtMillis: Long
+)
+
+data class DiamondPayoutRequest(
+    val id: String,
+    val userId: String,
+    val agencyId: String?,
+    val grossDiamonds: Long,
+    val agencyCommissionDiamonds: Long,
+    val netDiamonds: Long,
+    val ibanMasked: String,
+    val status: String,
+    val createdAtMillis: Long
+)
+
+// --- Moderasyon & Sosyal & Cüzdan ---
 
 data class ReportItem(
     val id: String,
@@ -176,12 +312,13 @@ data class NotificationItem(
 enum class GiftType(
     val labelTr: String,
     val coinCost: Long,
+    val diamondReward: Long,
     val emoji: String
 ) {
-    COFFEE("Kahve ikramı", 15L, "☕"),
-    CROISSANT("Kruvasan", 30L, "🥐"),
-    SPARK("Sohbet kıvılcımı", 50L, "✨"),
-    VINYL("Plak", 120L, "🎵")
+    COFFEE("Kahve ikramı", 15L, 12L, "☕"),
+    MICROPHONE("Altın Mikrofon", 40L, 32L, "🎙️"),
+    SPARK("Sohbet kıvılcımı", 60L, 48L, "✨"),
+    CROWN("Oda Tacı", 150L, 120L, "👑")
 }
 
 data class CoinPackage(
@@ -198,11 +335,13 @@ object CoinCatalog {
         CoinPackage("pack_750", "750 Jeton", 750L, "229,99 TL")
     )
     const val VIP_MONTHLY_COST_COINS = 250L
+    const val MIN_DIAMOND_PAYOUT = 100L
 }
 
 data class WalletSummary(
     val userId: String,
     val coinBalance: Long,
+    val diamondBalance: Long,
     val isVip: Boolean,
     val vipExpiresAtMillis: Long?
 )
@@ -222,5 +361,7 @@ data class UserSettingsPreferences(
     val notificationsMessages: Boolean = true,
     val notificationsFriendOnline: Boolean = false,
     val blockScreenshotsInCall: Boolean = true,
-    val autoSafetyModerationEnabled: Boolean = true
+    val autoSafetyModerationEnabled: Boolean = true,
+    val biometricAppLockEnabled: Boolean = false,
+    val voiceNoiseSuppressionEnabled: Boolean = true
 )

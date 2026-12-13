@@ -9,8 +9,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
-import androidx.compose.material.icons.outlined.Forum
+import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Group
+import androidx.compose.material.icons.outlined.MeetingRoom
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -42,6 +43,7 @@ import com.example.ui.state.MatchFlowStage
 
 private enum class MainTab(val label: String) {
     MATCH("Eşleş"),
+    ROOMS("Odalar"),
     FRIENDS("Arkadaşlar"),
     MESSAGES("Mesajlar"),
     PROFILE("Profil")
@@ -51,7 +53,9 @@ private enum class ShellSubScreen {
     NONE,
     WALLET,
     MODERATOR,
-    BLOCKED_USERS
+    BLOCKED_USERS,
+    BIOMETRIC,
+    AGENCY
 }
 
 @Composable
@@ -83,18 +87,24 @@ fun MainShellScreen(
     val allReports by joyoViewModel.allReports.collectAsStateWithLifecycle()
     val moderationAudit by joyoViewModel.moderationAudit.collectAsStateWithLifecycle()
 
+    val voiceRooms by joyoViewModel.voiceRooms.collectAsStateWithLifecycle()
+    val agencies by joyoViewModel.agencies.collectAsStateWithLifecycle()
+    val hostApplications by joyoViewModel.hostApplications.collectAsStateWithLifecycle()
+    val diamondPayouts by joyoViewModel.diamondPayouts.collectAsStateWithLifecycle()
+    val biometricStatus by joyoViewModel.biometricStatus.collectAsStateWithLifecycle()
+
     val unreadNotificationsCount = remember(notifications) { notifications.count { !it.isRead } }
     val pendingFriendRequests = remember(friends) {
         friends.count { it.status == FriendshipStatus.PENDING_INCOMING }
     }
     val unreadMessagesCount = remember(friends) { friends.sumOf { it.unreadCount } }
 
-    // Tam ekran arama, görüşme ve görüşme sonu akışı
+    // 1) Tam ekran sesli eşleşme arama / görüşme / görüşme sonu akışı
     when (joyoState.stage) {
         MatchFlowStage.SEARCHING -> {
             SearchingOverlayScreen(
                 elapsedSeconds = joyoState.searchElapsedSeconds,
-                mode = joyoState.activeFilter.mode,
+                vibe = joyoState.activeFilter.vibe,
                 showRelaxSuggestion = joyoState.showRelaxSuggestion,
                 relaxNotice = joyoState.relaxLevel.noticeTr,
                 onRelaxFilters = { joyoViewModel.relaxFiltersNow(profile) },
@@ -113,12 +123,10 @@ fun MainShellScreen(
                     settings = settings,
                     wallet = wallet,
                     onToggleMic = joyoViewModel::toggleMic,
-                    onToggleCamera = joyoViewModel::toggleCamera,
-                    onSwitchCamera = joyoViewModel::switchCameraFacing,
                     onToggleAudioRoute = joyoViewModel::toggleAudioRoute,
                     onCycleConnectionQuality = joyoViewModel::cycleConnectionQualityForTest,
-                    onSimulateReconnectDrop = { joyoViewModel.simulateConnectionDropAndReconnect(profile) },
-                    onTriggerSafetyInspection = joyoViewModel::runSafetyFrameInspection,
+                    onSimulateReconnectDrop = joyoViewModel::simulateConnectionDropAndReconnect,
+                    onTriggerSafetyInspection = joyoViewModel::runSafetyAudioInspection,
                     onSendInCallMessage = { text ->
                         joyoViewModel.sendInCallMessage(text, "@${profile.username}")
                     },
@@ -155,7 +163,50 @@ fun MainShellScreen(
         MatchFlowStage.IDLE -> Unit
     }
 
-    // Tam ekran birebir sohbet ekranı
+    // 2) Aktif Xena/Somatch tarzı çoklu sesli oda ekranı
+    val activeRoomId = joyoState.activeVoiceRoomId
+    if (activeRoomId != null) {
+        val activeRoom = voiceRooms.firstOrNull { it.id == activeRoomId }
+        if (activeRoom != null) {
+            val seats by joyoViewModel.observeRoomSeats(activeRoomId)
+                .collectAsStateWithLifecycle(initialValue = emptyList())
+            val messages by joyoViewModel.observeRoomMessages(activeRoomId)
+                .collectAsStateWithLifecycle(initialValue = emptyList())
+            ActiveVoiceRoomScreen(
+                room = activeRoom,
+                currentUser = profile,
+                seats = seats,
+                messages = messages,
+                wallet = wallet,
+                onTakeOrLeaveSeat = { seatIdx ->
+                    joyoViewModel.takeOrLeaveRoomSeat(activeRoomId, seatIdx)
+                },
+                onToggleSeatMute = { seatIdx ->
+                    joyoViewModel.toggleRoomSeatMute(activeRoomId, seatIdx)
+                },
+                onToggleSeatLock = { seatIdx ->
+                    joyoViewModel.toggleRoomSeatLock(activeRoomId, seatIdx)
+                },
+                onSendMessage = { body ->
+                    joyoViewModel.sendRoomMessage(activeRoomId, profile.username, body)
+                },
+                onSendGiftToSpeaker = { recipientId, recipientName, gift ->
+                    joyoViewModel.sendGiftInVoiceRoom(
+                        roomId = activeRoomId,
+                        senderUsername = profile.username,
+                        recipientId = recipientId,
+                        recipientUsername = recipientName,
+                        gift = gift
+                    )
+                },
+                onLeaveRoom = joyoViewModel::leaveVoiceRoom,
+                modifier = modifier
+            )
+            return
+        }
+    }
+
+    // 3) Tam ekran birebir arkadaş sohbeti ekranı
     val chatPeer = joyoState.activeChatPeer
     if (chatPeer != null) {
         val conversation by joyoViewModel.observeConversation(chatPeer.id)
@@ -165,15 +216,50 @@ fun MainShellScreen(
             peer = chatPeer,
             messages = conversation,
             onSendMessage = { body -> joyoViewModel.sendDirectMessage(chatPeer.id, body) },
-            onCallFriend = { mode -> joyoViewModel.startDirectCallWithFriend(chatPeer, mode) },
+            onCallFriend = { joyoViewModel.startDirectAudioCallWithFriend(chatPeer) },
             onBack = joyoViewModel::closeChat,
             modifier = modifier
         )
         return
     }
 
-    // Tam ekran alt modüller (Cüzdan/VIP, Moderatör Paneli, Engellenenler)
+    // 4) Alt modül ekranları (Biyometrik Merkez, Ajans & Yayıncı, Cüzdan/VIP, Moderatör, Engellenenler)
     when (activeSubScreen) {
+        ShellSubScreen.BIOMETRIC -> {
+            BiometricVerificationScreen(
+                status = biometricStatus,
+                isRecordingVoiceprint = joyoState.isRecordingVoiceprint,
+                lastVoiceRmsPeak = joyoState.lastVoiceRmsPeak,
+                bannerMessage = joyoState.bannerMessage,
+                bannerIsError = joyoState.bannerIsError,
+                onDeviceBiometricPassed = joyoViewModel::markDeviceBiometricPassed,
+                onCaptureVoiceprint = joyoViewModel::captureAndSaveVoiceprint,
+                onSaveLivenessSelfie = joyoViewModel::saveLivenessSelfie,
+                onOpenAgencyHub = { activeSubScreen = ShellSubScreen.AGENCY },
+                onBack = { activeSubScreen = ShellSubScreen.NONE },
+                modifier = modifier
+            )
+            return
+        }
+        ShellSubScreen.AGENCY -> {
+            AgencyHubScreen(
+                currentUser = profile,
+                wallet = wallet,
+                agencies = agencies,
+                applications = hostApplications,
+                payouts = diamondPayouts,
+                bannerMessage = joyoState.bannerMessage,
+                bannerIsError = joyoState.bannerIsError,
+                onOpenBiometricCenter = { activeSubScreen = ShellSubScreen.BIOMETRIC },
+                onApplyToAgency = joyoViewModel::applyToAgency,
+                onCreateAgency = joyoViewModel::createAgency,
+                onReviewApplication = joyoViewModel::reviewHostApplication,
+                onRequestPayout = joyoViewModel::requestDiamondPayout,
+                onBack = { activeSubScreen = ShellSubScreen.NONE },
+                modifier = modifier
+            )
+            return
+        }
         ShellSubScreen.WALLET -> {
             WalletAndVipScreen(
                 wallet = wallet,
@@ -210,7 +296,7 @@ fun MainShellScreen(
         ShellSubScreen.NONE -> Unit
     }
 
-    // Ana 4 sekmeli kabuk (uyarlanabilir NavigationBar / NavigationRail)
+    // 5) Ana 5 sekmeli kabuk (uyarlanabilir NavigationBar / NavigationRail)
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val useRail = maxWidth >= 600.dp
 
@@ -224,19 +310,28 @@ fun MainShellScreen(
                         profile = profile,
                         joyoState = joyoState,
                         onlineCount = onlineCount,
+                        liveRoomsCount = voiceRooms.size,
                         unreadNotificationsCount = unreadNotificationsCount,
                         wallet = wallet,
-                        onSelectMode = joyoViewModel::setCallMode,
+                        onSelectVibe = joyoViewModel::setVoiceVibe,
                         onUpdateFilter = joyoViewModel::updateFilter,
                         onStartMatch = { joyoViewModel.startSearch(profile) },
+                        onOpenVoiceRooms = { activeTab = MainTab.ROOMS },
+                        onOpenBiometricCenter = { activeSubScreen = ShellSubScreen.BIOMETRIC },
+                        onOpenAgencyHub = { activeSubScreen = ShellSubScreen.AGENCY },
                         onOpenWallet = { activeSubScreen = ShellSubScreen.WALLET },
                         onOpenNotifications = { showNotificationsDialog = true }
+                    )
+                    MainTab.ROOMS -> VoiceRoomsLobbyTab(
+                        rooms = voiceRooms,
+                        onEnterRoom = joyoViewModel::enterVoiceRoom,
+                        onCreateRoom = joyoViewModel::createVoiceRoom
                     )
                     MainTab.FRIENDS -> FriendsTab(
                         friends = friends,
                         onRespondRequest = joyoViewModel::respondToFriendRequest,
                         onStartChat = joyoViewModel::openChatWith,
-                        onCallFriend = joyoViewModel::startDirectCallWithFriend
+                        onCallFriend = joyoViewModel::startDirectAudioCallWithFriend
                     )
                     MainTab.MESSAGES -> MessagesTab(
                         friends = friends,
@@ -252,6 +347,9 @@ fun MainShellScreen(
                         onEditProfile = onEditProfile,
                         onOpenEmailVerification = onOpenEmailVerification,
                         onUpdateSettings = joyoViewModel::updateSettings,
+                        onOpenBiometricCenter = { activeSubScreen = ShellSubScreen.BIOMETRIC },
+                        onOpenAgencyHub = { activeSubScreen = ShellSubScreen.AGENCY },
+                        onOpenVoiceRooms = { activeTab = MainTab.ROOMS },
                         onOpenWallet = { activeSubScreen = ShellSubScreen.WALLET },
                         onOpenBlockedUsers = { activeSubScreen = ShellSubScreen.BLOCKED_USERS },
                         onOpenModeratorPanel = { activeSubScreen = ShellSubScreen.MODERATOR },
@@ -275,7 +373,14 @@ fun MainShellScreen(
                         NavigationRailItem(
                             selected = activeTab == tab,
                             onClick = { activeTab = tab },
-                            icon = { TabIconWithBadge(tab, pendingFriendRequests, unreadMessagesCount) },
+                            icon = {
+                                TabIconWithBadge(
+                                    tab = tab,
+                                    liveRoomsCount = voiceRooms.size,
+                                    pendingFriendRequests = pendingFriendRequests,
+                                    unreadMessagesCount = unreadMessagesCount
+                                )
+                            },
                             label = { Text(tab.label) },
                             modifier = Modifier.testTag("nav_tab_${tab.name.lowercase()}")
                         )
@@ -295,7 +400,14 @@ fun MainShellScreen(
                             NavigationBarItem(
                                 selected = activeTab == tab,
                                 onClick = { activeTab = tab },
-                                icon = { TabIconWithBadge(tab, pendingFriendRequests, unreadMessagesCount) },
+                                icon = {
+                                    TabIconWithBadge(
+                                        tab = tab,
+                                        liveRoomsCount = voiceRooms.size,
+                                        pendingFriendRequests = pendingFriendRequests,
+                                        unreadMessagesCount = unreadMessagesCount
+                                    )
+                                },
                                 label = { Text(tab.label) },
                                 modifier = Modifier.testTag("nav_tab_${tab.name.lowercase()}")
                             )
@@ -326,16 +438,19 @@ fun MainShellScreen(
 @Composable
 private fun TabIconWithBadge(
     tab: MainTab,
+    liveRoomsCount: Int,
     pendingFriendRequests: Int,
     unreadMessagesCount: Int
 ) {
     val icon = when (tab) {
-        MainTab.MATCH -> Icons.Outlined.Forum
+        MainTab.MATCH -> Icons.Outlined.GraphicEq
+        MainTab.ROOMS -> Icons.Outlined.MeetingRoom
         MainTab.FRIENDS -> Icons.Outlined.Group
         MainTab.MESSAGES -> Icons.Outlined.ChatBubbleOutline
         MainTab.PROFILE -> Icons.Outlined.Person
     }
     val badgeCount = when (tab) {
+        MainTab.ROOMS -> liveRoomsCount
         MainTab.FRIENDS -> pendingFriendRequests
         MainTab.MESSAGES -> unreadMessagesCount
         else -> 0

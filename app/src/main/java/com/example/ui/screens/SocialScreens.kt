@@ -34,7 +34,6 @@ import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Verified
-import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Icon
@@ -57,7 +56,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
-import com.example.domain.model.CallMode
 import com.example.domain.model.DirectMessage
 import com.example.domain.model.FriendItem
 import com.example.domain.model.FriendshipStatus
@@ -77,7 +75,7 @@ fun FriendsTab(
     friends: List<FriendItem>,
     onRespondRequest: (String, Boolean) -> Unit,
     onStartChat: (UserProfile) -> Unit,
-    onCallFriend: (UserProfile, CallMode) -> Unit,
+    onCallFriend: (UserProfile) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val incoming = remember(friends) { friends.filter { it.status == FriendshipStatus.PENDING_INCOMING } }
@@ -236,20 +234,12 @@ fun FriendsTab(
                             )
                         }
                         IconButton(
-                            onClick = { onCallFriend(item.peer, CallMode.AUDIO) },
+                            onClick = { onCallFriend(item.peer) },
                             modifier = Modifier
                                 .size(48.dp)
                                 .testTag("friend_audio_call_${item.peer.username}")
                         ) {
                             Icon(Icons.Outlined.Call, contentDescription = "Sesli ara")
-                        }
-                        IconButton(
-                            onClick = { onCallFriend(item.peer, CallMode.VIDEO) },
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("friend_video_call_${item.peer.username}")
-                        ) {
-                            Icon(Icons.Outlined.Videocam, contentDescription = "Görüntülü ara")
                         }
                         IconButton(
                             onClick = { onStartChat(item.peer) },
@@ -344,7 +334,7 @@ fun DirectChatScreen(
     peer: UserProfile,
     messages: List<DirectMessage>,
     onSendMessage: (String) -> Unit,
-    onCallFriend: (CallMode) -> Unit,
+    onCallFriend: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -389,16 +379,10 @@ fun DirectChatScreen(
                         )
                     }
                     IconButton(
-                        onClick = { onCallFriend(CallMode.AUDIO) },
+                        onClick = onCallFriend,
                         modifier = Modifier.size(48.dp)
                     ) {
                         Icon(Icons.Outlined.Call, contentDescription = "Sesli ara")
-                    }
-                    IconButton(
-                        onClick = { onCallFriend(CallMode.VIDEO) },
-                        modifier = Modifier.size(48.dp)
-                    ) {
-                        Icon(Icons.Outlined.Videocam, contentDescription = "Görüntülü ara")
                     }
                 }
             }

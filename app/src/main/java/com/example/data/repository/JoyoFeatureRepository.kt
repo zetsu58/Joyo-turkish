@@ -32,6 +32,7 @@ import com.example.domain.model.FriendItem
 import com.example.domain.model.FriendshipStatus
 import com.example.domain.model.Gender
 import com.example.domain.model.GiftType
+import com.example.domain.model.HostStatus
 import com.example.domain.model.MatchFilter
 import com.example.domain.model.ModerationActionType
 import com.example.domain.model.ModerationAuditEntry
@@ -43,6 +44,8 @@ import com.example.domain.model.ReportReason
 import com.example.domain.model.ReportStatus
 import com.example.domain.model.UserProfile
 import com.example.domain.model.UserSettingsPreferences
+import com.example.domain.model.VoiceIcebreakerCatalog
+import com.example.domain.model.VoiceVibe
 import com.example.domain.model.WalletSummary
 import com.example.domain.model.WalletTransaction
 import com.example.safety.SafetyModerator
@@ -176,6 +179,7 @@ class JoyoFeatureRepository(
             WalletSummary(
                 userId = userId,
                 coinBalance = wallet?.coinBalance ?: 0L,
+                diamondBalance = wallet?.diamondBalance ?: 0L,
                 isVip = wallet?.isVip ?: false,
                 vipExpiresAtMillis = wallet?.vipExpiresAtMillis
             )
@@ -383,7 +387,9 @@ class JoyoFeatureRepository(
             peer = best.profile,
             peerIsVip = best.isVip,
             peerIsSimulated = best.isSimulatedLocalPeer,
-            mode = filter.mode,
+            mode = CallMode.AUDIO,
+            vibe = filter.vibe,
+            icebreakerPrompt = VoiceIcebreakerCatalog.prompts.random(),
             isInitiator = true,
             startedAtMillis = now,
             iceServersSummary = listOf(
@@ -419,7 +425,9 @@ class JoyoFeatureRepository(
             peer = friend,
             peerIsVip = false,
             peerIsSimulated = false,
-            mode = mode,
+            mode = CallMode.AUDIO,
+            vibe = VoiceVibe.SERBEST,
+            icebreakerPrompt = VoiceIcebreakerCatalog.prompts.random(),
             isInitiator = true,
             startedAtMillis = now
         )
@@ -783,9 +791,23 @@ class JoyoFeatureRepository(
         val now = clock()
         val updatedSenderBalance = senderWallet.coinBalance - gift.coinCost
         val updatedRecipientBalance = recipientWallet.coinBalance + gift.coinCost
+        val updatedRecipientDiamonds = recipientWallet.diamondBalance + gift.diamondReward
 
         featureDao.upsertWallet(senderWallet.copy(coinBalance = updatedSenderBalance, updatedAtMillis = now))
-        featureDao.upsertWallet(recipientWallet.copy(coinBalance = updatedRecipientBalance, updatedAtMillis = now))
+        featureDao.upsertWallet(
+            recipientWallet.copy(
+                coinBalance = updatedRecipientBalance,
+                diamondBalance = updatedRecipientDiamonds,
+                updatedAtMillis = now
+            )
+        )
+        featureDao.getUserById(recipientId)?.agencyId?.let { agencyId ->
+            featureDao.getAgencyById(agencyId)?.let { agency ->
+                featureDao.upsertAgency(
+                    agency.copy(totalDiamondsEarned = agency.totalDiamondsEarned + gift.diamondReward)
+                )
+            }
+        }
 
         featureDao.insertTransaction(
             TransactionEntity(
@@ -804,8 +826,8 @@ class JoyoFeatureRepository(
                 userId = recipientId,
                 peerId = senderId,
                 type = "GIFT_RECEIVED",
-                amount = gift.coinCost,
-                description = "${gift.emoji} ${gift.labelTr} hediyesi alındı",
+                amount = gift.diamondReward,
+                description = "${gift.emoji} ${gift.labelTr} hediyesinden +${gift.diamondReward} Elmas",
                 createdAtMillis = now
             )
         )
@@ -816,7 +838,13 @@ class JoyoFeatureRepository(
         ensureWalletInitialized(userId)
         val wallet = featureDao.getWallet(userId)!!
         if (wallet.isVip) {
-            return@runCatching WalletSummary(userId, wallet.coinBalance, true, wallet.vipExpiresAtMillis)
+            return@runCatching WalletSummary(
+                userId = userId,
+                coinBalance = wallet.coinBalance,
+                diamondBalance = wallet.diamondBalance,
+                isVip = true,
+                vipExpiresAtMillis = wallet.vipExpiresAtMillis
+            )
         }
         if (wallet.coinBalance < CoinCatalog.VIP_MONTHLY_COST_COINS) {
             throw IllegalStateException("VIP üyelik için ${CoinCatalog.VIP_MONTHLY_COST_COINS} jeton gerekir.")
@@ -841,11 +869,11 @@ class JoyoFeatureRepository(
                 userId = userId,
                 type = "VIP_UPGRADE",
                 amount = -CoinCatalog.VIP_MONTHLY_COST_COINS,
-                description = "30 günlük VIP üyelik (gelişmiş filtreler ve öncelik)",
+                description = "30 günlük VIP üyelik (gelişmiş sesli filtreler ve öncelik)",
                 createdAtMillis = now
             )
         )
-        WalletSummary(userId, newBalance, true, vipExpires)
+        WalletSummary(userId, newBalance, wallet.diamondBalance, true, vipExpires)
     }
 
     private fun orderedPair(u1: String, u2: String): Pair<String, String> =
@@ -873,6 +901,10 @@ class JoyoFeatureRepository(
         emailVerified = emailVerified,
         phoneVerified = phoneVerified,
         phoneNumberMasked = phoneNumberMasked,
+        biometricVerified = biometricVerified,
+        voiceVerified = voiceVerified,
+        agencyId = agencyId,
+        hostStatus = HostStatus.fromNameOrDefault(hostStatus),
         kvkkAcceptedAtMillis = kvkkAcceptedAtMillis,
         status = AccountStatus.fromNameOrDefault(status),
         deletionScheduledAtMillis = deletionScheduledAtMillis,

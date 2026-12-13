@@ -7,16 +7,22 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.local.KarsimaDatabase
 import com.example.data.local.SessionDataStore
 import com.example.data.repository.JoyoFeatureRepository
+import com.example.data.repository.VoiceAgencyRepository
 import com.example.domain.matching.NextSwipeDecision
 import com.example.domain.model.ActiveCallSession
+import com.example.domain.model.AgencySummary
 import com.example.domain.model.AudioOutputRoute
+import com.example.domain.model.BiometricVerificationStatus
 import com.example.domain.model.CallMode
 import com.example.domain.model.CoinPackage
 import com.example.domain.model.ConnectionQuality
+import com.example.domain.model.DiamondPayoutRequest
 import com.example.domain.model.DirectMessage
 import com.example.domain.model.FilterRelaxLevel
 import com.example.domain.model.FriendItem
 import com.example.domain.model.GiftType
+import com.example.domain.model.HostApplicationItem
+import com.example.domain.model.HostSpecialty
 import com.example.domain.model.InCallMessage
 import com.example.domain.model.MatchFilter
 import com.example.domain.model.ModerationActionType
@@ -27,10 +33,17 @@ import com.example.domain.model.ReportItem
 import com.example.domain.model.ReportReason
 import com.example.domain.model.UserProfile
 import com.example.domain.model.UserSettingsPreferences
+import com.example.domain.model.VoiceRoomCategory
+import com.example.domain.model.VoiceRoomMessage
+import com.example.domain.model.VoiceRoomSeat
+import com.example.domain.model.VoiceRoomSummary
+import com.example.domain.model.VoiceVibe
 import com.example.domain.model.WalletSummary
 import com.example.domain.model.WalletTransaction
 import com.example.notifications.JoyoNotificationHelper
 import com.example.safety.SafetyModerator
+import com.example.security.BiometricAuthHelper
+import com.example.security.VoiceprintRecorder
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -38,7 +51,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -62,8 +74,6 @@ data class JoyoFeatureUiState(
     val lastEndedSessionId: String? = null,
     val lastCallEndReason: String? = null,
     val isMicMuted: Boolean = false,
-    val isCameraEnabled: Boolean = true,
-    val useFrontCamera: Boolean = true,
     val audioRoute: AudioOutputRoute = AudioOutputRoute.SPEAKER,
     val connectionQuality: ConnectionQuality = ConnectionQuality.EXCELLENT,
     val reconnectSecondsLeft: Int? = null,
@@ -71,6 +81,9 @@ data class JoyoFeatureUiState(
     val rateLimitSecondsLeft: Long = 0L,
     val safetyWarningBanner: String? = null,
     val activeChatPeer: UserProfile? = null,
+    val activeVoiceRoomId: String? = null,
+    val isRecordingVoiceprint: Boolean = false,
+    val lastVoiceRmsPeak: Float? = null,
     val moderationStats: ModerationStats? = null,
     val searchedUsers: List<UserProfile> = emptyList(),
     val bannerMessage: String? = null,
@@ -79,6 +92,7 @@ data class JoyoFeatureUiState(
 
 class JoyoViewModel(
     private val repository: JoyoFeatureRepository,
+    private val voiceAgencyRepository: VoiceAgencyRepository,
     private val currentUserId: String,
     private val appContext: Context? = null
 ) : ViewModel() {
@@ -105,11 +119,36 @@ class JoyoViewModel(
         .stateIn(
             viewModelScope,
             SharingStarted.WhileSubscribed(5_000L),
-            WalletSummary(currentUserId, 0L, false, null)
+            WalletSummary(currentUserId, 0L, 0L, false, null)
         )
 
     val transactions: StateFlow<List<WalletTransaction>> = repository.observeTransactions(currentUserId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+
+    val voiceRooms: StateFlow<List<VoiceRoomSummary>> = voiceAgencyRepository.observeVoiceRooms()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+
+    val agencies: StateFlow<List<AgencySummary>> = voiceAgencyRepository.observeAgencies()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+
+    val hostApplications: StateFlow<List<HostApplicationItem>> = voiceAgencyRepository.observeHostApplications()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+
+    val diamondPayouts: StateFlow<List<DiamondPayoutRequest>> = voiceAgencyRepository.observeDiamondPayouts(currentUserId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+
+    private val hardwareCap = appContext?.let { BiometricAuthHelper.checkCapability(it) }
+    val biometricStatus: StateFlow<BiometricVerificationStatus> = voiceAgencyRepository
+        .observeBiometricProfile(
+            userId = currentUserId,
+            hardwareAvailable = hardwareCap?.isAvailable ?: false,
+            hardwareLabelTr = hardwareCap?.statusLabelTr ?: "Cihaz biyometrisi kontrol ediliyor"
+        )
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000L),
+            BiometricVerificationStatus(false, "Kontrol ediliyor", false, false, false, null, null)
+        )
 
     val allReports: StateFlow<List<ReportItem>> = repository.observeAllReports()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
@@ -125,6 +164,7 @@ class JoyoViewModel(
         viewModelScope.launch {
             repository.ensureWalletInitialized(currentUserId)
             repository.ensureLocalTestQueueSeeded()
+            voiceAgencyRepository.ensureVoiceAndAgencySeeded()
             settings.collect { prefs ->
                 _uiState.update { state ->
                     if (state.stage == MatchFlowStage.IDLE) {
@@ -140,15 +180,18 @@ class JoyoViewModel(
     }
 
     fun updateFilter(filter: MatchFilter) {
-        _uiState.update { it.copy(activeFilter = filter) }
+        val audioOnlyFilter = filter.copy(mode = CallMode.AUDIO)
+        _uiState.update { it.copy(activeFilter = audioOnlyFilter) }
         viewModelScope.launch {
-            repository.saveSettings(settings.value.copy(defaultFilter = filter), currentUserId)
+            repository.saveSettings(settings.value.copy(defaultFilter = audioOnlyFilter), currentUserId)
         }
     }
 
-    fun setCallMode(mode: CallMode) {
-        updateFilter(_uiState.value.activeFilter.copy(mode = mode))
+    fun setVoiceVibe(vibe: VoiceVibe) {
+        updateFilter(_uiState.value.activeFilter.copy(vibe = vibe))
     }
+
+    // --- 1-1 Sesli Eşleşme ---
 
     fun startSearch(requester: UserProfile) {
         if (requester.id != currentUserId) return
@@ -174,7 +217,6 @@ class JoyoViewModel(
 
         searchJob = viewModelScope.launch {
             val startMillis = System.currentTimeMillis()
-            // İlk denemeyi 1.2 sn gecikmeyle başlat ki kullanıcı arama ekranını ve iptal seçeneğini görsün
             for (sec in 0..60) {
                 if (sec == 30) {
                     _uiState.update {
@@ -207,7 +249,6 @@ class JoyoViewModel(
                                 stage = MatchFlowStage.IN_CALL,
                                 activeCall = session,
                                 isMicMuted = false,
-                                isCameraEnabled = session.mode == CallMode.VIDEO,
                                 connectionQuality = ConnectionQuality.EXCELLENT,
                                 reconnectSecondsLeft = null,
                                 inCallMessages = emptyList()
@@ -223,7 +264,7 @@ class JoyoViewModel(
             _uiState.update {
                 it.copy(
                     stage = MatchFlowStage.IDLE,
-                    bannerMessage = "Şu an filtrelerine uygun kimse bulunamadı. Filtreni genişleterek tekrar dene.",
+                    bannerMessage = "Şu an sesli filtrelerine uygun kimse bulunamadı. Filtreni genişleterek tekrar dene.",
                     bannerIsError = true
                 )
             }
@@ -258,7 +299,6 @@ class JoyoViewModel(
                     it.copy(
                         stage = MatchFlowStage.IN_CALL,
                         activeCall = match,
-                        isCameraEnabled = match.mode == CallMode.VIDEO,
                         inCallMessages = emptyList()
                     )
                 }
@@ -319,14 +359,6 @@ class JoyoViewModel(
         _uiState.update { it.copy(isMicMuted = !it.isMicMuted) }
     }
 
-    fun toggleCamera() {
-        _uiState.update { it.copy(isCameraEnabled = !it.isCameraEnabled) }
-    }
-
-    fun switchCameraFacing() {
-        _uiState.update { it.copy(useFrontCamera = !it.useFrontCamera) }
-    }
-
     fun toggleAudioRoute() {
         _uiState.update {
             val next = if (it.audioRoute == AudioOutputRoute.SPEAKER) {
@@ -348,10 +380,7 @@ class JoyoViewModel(
         _uiState.update { it.copy(connectionQuality = next) }
     }
 
-    /**
-     * Bölüm 4.3: Bağlantı koparsa 10 saniye yeniden bağlanmayı dene, olmazsa bildir ve sonlandır.
-     */
-    fun simulateConnectionDropAndReconnect(requester: UserProfile) {
+    fun simulateConnectionDropAndReconnect() {
         if (_uiState.value.activeCall == null) return
         reconnectJob?.cancel()
         reconnectJob = viewModelScope.launch {
@@ -374,7 +403,7 @@ class JoyoViewModel(
                     lastEndedPeer = call.peer,
                     lastEndedSessionId = call.sessionId,
                     reconnectSecondsLeft = null,
-                    bannerMessage = "Bağlantı 10 saniye içinde kurulamadı. Yeniden eşleşebilirsin.",
+                    bannerMessage = "Ses bağlantısı 10 saniye içinde kurulamadı. Yeniden eşleşebilirsin.",
                     bannerIsError = true
                 )
             }
@@ -394,12 +423,9 @@ class JoyoViewModel(
         _uiState.update { it.copy(inCallMessages = it.inCallMessages + msg) }
     }
 
-    /**
-     * Adım 6: Otomatik görüntü denetimi kare kontrolü (ör. uygunsuz görüntü veya reşit olmayan riski).
-     */
-    fun runSafetyFrameInspection(nsfwScore: Float, underageRiskScore: Float) {
+    fun runSafetyAudioInspection(abuseAudioScore: Float, underageRiskScore: Float) {
         val call = _uiState.value.activeCall ?: return
-        val result = SafetyModerator.evaluateFrameSample(nsfwScore, underageRiskScore)
+        val result = SafetyModerator.evaluateAudioSample(abuseAudioScore, underageRiskScore)
         if (result.shouldForceEndCall) {
             viewModelScope.launch {
                 val reason = SafetyModerator.mappedReportReasonForSafetyViolation(result.verdict)
@@ -408,7 +434,7 @@ class JoyoViewModel(
                         reporterId = currentUserId,
                         targetId = call.peer.id,
                         reason = reason,
-                        note = result.reasonTr ?: "Otomatik görüntü denetimi ihlali",
+                        note = result.reasonTr ?: "Otomatik ses güvenlik denetimi ihlali",
                         sessionId = call.sessionId
                     )
                 }
@@ -429,6 +455,227 @@ class JoyoViewModel(
             _uiState.update { it.copy(safetyWarningBanner = result.reasonTr) }
         }
     }
+
+    // --- Xena / Somatch Tarzı Sesli Odalar ---
+
+    fun enterVoiceRoom(roomId: String) {
+        _uiState.update { it.copy(activeVoiceRoomId = roomId) }
+    }
+
+    fun leaveVoiceRoom() {
+        _uiState.update { it.copy(activeVoiceRoomId = null) }
+    }
+
+    fun observeRoomSeats(roomId: String): Flow<List<VoiceRoomSeat>> =
+        voiceAgencyRepository.observeRoomSeats(roomId)
+
+    fun observeRoomMessages(roomId: String): Flow<List<VoiceRoomMessage>> =
+        voiceAgencyRepository.observeRoomMessages(roomId)
+
+    fun createVoiceRoom(title: String, topic: String, category: VoiceRoomCategory) {
+        viewModelScope.launch {
+            voiceAgencyRepository.createVoiceRoom(currentUserId, title, topic, category)
+                .onSuccess { roomId ->
+                    _uiState.update {
+                        it.copy(
+                            activeVoiceRoomId = roomId,
+                            bannerMessage = "Sesli odan açıldı! Mikrofona oturup sohbete başlayabilirsin.",
+                            bannerIsError = false
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) }
+                }
+        }
+    }
+
+    fun takeOrLeaveRoomSeat(roomId: String, seatIndex: Int) {
+        viewModelScope.launch {
+            voiceAgencyRepository.takeOrLeaveSeat(roomId, seatIndex, currentUserId)
+                .onFailure { err ->
+                    _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) }
+                }
+        }
+    }
+
+    fun toggleRoomSeatMute(roomId: String, seatIndex: Int) {
+        viewModelScope.launch {
+            voiceAgencyRepository.toggleSeatMute(roomId, seatIndex, currentUserId)
+        }
+    }
+
+    fun toggleRoomSeatLock(roomId: String, seatIndex: Int) {
+        viewModelScope.launch {
+            voiceAgencyRepository.toggleSeatLock(roomId, seatIndex, currentUserId)
+        }
+    }
+
+    fun sendRoomMessage(roomId: String, senderUsername: String, rawText: String) {
+        viewModelScope.launch {
+            voiceAgencyRepository.sendRoomMessage(roomId, senderUsername, rawText)
+        }
+    }
+
+    fun sendGiftInVoiceRoom(
+        roomId: String,
+        senderUsername: String,
+        recipientId: String,
+        recipientUsername: String,
+        gift: GiftType
+    ) {
+        viewModelScope.launch {
+            voiceAgencyRepository.sendGiftInVoiceRoom(
+                roomId = roomId,
+                senderId = currentUserId,
+                senderUsername = senderUsername,
+                recipientId = recipientId,
+                recipientUsername = recipientUsername,
+                gift = gift
+            ).onSuccess { remaining ->
+                _uiState.update {
+                    it.copy(
+                        bannerMessage = "@$recipientUsername yayıncısına ${gift.emoji} ${gift.labelTr} gönderildi. Kalan: $remaining jeton.",
+                        bannerIsError = false
+                    )
+                }
+            }.onFailure { err ->
+                _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) }
+            }
+        }
+    }
+
+    // --- Biyometrik Doğrulama ---
+
+    fun markDeviceBiometricPassed() {
+        viewModelScope.launch {
+            voiceAgencyRepository.recordDeviceBiometricPassed(currentUserId)
+            _uiState.update {
+                it.copy(
+                    bannerMessage = "Cihaz biyometrik doğrulaması onaylandı.",
+                    bannerIsError = false
+                )
+            }
+        }
+    }
+
+    fun captureAndSaveVoiceprint() {
+        val ctx = appContext ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isRecordingVoiceprint = true, bannerMessage = null) }
+            VoiceprintRecorder.captureVoiceprintSample(ctx)
+                .onSuccess { capture ->
+                    voiceAgencyRepository.recordVoiceprint(currentUserId, capture.digestHex)
+                    _uiState.update {
+                        it.copy(
+                            isRecordingVoiceprint = false,
+                            lastVoiceRmsPeak = capture.peakRmsNormalized,
+                            bannerMessage = "Ses imzan kaydedildi (İmza: ${capture.digestHex.take(10)}).",
+                            bannerIsError = false
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update {
+                        it.copy(
+                            isRecordingVoiceprint = false,
+                            bannerMessage = err.message ?: "Ses imzası alınamadı.",
+                            bannerIsError = true
+                        )
+                    }
+                }
+        }
+    }
+
+    fun saveLivenessSelfie(tokenOrUri: String) {
+        viewModelScope.launch {
+            voiceAgencyRepository.recordLivenessSelfie(currentUserId, tokenOrUri)
+            _uiState.update {
+                it.copy(
+                    bannerMessage = "Canlılık / yüz biyometri adımı kaydedildi.",
+                    bannerIsError = false
+                )
+            }
+        }
+    }
+
+    // --- Ajans Kaydı & Yayıncı Ekonomisi ---
+
+    fun applyToAgency(inviteCodeOrAgencyId: String, specialty: HostSpecialty, pitch: String) {
+        viewModelScope.launch {
+            voiceAgencyRepository.applyToAgency(currentUserId, inviteCodeOrAgencyId, specialty, pitch)
+                .onSuccess { agency ->
+                    _uiState.update {
+                        it.copy(
+                            bannerMessage = "${agency.name} ajansına yayıncı başvurun gönderildi!",
+                            bannerIsError = false
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) }
+                }
+        }
+    }
+
+    fun createAgency(
+        name: String,
+        inviteCode: String,
+        city: String,
+        description: String,
+        commissionPercent: Int
+    ) {
+        viewModelScope.launch {
+            voiceAgencyRepository.createAgency(currentUserId, name, inviteCode, city, description, commissionPercent)
+                .onSuccess { agency ->
+                    _uiState.update {
+                        it.copy(
+                            bannerMessage = "${agency.name} ajansı kuruldu! Davet kodun: ${agency.inviteCode}",
+                            bannerIsError = false
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) }
+                }
+        }
+    }
+
+    fun reviewHostApplication(applicationId: String, approve: Boolean, note: String = "") {
+        viewModelScope.launch {
+            voiceAgencyRepository.reviewHostApplication(currentUserId, applicationId, approve, note)
+                .onSuccess {
+                    _uiState.update {
+                        it.copy(
+                            bannerMessage = if (approve) "Yayıncı başvurusu onaylandı." else "Yayıncı başvurusu reddedildi.",
+                            bannerIsError = false
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) }
+                }
+        }
+    }
+
+    fun requestDiamondPayout(ibanOrAccount: String, diamondsAmount: Long, biometricConfirmed: Boolean) {
+        viewModelScope.launch {
+            voiceAgencyRepository.requestDiamondPayout(currentUserId, ibanOrAccount, diamondsAmount, biometricConfirmed)
+                .onSuccess { payout ->
+                    _uiState.update {
+                        it.copy(
+                            bannerMessage = "Çekim talebi alındı: Net ${payout.netDiamonds} Elmas (Ajans payı: ${payout.agencyCommissionDiamonds}).",
+                            bannerIsError = false
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) }
+                }
+        }
+    }
+
+    // --- Şikayet, Sosyal, Cüzdan ve Ayarlar ---
 
     fun submitReportAndEndIfActive(
         targetId: String,
@@ -531,16 +778,15 @@ class JoyoViewModel(
         }
     }
 
-    fun startDirectCallWithFriend(friend: UserProfile, mode: CallMode) {
+    fun startDirectAudioCallWithFriend(friend: UserProfile) {
         viewModelScope.launch {
-            repository.startDirectCallWithFriend(currentUserId, friend, mode)
+            repository.startDirectCallWithFriend(currentUserId, friend, CallMode.AUDIO)
                 .onSuccess { session ->
                     _uiState.update {
                         it.copy(
                             stage = MatchFlowStage.IN_CALL,
                             activeCall = session,
                             activeChatPeer = null,
-                            isCameraEnabled = mode == CallMode.VIDEO,
                             inCallMessages = emptyList()
                         )
                     }
@@ -557,7 +803,7 @@ class JoyoViewModel(
                         id = UUID.randomUUID().toString(),
                         senderId = "SYSTEM",
                         senderLabel = "Hediye",
-                        text = "${gift.emoji} ${gift.labelTr} gönderildi (${gift.coinCost} jeton).",
+                        text = "${gift.emoji} ${gift.labelTr} gönderildi (+${gift.diamondReward} Elmas).",
                         sentAtMillis = System.currentTimeMillis()
                     )
                     _uiState.update {
@@ -599,7 +845,7 @@ class JoyoViewModel(
                 .onSuccess {
                     _uiState.update {
                         it.copy(
-                            bannerMessage = "VIP üyeliğin aktif! Gelişmiş filtreler ve eşleşme önceliği açıldı.",
+                            bannerMessage = "VIP üyeliğin aktif! Gelişmiş sesli filtreler ve öncelik açıldı.",
                             bannerIsError = false
                         )
                     }
@@ -639,8 +885,6 @@ class JoyoViewModel(
             repository.markAllNotificationsRead(currentUserId)
         }
     }
-
-    // --- Moderatör / Yönetici Paneli ---
 
     fun refreshModerationData(query: String = "") {
         viewModelScope.launch {
@@ -697,7 +941,8 @@ class JoyoViewModel(
             val db = KarsimaDatabase.getInstance(appContext)
             val sessionStore = SessionDataStore(appContext)
             val repo = JoyoFeatureRepository(db.accountDao(), db.featureDao(), sessionStore)
-            return JoyoViewModel(repo, currentUserId, appContext) as T
+            val voiceAgencyRepo = VoiceAgencyRepository(db.featureDao())
+            return JoyoViewModel(repo, voiceAgencyRepo, currentUserId, appContext) as T
         }
     }
 }

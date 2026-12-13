@@ -12,7 +12,8 @@ import com.example.domain.model.MatchFilter
 import com.example.domain.model.PeerCandidate
 import com.example.domain.model.ReportReason
 import com.example.domain.model.UserProfile
-import com.example.safety.FrameSafetyVerdict
+import com.example.domain.model.VoiceVibe
+import com.example.safety.AudioSafetyVerdict
 import com.example.safety.SafetyModerator
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -35,6 +36,8 @@ class MatchingAndSafetyUnitTest {
         city: String = "İstanbul",
         birthDateIso: String = "1998-04-10",
         phoneVerified: Boolean = false,
+        biometricVerified: Boolean = false,
+        voiceVerified: Boolean = false,
         createdAtMillis: Long = 0L,
         interests: List<String> = listOf("Kahve")
     ) = UserProfile(
@@ -46,6 +49,8 @@ class MatchingAndSafetyUnitTest {
         country = country,
         city = city,
         phoneVerified = phoneVerified,
+        biometricVerified = biometricVerified,
+        voiceVerified = voiceVerified,
         status = AccountStatus.ACTIVE,
         interests = interests,
         createdAtMillis = createdAtMillis
@@ -57,18 +62,18 @@ class MatchingAndSafetyUnitTest {
         val me = user("me", gender = Gender.MAN, country = "Türkiye", city = "İstanbul")
         val acceptsAll = PeerCandidate(
             profile = user("elif", gender = Gender.WOMAN, country = "Türkiye", city = "İstanbul"),
-            filter = MatchFilter(mode = CallMode.VIDEO, genderFilter = GenderFilter.ALL, country = "Türkiye", city = "İstanbul"),
-            mode = CallMode.VIDEO
+            filter = MatchFilter(mode = CallMode.AUDIO, genderFilter = GenderFilter.ALL, country = "Türkiye", city = "İstanbul"),
+            mode = CallMode.AUDIO
         )
         val wantsOnlyWoman = PeerCandidate(
             profile = user("zeynep", gender = Gender.WOMAN, country = "Türkiye", city = "İstanbul"),
-            filter = MatchFilter(mode = CallMode.VIDEO, genderFilter = GenderFilter.WOMAN, country = "Türkiye", city = "İstanbul"),
-            mode = CallMode.VIDEO
+            filter = MatchFilter(mode = CallMode.AUDIO, genderFilter = GenderFilter.WOMAN, country = "Türkiye", city = "İstanbul"),
+            mode = CallMode.AUDIO
         )
 
         val match = MatchingEngine.findBestMatch(
             requester = me,
-            requesterFilter = MatchFilter(mode = CallMode.VIDEO, genderFilter = GenderFilter.WOMAN, country = "Türkiye", city = "İstanbul"),
+            requesterFilter = MatchFilter(mode = CallMode.AUDIO, genderFilter = GenderFilter.WOMAN, country = "Türkiye", city = "İstanbul"),
             candidates = listOf(wantsOnlyWoman, acceptsAll),
             excludedUserIds = emptySet(),
             recentPeerIds = emptyList(),
@@ -85,8 +90,8 @@ class MatchingAndSafetyUnitTest {
         val candidates = (1..12).map { idx ->
             PeerCandidate(
                 profile = user("peer_$idx", gender = Gender.WOMAN),
-                filter = MatchFilter(),
-                mode = CallMode.VIDEO
+                filter = MatchFilter(mode = CallMode.AUDIO),
+                mode = CallMode.AUDIO
             )
         }
         val excluded = setOf("peer_11")
@@ -94,7 +99,7 @@ class MatchingAndSafetyUnitTest {
 
         val match = MatchingEngine.findBestMatch(
             requester = me,
-            requesterFilter = MatchFilter(),
+            requesterFilter = MatchFilter(mode = CallMode.AUDIO),
             candidates = candidates,
             excludedUserIds = excluded,
             recentPeerIds = recent10,
@@ -110,15 +115,15 @@ class MatchingAndSafetyUnitTest {
         val me = user("me", gender = Gender.MAN, country = "Türkiye", city = "İstanbul")
         val ankaraPeer = PeerCandidate(
             profile = user("ankara_peer", gender = Gender.WOMAN, country = "Türkiye", city = "Ankara"),
-            filter = MatchFilter(country = "Hepsi", city = "Hepsi"),
-            mode = CallMode.VIDEO
+            filter = MatchFilter(mode = CallMode.AUDIO, country = "Hepsi", city = "Hepsi"),
+            mode = CallMode.AUDIO
         )
         val berlinPeer = PeerCandidate(
             profile = user("berlin_peer", gender = Gender.WOMAN, country = "Almanya", city = "Berlin"),
-            filter = MatchFilter(country = "Hepsi", city = "Hepsi"),
-            mode = CallMode.VIDEO
+            filter = MatchFilter(mode = CallMode.AUDIO, country = "Hepsi", city = "Hepsi"),
+            mode = CallMode.AUDIO
         )
-        val strictFilter = MatchFilter(country = "Türkiye", city = "İstanbul")
+        val strictFilter = MatchFilter(mode = CallMode.AUDIO, country = "Türkiye", city = "İstanbul")
 
         assertNull(
             MatchingEngine.findBestMatch(
@@ -156,29 +161,29 @@ class MatchingAndSafetyUnitTest {
     }
 
     @Test
-    fun `first week users prioritize verified low-report candidates`() {
+    fun `first week and biometric verified voice users gain matching priority`() {
         val cal = fixedCalendar()
         val now = cal.timeInMillis
         val newUser = user("newbie", gender = Gender.MAN, createdAtMillis = now - 2L * 24L * 60L * 60L * 1000L)
-        val reportedPeer = PeerCandidate(
-            profile = user("reported", gender = Gender.WOMAN, phoneVerified = false),
-            filter = MatchFilter(),
-            mode = CallMode.VIDEO,
-            totalReports = 2,
-            reportCountLast24h = 1
+        val unverifiedPeer = PeerCandidate(
+            profile = user("unverified", gender = Gender.WOMAN, phoneVerified = false, biometricVerified = false, voiceVerified = false),
+            filter = MatchFilter(mode = CallMode.AUDIO, vibe = VoiceVibe.MUZIK),
+            mode = CallMode.AUDIO,
+            totalReports = 1,
+            reportCountLast24h = 0
         )
-        val trustedPeer = PeerCandidate(
-            profile = user("trusted", gender = Gender.WOMAN, phoneVerified = true),
-            filter = MatchFilter(),
-            mode = CallMode.VIDEO,
+        val biometricTrustedPeer = PeerCandidate(
+            profile = user("trusted", gender = Gender.WOMAN, phoneVerified = true, biometricVerified = true, voiceVerified = true),
+            filter = MatchFilter(mode = CallMode.AUDIO, vibe = VoiceVibe.MUZIK),
+            mode = CallMode.AUDIO,
             totalReports = 0,
             reportCountLast24h = 0
         )
 
         val picked = MatchingEngine.findBestMatch(
             requester = newUser,
-            requesterFilter = MatchFilter(),
-            candidates = listOf(reportedPeer, trustedPeer),
+            requesterFilter = MatchFilter(mode = CallMode.AUDIO, vibe = VoiceVibe.MUZIK),
+            candidates = listOf(unverifiedPeer, biometricTrustedPeer),
             excludedUserIds = emptySet(),
             recentPeerIds = emptyList(),
             relaxLevel = FilterRelaxLevel.NONE,
@@ -211,15 +216,15 @@ class MatchingAndSafetyUnitTest {
     }
 
     @Test
-    fun `safety moderator force ends high nsfw or underage risk frames and sanitizes xss chat`() {
-        val safe = SafetyModerator.evaluateFrameSample(nsfwScore = 0.1f, underageRiskScore = 0.05f)
-        assertEquals(FrameSafetyVerdict.SAFE, safe.verdict)
+    fun `safety moderator force ends high audio abuse or underage risk samples and sanitizes xss chat`() {
+        val safe = SafetyModerator.evaluateAudioSample(abuseAudioScore = 0.1f, underageRiskScore = 0.05f)
+        assertEquals(AudioSafetyVerdict.SAFE, safe.verdict)
 
-        val nsfw = SafetyModerator.evaluateFrameSample(nsfwScore = 0.85f, underageRiskScore = 0.1f)
-        assertTrue(nsfw.shouldForceEndCall)
-        assertEquals(ReportReason.INAPPROPRIATE_VIDEO, SafetyModerator.mappedReportReasonForSafetyViolation(nsfw.verdict))
+        val abuse = SafetyModerator.evaluateAudioSample(abuseAudioScore = 0.85f, underageRiskScore = 0.1f)
+        assertTrue(abuse.shouldForceEndCall)
+        assertEquals(ReportReason.INAPPROPRIATE_AUDIO, SafetyModerator.mappedReportReasonForSafetyViolation(abuse.verdict))
 
-        val underage = SafetyModerator.evaluateFrameSample(nsfwScore = 0.1f, underageRiskScore = 0.75f)
+        val underage = SafetyModerator.evaluateAudioSample(abuseAudioScore = 0.1f, underageRiskScore = 0.75f)
         assertTrue(underage.shouldForceEndCall)
         assertEquals(ReportReason.UNDERAGE_SUSPICION, SafetyModerator.mappedReportReasonForSafetyViolation(underage.verdict))
 

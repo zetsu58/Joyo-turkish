@@ -1,15 +1,14 @@
 package com.example.ui.screens
 
-import android.Manifest
-import android.content.pm.PackageManager
+import android.animation.ValueAnimator
 import androidx.activity.compose.BackHandler
-import androidx.camera.core.CameraSelector
-import androidx.camera.core.Preview
-import androidx.camera.lifecycle.ProcessCameraProvider
-import androidx.camera.view.PreviewView
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,7 +19,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -35,7 +33,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.CallEnd
-import androidx.compose.material.icons.outlined.Cameraswitch
 import androidx.compose.material.icons.outlined.CardGiftcard
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Close
@@ -50,8 +47,6 @@ import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.SignalCellularAlt
 import androidx.compose.material.icons.outlined.SkipNext
 import androidx.compose.material.icons.outlined.Verified
-import androidx.compose.material.icons.outlined.Videocam
-import androidx.compose.material.icons.outlined.VideocamOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -70,31 +65,25 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.content.ContextCompat
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil.compose.AsyncImage
 import com.example.domain.model.ActiveCallSession
 import com.example.domain.model.AudioOutputRoute
-import com.example.domain.model.CallMode
 import com.example.domain.model.ConnectionQuality
 import com.example.domain.model.GiftType
 import com.example.domain.model.ReportReason
@@ -107,7 +96,6 @@ import com.example.ui.theme.KarsimaCallBackground
 import com.example.ui.theme.KarsimaCoral
 import com.example.ui.theme.KarsimaError
 import com.example.ui.theme.KarsimaSuccess
-import kotlin.math.roundToInt
 
 @Composable
 fun ActiveCallScreen(
@@ -117,8 +105,6 @@ fun ActiveCallScreen(
     settings: UserSettingsPreferences,
     wallet: WalletSummary,
     onToggleMic: () -> Unit,
-    onToggleCamera: () -> Unit,
-    onSwitchCamera: () -> Unit,
     onToggleAudioRoute: () -> Unit,
     onCycleConnectionQuality: () -> Unit,
     onSimulateReconnectDrop: () -> Unit,
@@ -139,12 +125,21 @@ fun ActiveCallScreen(
     var showToolsMenu by remember { mutableStateOf(false) }
     var chatInput by remember { mutableStateOf("") }
 
-    var pipOffsetX by remember { mutableFloatStateOf(0f) }
-    var pipOffsetY by remember { mutableFloatStateOf(0f) }
-
-    val context = LocalContext.current
-    val cameraGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
-        PackageManager.PERMISSION_GRANTED
+    val animatorsEnabled = !LocalInspectionMode.current && ValueAnimator.areAnimatorsEnabled()
+    val waveScale = if (animatorsEnabled) {
+        val infiniteTransition = rememberInfiniteTransition(label = "voice_wave")
+        infiniteTransition.animateFloat(
+            initialValue = 1.0f,
+            targetValue = 1.16f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1000),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "voice_aura"
+        ).value
+    } else {
+        1f
+    }
 
     Box(
         modifier = modifier
@@ -153,15 +148,7 @@ fun ActiveCallScreen(
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
-        // 1. Karşı taraf tam ekran alanı
-        RemotePeerCallSurface(
-            session = session,
-            joyoState = joyoState,
-            blockScreenshots = settings.blockScreenshotsInCall,
-            modifier = Modifier.fillMaxSize()
-        )
-
-        // 2. Üst çubuk: Karşı taraf adı, ülke/şehir, Arkadaş ekle, araç menüsü
+        // 1. Üst çubuk: Karşı taraf adı, ülke/şehir, Arkadaş ekle, ses araçları menüsü
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -193,7 +180,7 @@ fun ActiveCallScreen(
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.testTag("call_peer_username")
                             )
-                            if (session.peer.phoneVerified) {
+                            if (session.peer.phoneVerified || session.peer.biometricVerified) {
                                 Icon(
                                     imageVector = Icons.Outlined.Verified,
                                     contentDescription = "Doğrulanmış hesap",
@@ -203,7 +190,7 @@ fun ActiveCallScreen(
                             }
                         }
                         Text(
-                            text = "${session.peer.city}, ${session.peer.country}",
+                            text = "${session.peer.city}, ${session.peer.country} • ${session.vibe.labelTr}",
                             style = MaterialTheme.typography.bodySmall,
                             color = Color.White.copy(alpha = 0.8f)
                         )
@@ -254,7 +241,7 @@ fun ActiveCallScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.MoreVert,
-                            contentDescription = "Bağlantı ve güvenlik araçları",
+                            contentDescription = "Ses kalitesi ve güvenlik araçları",
                             tint = Color.White
                         )
                     }
@@ -263,7 +250,7 @@ fun ActiveCallScreen(
                         onDismissRequest = { showToolsMenu = false }
                     ) {
                         DropdownMenuItem(
-                            text = { Text("Bağlantı kalitesini test et (${joyoState.connectionQuality.resolutionLabel})") },
+                            text = { Text("Ses kalitesini test et (${joyoState.connectionQuality.bitrateLabel})") },
                             onClick = {
                                 showToolsMenu = false
                                 onCycleConnectionQuality()
@@ -278,7 +265,7 @@ fun ActiveCallScreen(
                         )
                         if (settings.autoSafetyModerationEnabled) {
                             DropdownMenuItem(
-                                text = { Text("Otomatik görüntü güvenlik kontrolü (NSFW)") },
+                                text = { Text("Otomatik ses güvenlik kontrolü") },
                                 onClick = {
                                     showToolsMenu = false
                                     onTriggerSafetyInspection(0.92f, 0.1f)
@@ -290,14 +277,20 @@ fun ActiveCallScreen(
             }
         }
 
-        // Bağlantı kalitesi ve güvenlik rozetleri (üstte başlığın altında)
+        // 2. Orta Alan: Sesli Sohbet Sahnesi (Somatch tarzı ses dalgası + buz kırıcı soru)
         Column(
             modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(top = 80.dp, start = 16.dp, end = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+                .align(Alignment.Center)
+                .fillMaxWidth()
+                .padding(horizontal = 28.dp)
+                .padding(bottom = 110.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 val qualityColor = when (joyoState.connectionQuality) {
                     ConnectionQuality.EXCELLENT, ConnectionQuality.GOOD -> KarsimaSuccess
                     ConnectionQuality.WEAK -> KarsimaCoral
@@ -314,12 +307,12 @@ fun ActiveCallScreen(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.SignalCellularAlt,
-                            contentDescription = "Bağlantı kalitesi",
+                            contentDescription = "Ses kalitesi",
                             tint = qualityColor,
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
-                            text = "${joyoState.connectionQuality.labelTr} (${joyoState.connectionQuality.resolutionLabel})",
+                            text = "${joyoState.connectionQuality.labelTr} (${joyoState.connectionQuality.bitrateLabel})",
                             style = MaterialTheme.typography.labelSmall,
                             color = Color.White,
                             modifier = Modifier.testTag("call_quality_label")
@@ -343,21 +336,14 @@ fun ActiveCallScreen(
                                 tint = Color(0xFF7AD7F0),
                                 modifier = Modifier.size(14.dp)
                             )
-                            Text(
-                                text = "Kayıt koruması",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Color.White
-                            )
+                            Text("Gizlilik aktif", style = MaterialTheme.typography.labelSmall, color = Color.White)
                         }
                     }
                 }
             }
 
             if (joyoState.safetyWarningBanner != null) {
-                Surface(
-                    color = KarsimaError,
-                    shape = RoundedCornerShape(10.dp)
-                ) {
+                Surface(color = KarsimaError, shape = RoundedCornerShape(10.dp)) {
                     Text(
                         text = joyoState.safetyWarningBanner,
                         style = MaterialTheme.typography.bodySmall,
@@ -366,53 +352,135 @@ fun ActiveCallScreen(
                     )
                 }
             }
-        }
 
-        // 3. Kendi görüntüm: Sağ altta sürüklenebilir küçük pencere (CameraX PreviewView)
-        if (session.mode == CallMode.VIDEO) {
-            Surface(
-                color = Color(0xFF1D283A),
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.35f)),
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 16.dp, bottom = 164.dp)
-                    .offset { IntOffset(pipOffsetX.roundToInt(), pipOffsetY.roundToInt()) }
-                    .size(width = 112.dp, height = 156.dp)
-                    .pointerInput(Unit) {
-                        detectDragGestures { change, dragAmount ->
-                            change.consume()
-                            pipOffsetX = (pipOffsetX + dragAmount.x).coerceIn(-500f, 40f)
-                            pipOffsetY = (pipOffsetY + dragAmount.y).coerceIn(-700f, 40f)
-                        }
-                    }
-                    .testTag("call_self_pip")
+            // İkili Ses Dalgalı Avatarlar
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(24.dp)
             ) {
-                if (joyoState.isCameraEnabled && cameraGranted) {
-                    SelfCameraPreview(
-                        useFrontCamera = joyoState.useFrontCamera,
-                        modifier = Modifier.fillMaxSize()
+                // Karşı taraf konuşma halkası
+                Box(contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier
+                            .size(138.dp)
+                            .scale(waveScale)
+                            .background(Color(0xFF1F6F82).copy(alpha = 0.35f), CircleShape)
                     )
-                } else {
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(
-                                imageVector = Icons.Outlined.VideocamOff,
-                                contentDescription = "Kamera kapalı",
-                                tint = Color.White.copy(alpha = 0.8f)
+                    Surface(
+                        shape = CircleShape,
+                        color = Color(0xFF1E2D3D),
+                        border = BorderStroke(2.dp, Color(0xFF7AD7F0)),
+                        modifier = Modifier
+                            .size(112.dp)
+                            .clip(CircleShape)
+                    ) {
+                        if (!session.peer.avatarUri.isNullOrBlank()) {
+                            AsyncImage(
+                                model = session.peer.avatarUri,
+                                contentDescription = "Karşı taraf profil fotoğrafı",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
                             )
-                            Text(
-                                text = if (cameraGranted) "Kamera kapalı" else "İzin yok",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Color.White.copy(alpha = 0.8f)
+                        } else {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Outlined.GraphicEq,
+                                    contentDescription = "Sesli görüşme",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(44.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Kendi ses durumum
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Surface(
+                        shape = CircleShape,
+                        color = if (joyoState.isMicMuted) Color(0xFF3E2626) else Color(0xFF1B3A4B),
+                        border = BorderStroke(
+                            2.dp,
+                            if (joyoState.isMicMuted) KarsimaError else KarsimaSuccess
+                        ),
+                        modifier = Modifier.size(64.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = if (joyoState.isMicMuted) Icons.Outlined.MicOff else Icons.Outlined.Mic,
+                                contentDescription = "Mikrofon durumum",
+                                tint = Color.White,
+                                modifier = Modifier.size(26.dp)
                             )
                         }
                     }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "@${currentUser.username}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White.copy(alpha = 0.8f)
+                    )
+                }
+            }
+
+            if (session.peer.bio.isNotBlank()) {
+                Text(
+                    text = session.peer.bio,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.White.copy(alpha = 0.85f),
+                    textAlign = TextAlign.Center
+                )
+            }
+            if (session.peer.interests.isNotEmpty()) {
+                Text(
+                    text = session.peer.interests.joinToString(" • "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFF9EDAE6)
+                )
+            }
+
+            // Somatch Tarzı Sohbet Başlatıcı Kartı
+            Surface(
+                color = Color(0xFF192434),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "Sohbet Başlatıcı",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(0xFF7AD7F0)
+                    )
+                    Text(
+                        text = session.icebreakerPrompt,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Color.White
+                    )
+                }
+            }
+
+            if (session.peerIsSimulated) {
+                Surface(
+                    color = Color(0xFF283747),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.testTag("call_simulated_peer_badge")
+                ) {
+                    Text(
+                        text = "Yerel Test Modu — Canlı WebRTC/TURN sunucusu bağlı değil (${session.iceServersSummary.firstOrNull().orEmpty()})",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(0xFFFFD166),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    )
                 }
             }
         }
 
-        // 4. Görüşme içi kısa yazılı mesaj çekmecesi (en çok 500 karakter)
+        // 3. Görüşme içi kısa yazılı mesaj çekmecesi (en çok 500 karakter)
         if (showChatDrawer) {
             Surface(
                 color = Color(0xEE182232),
@@ -431,7 +499,7 @@ fun ActiveCallScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Görüşme içi sohbet (en çok 500 karakter)",
+                            text = "Sesli görüşme içi sohbet (en çok 500 karakter)",
                             style = MaterialTheme.typography.labelLarge,
                             color = Color.White
                         )
@@ -497,10 +565,10 @@ fun ActiveCallScreen(
             }
         }
 
-        // 5. Yeniden bağlanma 10 saniye sayacı
+        // 4. Yeniden bağlanma 10 saniye sayacı
         if (joyoState.reconnectSecondsLeft != null) {
             Surface(
-                color = Color.Black.copy(alpha = 0.78f),
+                color = Color.Black.copy(alpha = 0.82f),
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier
                     .align(Alignment.Center)
@@ -511,11 +579,7 @@ fun ActiveCallScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(
-                        text = "Bağlantı koptu",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = Color.White
-                    )
+                    Text("Ses bağlantısı koptu", style = MaterialTheme.typography.titleLarge, color = Color.White)
                     Text(
                         text = "Yeniden bağlanılıyor… ${joyoState.reconnectSecondsLeft} sn",
                         style = MaterialTheme.typography.bodyLarge,
@@ -526,12 +590,12 @@ fun ActiveCallScreen(
             }
         }
 
-        // 6. Alt çubuk: kontroller + büyük "Sonraki" butonu
+        // 5. Alt çubuk: Yalnızca sesli kontroller + büyük "Sonraki" butonu
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .background(Color.Black.copy(alpha = 0.62f))
+                .background(Color.Black.copy(alpha = 0.65f))
                 .padding(horizontal = 12.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -547,34 +611,17 @@ fun ActiveCallScreen(
                     onClick = onToggleMic,
                     testTag = "call_mic_button"
                 )
-                if (session.mode == CallMode.VIDEO) {
-                    CallControlCircle(
-                        icon = if (joyoState.isCameraEnabled) Icons.Outlined.Videocam else Icons.Outlined.VideocamOff,
-                        contentDescription = if (joyoState.isCameraEnabled) "Kamerayı kapat" else "Kamerayı aç",
-                        active = joyoState.isCameraEnabled,
-                        onClick = onToggleCamera,
-                        testTag = "call_camera_button"
-                    )
-                    CallControlCircle(
-                        icon = Icons.Outlined.Cameraswitch,
-                        contentDescription = "Kamerayı çevir",
-                        active = true,
-                        onClick = onSwitchCamera,
-                        testTag = "call_flip_camera_button"
-                    )
-                } else {
-                    CallControlCircle(
-                        icon = if (joyoState.audioRoute == AudioOutputRoute.SPEAKER) {
-                            Icons.AutoMirrored.Outlined.VolumeUp
-                        } else {
-                            Icons.Outlined.Hearing
-                        },
-                        contentDescription = joyoState.audioRoute.labelTr,
-                        active = joyoState.audioRoute == AudioOutputRoute.SPEAKER,
-                        onClick = onToggleAudioRoute,
-                        testTag = "call_audio_route_button"
-                    )
-                }
+                CallControlCircle(
+                    icon = if (joyoState.audioRoute == AudioOutputRoute.SPEAKER) {
+                        Icons.AutoMirrored.Outlined.VolumeUp
+                    } else {
+                        Icons.Outlined.Hearing
+                    },
+                    contentDescription = joyoState.audioRoute.labelTr,
+                    active = joyoState.audioRoute == AudioOutputRoute.SPEAKER,
+                    onClick = onToggleAudioRoute,
+                    testTag = "call_audio_route_button"
+                )
                 CallControlCircle(
                     icon = Icons.Outlined.ChatBubbleOutline,
                     contentDescription = "Görüşme içi mesaj",
@@ -630,11 +677,7 @@ fun ActiveCallScreen(
                         .height(54.dp)
                         .testTag("call_next_button")
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.SkipNext,
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp)
-                    )
+                    Icon(Icons.Outlined.SkipNext, contentDescription = null, modifier = Modifier.size(24.dp))
                     Spacer(modifier = Modifier.width(6.dp))
                     Text("Sonraki", style = MaterialTheme.typography.titleMedium)
                 }
@@ -663,142 +706,6 @@ fun ActiveCallScreen(
             }
         )
     }
-}
-
-@Composable
-private fun RemotePeerCallSurface(
-    session: ActiveCallSession,
-    joyoState: JoyoFeatureUiState,
-    blockScreenshots: Boolean,
-    modifier: Modifier = Modifier
-) {
-    Box(
-        modifier = modifier.background(KarsimaCallBackground),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.padding(horizontal = 32.dp)
-        ) {
-            Surface(
-                shape = CircleShape,
-                color = Color(0xFF1E2D3D),
-                border = BorderStroke(2.dp, Color.White.copy(alpha = 0.25f)),
-                modifier = Modifier
-                    .size(124.dp)
-                    .clip(CircleShape)
-            ) {
-                if (!session.peer.avatarUri.isNullOrBlank()) {
-                    AsyncImage(
-                        model = session.peer.avatarUri,
-                        contentDescription = "Karşı taraf profil fotoğrafı",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                } else {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = if (session.mode == CallMode.VIDEO) {
-                                Icons.Outlined.Videocam
-                            } else {
-                                Icons.Outlined.GraphicEq
-                            },
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(44.dp)
-                        )
-                    }
-                }
-            }
-
-            Text(
-                text = "@${session.peer.username}",
-                style = MaterialTheme.typography.headlineMedium,
-                color = Color.White
-            )
-            if (session.peer.bio.isNotBlank()) {
-                Text(
-                    text = session.peer.bio,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.8f)
-                )
-            }
-            if (session.peer.interests.isNotEmpty()) {
-                Text(
-                    text = session.peer.interests.joinToString(" • "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF9EDAE6)
-                )
-            }
-            if (session.peerIsSimulated) {
-                Surface(
-                    color = Color(0xFF283747),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.testTag("call_simulated_peer_badge")
-                ) {
-                    Text(
-                        text = "Yerel Test Modu — Canlı WebRTC/TURN sunucusu bağlı değil (${session.iceServersSummary.firstOrNull().orEmpty()})",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color(0xFFFFD166),
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                    )
-                }
-            }
-            if (!blockScreenshots) {
-                Text(
-                    text = "Uyarı: Karşı cihazda harici ekran kaydı tam engellenemeyebilir.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color.White.copy(alpha = 0.65f)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun SelfCameraPreview(
-    useFrontCamera: Boolean,
-    modifier: Modifier = Modifier
-) {
-    val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
-    val previewView = remember {
-        PreviewView(context).apply {
-            scaleType = PreviewView.ScaleType.FILL_CENTER
-        }
-    }
-
-    DisposableEffect(useFrontCamera, lifecycleOwner) {
-        val cameraProviderFuture = ProcessCameraProvider.getInstance(context)
-        val executor = ContextCompat.getMainExecutor(context)
-        val listener = Runnable {
-            runCatching {
-                val cameraProvider = cameraProviderFuture.get()
-                val preview = Preview.Builder().build().also {
-                    it.surfaceProvider = previewView.surfaceProvider
-                }
-                val selector = if (useFrontCamera) {
-                    CameraSelector.DEFAULT_FRONT_CAMERA
-                } else {
-                    CameraSelector.DEFAULT_BACK_CAMERA
-                }
-                cameraProvider.unbindAll()
-                cameraProvider.bindToLifecycle(lifecycleOwner, selector, preview)
-            }
-        }
-        cameraProviderFuture.addListener(listener, executor)
-        onDispose {
-            runCatching {
-                cameraProviderFuture.get().unbindAll()
-            }
-        }
-    }
-
-    AndroidView(
-        factory = { previewView },
-        modifier = modifier
-    )
 }
 
 @Composable
@@ -848,9 +755,9 @@ fun GiftBottomSheet(
                 .padding(horizontal = 24.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("Hediye gönder", style = MaterialTheme.typography.titleLarge)
+            Text("Sesli hediye gönder", style = MaterialTheme.typography.titleLarge)
             Text(
-                text = "Mevcut bakiyen: $coinBalance jeton",
+                text = "Mevcut bakiyen: $coinBalance jeton (Yayıncıya Elmas kazandırır)",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -871,7 +778,14 @@ fun GiftBottomSheet(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text("${gift.emoji} ${gift.labelTr}", style = MaterialTheme.typography.titleMedium)
+                        Column {
+                            Text("${gift.emoji} ${gift.labelTr}", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                text = "Yayıncıya +${gift.diamondReward} Elmas",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                         Text(
                             text = "${gift.coinCost} Jeton",
                             style = MaterialTheme.typography.labelLarge,
@@ -891,7 +805,7 @@ fun ReportUserDialog(
     onDismiss: () -> Unit,
     onSubmit: (ReportReason, String) -> Unit
 ) {
-    var selectedReason by remember { mutableStateOf(ReportReason.INAPPROPRIATE_VIDEO) }
+    var selectedReason by remember { mutableStateOf(ReportReason.INAPPROPRIATE_AUDIO) }
     var note by remember { mutableStateOf("") }
 
     AlertDialog(

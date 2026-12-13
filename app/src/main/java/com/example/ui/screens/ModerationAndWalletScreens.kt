@@ -395,8 +395,8 @@ fun WalletAndVipScreen(
                     ) {
                         Text("Mevcut bakiye", style = MaterialTheme.typography.labelLarge)
                         Text(
-                            text = "${wallet.coinBalance} Jeton",
-                            style = MaterialTheme.typography.headlineLarge,
+                            text = "${wallet.coinBalance} Jeton  •  ${wallet.diamondBalance} Elmas",
+                            style = MaterialTheme.typography.headlineMedium,
                             modifier = Modifier.testTag("wallet_balance_text")
                         )
                         Text(

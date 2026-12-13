@@ -31,6 +31,78 @@ interface FeatureDao {
     @Update
     suspend fun updateUser(user: UserEntity)
 
+    // --- Biyometrik Doğrulama ---
+    @Query("SELECT * FROM biometric_profiles WHERE userId = :userId LIMIT 1")
+    fun observeBiometricProfile(userId: String): Flow<BiometricProfileEntity?>
+
+    @Query("SELECT * FROM biometric_profiles WHERE userId = :userId LIMIT 1")
+    suspend fun getBiometricProfile(userId: String): BiometricProfileEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertBiometricProfile(profile: BiometricProfileEntity)
+
+    // --- Ajanslar ve Yayıncı Başvuruları ---
+    @Query("SELECT * FROM agencies ORDER BY isVerifiedAgency DESC, totalDiamondsEarned DESC")
+    fun observeAllAgencies(): Flow<List<AgencyEntity>>
+
+    @Query("SELECT * FROM agencies WHERE id = :agencyId LIMIT 1")
+    suspend fun getAgencyById(agencyId: String): AgencyEntity?
+
+    @Query("SELECT * FROM agencies WHERE UPPER(inviteCode) = UPPER(:inviteCode) LIMIT 1")
+    suspend fun getAgencyByInviteCode(inviteCode: String): AgencyEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAgency(agency: AgencyEntity)
+
+    @Query("SELECT COUNT(*) FROM users WHERE agencyId = :agencyId AND hostStatus = 'APPROVED'")
+    suspend fun countApprovedHostsInAgency(agencyId: String): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertHostApplication(application: HostApplicationEntity)
+
+    @Query("SELECT * FROM host_applications WHERE id = :id LIMIT 1")
+    suspend fun getHostApplicationById(id: String): HostApplicationEntity?
+
+    @Query("SELECT * FROM host_applications ORDER BY CASE WHEN status = 'PENDING' THEN 0 ELSE 1 END ASC, createdAtMillis DESC")
+    fun observeAllHostApplications(): Flow<List<HostApplicationEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertDiamondPayout(payout: DiamondPayoutEntity)
+
+    @Query("SELECT * FROM diamond_payouts WHERE userId = :userId ORDER BY createdAtMillis DESC LIMIT 30")
+    fun observeDiamondPayouts(userId: String): Flow<List<DiamondPayoutEntity>>
+
+    // --- Sesli Odalar (Xena / Somatch Tarzı) ---
+    @Query("SELECT * FROM voice_rooms WHERE isActive = 1 ORDER BY listenerCount DESC, createdAtMillis DESC")
+    fun observeActiveVoiceRooms(): Flow<List<VoiceRoomEntity>>
+
+    @Query("SELECT * FROM voice_rooms WHERE id = :roomId LIMIT 1")
+    suspend fun getVoiceRoomById(roomId: String): VoiceRoomEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertVoiceRoom(room: VoiceRoomEntity)
+
+    @Query("SELECT * FROM voice_room_seats WHERE roomId = :roomId ORDER BY seatIndex ASC")
+    fun observeRoomSeats(roomId: String): Flow<List<VoiceRoomSeatEntity>>
+
+    @Query("SELECT * FROM voice_room_seats WHERE roomId = :roomId ORDER BY seatIndex ASC")
+    suspend fun getRoomSeats(roomId: String): List<VoiceRoomSeatEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertRoomSeats(seats: List<VoiceRoomSeatEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertRoomSeat(seat: VoiceRoomSeatEntity)
+
+    @Query("SELECT COUNT(*) FROM voice_room_seats WHERE roomId = :roomId AND occupantId IS NOT NULL")
+    suspend fun countOccupiedSeats(roomId: String): Int
+
+    @Query("SELECT * FROM voice_room_messages WHERE roomId = :roomId ORDER BY createdAtMillis ASC")
+    fun observeRoomMessages(roomId: String): Flow<List<VoiceRoomMessageEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertRoomMessage(message: VoiceRoomMessageEntity)
+
     // --- Engellemeler ---
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertBlock(block: BlockEntity)
@@ -159,7 +231,7 @@ interface FeatureDao {
     @Query("UPDATE notifications SET isRead = 1 WHERE userId = :userId")
     suspend fun markAllNotificationsRead(userId: String)
 
-    // --- Cüzdan ve İşlemler (Adım 7) ---
+    // --- Cüzdan ve İşlemler ---
     @Query("SELECT * FROM wallets WHERE userId = :userId LIMIT 1")
     fun observeWallet(userId: String): Flow<WalletEntity?>
 
