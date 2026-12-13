@@ -1,0 +1,897 @@
+package com.example.data.repository
+
+import com.example.data.local.AccountDao
+import com.example.data.local.BannedIdentifierEntity
+import com.example.data.local.BlockEntity
+import com.example.data.local.CallSessionEntity
+import com.example.data.local.DirectMessageEntity
+import com.example.data.local.FeatureDao
+import com.example.data.local.FriendshipEntity
+import com.example.data.local.InterestEntity
+import com.example.data.local.ModerationActionEntity
+import com.example.data.local.NotificationEntity
+import com.example.data.local.RecentMatchEntity
+import com.example.data.local.ReportEntity
+import com.example.data.local.SessionDataStore
+import com.example.data.local.TransactionEntity
+import com.example.data.local.UserEntity
+import com.example.data.local.UserInterestCrossRef
+import com.example.data.local.UserWithInterests
+import com.example.data.local.WalletEntity
+import com.example.domain.matching.MatchingEngine
+import com.example.domain.matching.NextSwipeDecision
+import com.example.domain.matching.NextSwipeRateLimiter
+import com.example.domain.model.AccountStatus
+import com.example.domain.model.ActiveCallSession
+import com.example.domain.model.CallMode
+import com.example.domain.model.CoinCatalog
+import com.example.domain.model.CoinPackage
+import com.example.domain.model.DirectMessage
+import com.example.domain.model.FilterRelaxLevel
+import com.example.domain.model.FriendItem
+import com.example.domain.model.FriendshipStatus
+import com.example.domain.model.Gender
+import com.example.domain.model.GiftType
+import com.example.domain.model.MatchFilter
+import com.example.domain.model.ModerationActionType
+import com.example.domain.model.ModerationAuditEntry
+import com.example.domain.model.ModerationStats
+import com.example.domain.model.NotificationItem
+import com.example.domain.model.PeerCandidate
+import com.example.domain.model.ReportItem
+import com.example.domain.model.ReportReason
+import com.example.domain.model.ReportStatus
+import com.example.domain.model.UserProfile
+import com.example.domain.model.UserSettingsPreferences
+import com.example.domain.model.WalletSummary
+import com.example.domain.model.WalletTransaction
+import com.example.safety.SafetyModerator
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import java.util.UUID
+
+class JoyoFeatureRepository(
+    private val accountDao: AccountDao,
+    private val featureDao: FeatureDao,
+    private val sessionDataStore: SessionDataStore,
+    private val nextRateLimiter: NextSwipeRateLimiter = NextSwipeRateLimiter(),
+    private val reportRateLimiter: SimpleRateLimiter = SimpleRateLimiter(maxAttempts = 8, windowMillis = 60_000L),
+    private val messageRateLimiter: SimpleRateLimiter = SimpleRateLimiter(maxAttempts = 25, windowMillis = 60_000L),
+    private val clock: () -> Long = { System.currentTimeMillis() }
+) {
+    val settingsFlow: Flow<UserSettingsPreferences> = sessionDataStore.settingsFlow
+
+    fun observeOnlineCount(): Flow<Int> = featureDao.observeOnlineUsersCount()
+
+    fun observeBlockedUsers(userId: String): Flow<List<UserProfile>> =
+        featureDao.observeBlockedUsers(userId).map { list ->
+            list.map { it.toProfile(emptyList()) }
+        }
+
+    fun observeAllReports(): Flow<List<ReportItem>> =
+        featureDao.observeAllReports().map { entities ->
+            entities.map { entity ->
+                val reporterName = featureDao.getUserById(entity.reporterId)?.username ?: "anonim"
+                val targetName = featureDao.getUserById(entity.targetId)?.username ?: "kullanıcı"
+                ReportItem(
+                    id = entity.id,
+                    reporterId = entity.reporterId,
+                    reporterUsername = reporterName,
+                    targetId = entity.targetId,
+                    targetUsername = targetName,
+                    reason = ReportReason.entries.firstOrNull { it.name == entity.reason } ?: ReportReason.OTHER,
+                    note = entity.note,
+                    sessionId = entity.sessionId,
+                    status = ReportStatus.entries.firstOrNull { it.name == entity.status } ?: ReportStatus.OPEN,
+                    isCriticalPriority = entity.isCriticalPriority,
+                    reviewedBy = entity.reviewedBy,
+                    createdAtMillis = entity.createdAtMillis
+                )
+            }
+        }
+
+    fun observeModerationActions(): Flow<List<ModerationAuditEntry>> =
+        featureDao.observeModerationActions().map { list ->
+            list.map { entity ->
+                val targetName = featureDao.getUserById(entity.userId)?.username ?: entity.userId.take(8)
+                ModerationAuditEntry(
+                    id = entity.id,
+                    adminId = entity.adminId,
+                    userId = entity.userId,
+                    targetUsername = targetName,
+                    action = ModerationActionType.entries.firstOrNull { it.name == entity.action }
+                        ?: ModerationActionType.WARNING,
+                    reason = entity.reason,
+                    expiresAtMillis = entity.expiresAtMillis,
+                    createdAtMillis = entity.createdAtMillis
+                )
+            }
+        }
+
+    fun observeFriends(currentUserId: String): Flow<List<FriendItem>> =
+        featureDao.observeUserFriendships(currentUserId).map { friendships ->
+            friendships.mapNotNull { fs ->
+                val peerId = if (fs.userA == currentUserId) fs.userB else fs.userA
+                val peerWithInterests = accountDao.getUserWithInterests(peerId) ?: return@mapNotNull null
+                val peerUser = peerWithInterests.user
+                if (peerUser.status == AccountStatus.BANNED.name ||
+                    peerUser.status == AccountStatus.PENDING_DELETION.name
+                ) {
+                    return@mapNotNull null
+                }
+                val convKey = conversationKey(currentUserId, peerId)
+                val lastMsg = featureDao.getLastMessage(convKey)
+                val unread = featureDao.countUnreadInConversation(convKey, currentUserId)
+                val status = when (fs.status) {
+                    "ACCEPTED" -> FriendshipStatus.ACCEPTED
+                    "PENDING" -> if (fs.requesterId == currentUserId) {
+                        FriendshipStatus.PENDING_OUTGOING
+                    } else {
+                        FriendshipStatus.PENDING_INCOMING
+                    }
+                    else -> return@mapNotNull null
+                }
+                FriendItem(
+                    friendshipId = fs.id,
+                    peer = peerWithInterests.toProfile(),
+                    status = status,
+                    isOnlineVisible = peerUser.isOnline && !peerUser.hideOnlineStatus,
+                    lastMessagePreview = lastMsg?.body,
+                    unreadCount = unread
+                )
+            }
+        }
+
+    fun observeConversation(userId: String, peerId: String): Flow<List<DirectMessage>> =
+        featureDao.observeConversation(conversationKey(userId, peerId)).map { list ->
+            list.map {
+                DirectMessage(
+                    id = it.id,
+                    fromId = it.fromId,
+                    toId = it.toId,
+                    body = it.body,
+                    readAtMillis = it.readAtMillis,
+                    createdAtMillis = it.createdAtMillis
+                )
+            }
+        }
+
+    fun observeNotifications(userId: String): Flow<List<NotificationItem>> =
+        featureDao.observeNotifications(userId).map { list ->
+            list.map {
+                NotificationItem(
+                    id = it.id,
+                    type = it.type,
+                    title = it.title,
+                    body = it.body,
+                    isRead = it.isRead,
+                    createdAtMillis = it.createdAtMillis
+                )
+            }
+        }
+
+    fun observeWallet(userId: String): Flow<WalletSummary> =
+        featureDao.observeWallet(userId).map { wallet ->
+            WalletSummary(
+                userId = userId,
+                coinBalance = wallet?.coinBalance ?: 0L,
+                isVip = wallet?.isVip ?: false,
+                vipExpiresAtMillis = wallet?.vipExpiresAtMillis
+            )
+        }
+
+    fun observeTransactions(userId: String): Flow<List<WalletTransaction>> =
+        featureDao.observeTransactions(userId).map { list ->
+            list.map {
+                WalletTransaction(
+                    id = it.id,
+                    type = it.type,
+                    amount = it.amount,
+                    description = it.description,
+                    createdAtMillis = it.createdAtMillis
+                )
+            }
+        }
+
+    suspend fun saveSettings(settings: UserSettingsPreferences, userId: String?) {
+        sessionDataStore.saveSettings(settings)
+        if (!userId.isNullOrBlank()) {
+            featureDao.getUserById(userId)?.let { user ->
+                featureDao.updateUser(user.copy(hideOnlineStatus = settings.hideOnlineStatus))
+            }
+        }
+    }
+
+    suspend fun ensureWalletInitialized(userId: String) {
+        if (featureDao.getWallet(userId) == null) {
+            val now = clock()
+            featureDao.upsertWallet(
+                WalletEntity(
+                    userId = userId,
+                    coinBalance = 100L,
+                    isVip = false,
+                    updatedAtMillis = now
+                )
+            )
+            featureDao.insertTransaction(
+                TransactionEntity(
+                    id = UUID.randomUUID().toString(),
+                    userId = userId,
+                    type = "WELCOME_BONUS",
+                    amount = 100L,
+                    description = "Joyo hoş geldin jeton hediyesi",
+                    createdAtMillis = now
+                )
+            )
+        }
+    }
+
+    suspend fun ensureLocalTestQueueSeeded() {
+        val now = clock()
+        val demoPeers = listOf(
+            DemoPeerSeed(
+                id = "demo_peer_elif",
+                email = "elif.demo@joyo.local",
+                username = "elif_kahve",
+                birthDateIso = "1999-03-18",
+                gender = Gender.WOMAN,
+                country = "Türkiye",
+                city = "İstanbul",
+                bio = "Moda'da kahve ve sinema sohbetleri.",
+                interests = listOf("Kahve", "Sinema", "Kitap"),
+                phoneVerified = true,
+                isVip = true
+            ),
+            DemoPeerSeed(
+                id = "demo_peer_kaan",
+                email = "kaan.demo@joyo.local",
+                username = "kaan_ankara",
+                birthDateIso = "1997-08-11",
+                gender = Gender.MAN,
+                country = "Türkiye",
+                city = "Ankara",
+                bio = "Müzik, teknoloji ve yeni rotalar.",
+                interests = listOf("Müzik", "Teknoloji", "Seyahat"),
+                phoneVerified = true,
+                isVip = false
+            ),
+            DemoPeerSeed(
+                id = "demo_peer_zeynep",
+                email = "zeynep.demo@joyo.local",
+                username = "zeynep_berlin",
+                birthDateIso = "1996-11-02",
+                gender = Gender.WOMAN,
+                country = "Almanya",
+                city = "Berlin",
+                bio = "Gurbetten selam, dil pratiği ve tasarım.",
+                interests = listOf("Dil Pratiği", "Tasarım", "Sanat"),
+                phoneVerified = false,
+                isVip = false
+            ),
+            DemoPeerSeed(
+                id = "demo_peer_emre",
+                email = "emre.demo@joyo.local",
+                username = "emre_izmir",
+                birthDateIso = "2000-01-25",
+                gender = Gender.MAN,
+                country = "Türkiye",
+                city = "İzmir",
+                bio = "Kordon yürüyüşü, podcast ve kahve.",
+                interests = listOf("Podcast", "Kahve", "Spor"),
+                phoneVerified = true,
+                isVip = false
+            )
+        )
+
+        demoPeers.forEach { seed ->
+            if (featureDao.getUserById(seed.id) == null) {
+                accountDao.insertUser(
+                    UserEntity(
+                        id = seed.id,
+                        email = seed.email,
+                        username = seed.username,
+                        birthDateIso = seed.birthDateIso,
+                        gender = seed.gender.name,
+                        country = seed.country,
+                        city = seed.city,
+                        bio = seed.bio,
+                        emailVerified = true,
+                        phoneVerified = seed.phoneVerified,
+                        kvkkAcceptedAtMillis = now,
+                        status = AccountStatus.ACTIVE.name,
+                        createdAtMillis = now - 30L * 24 * 60 * 60 * 1000,
+                        lastSeenAtMillis = now,
+                        isOnline = true,
+                        isVip = seed.isVip,
+                        isSimulatedPeer = true
+                    )
+                )
+                accountDao.replaceUserInterests(seed.id, seed.interests)
+                ensureWalletInitialized(seed.id)
+            }
+        }
+    }
+
+    fun checkNextSwipeRateLimit(): NextSwipeDecision = nextRateLimiter.tryAdvance()
+
+    fun resetSwipeRateLimit() {
+        nextRateLimiter.reset()
+    }
+
+    suspend fun findAndStartMatch(
+        requester: UserProfile,
+        filter: MatchFilter,
+        relaxLevel: FilterRelaxLevel,
+        waitDurationMillis: Long
+    ): Result<ActiveCallSession?> = runCatching {
+        val now = clock()
+        val blocked = featureDao.getMutuallyBlockedUserIds(requester.id)
+        val reported = featureDao.getMutuallyReportedUserIds(requester.id)
+        val excluded = (blocked + reported).toSet()
+        val recent = featureDao.getRecentMatchedPeerIds(requester.id)
+
+        val rawCandidates = featureDao.getActivePeerCandidates(requester.id)
+        val dayAgo = now - 24L * 60L * 60L * 1000L
+        val candidates = rawCandidates.map { item ->
+            val reports24h = featureDao.countDistinctReportersSince(item.user.id, dayAgo)
+            val totalReports = featureDao.countReportsForTarget(item.user.id)
+            PeerCandidate(
+                profile = item.toProfile(),
+                filter = MatchFilter(mode = filter.mode),
+                mode = filter.mode,
+                reportCountLast24h = reports24h,
+                totalReports = totalReports,
+                isOnline = item.user.isOnline,
+                hideOnlineStatus = item.user.hideOnlineStatus,
+                isVip = item.user.isVip,
+                isSimulatedLocalPeer = item.user.isSimulatedPeer
+            )
+        }
+
+        val best = MatchingEngine.findBestMatch(
+            requester = requester,
+            requesterFilter = filter,
+            candidates = candidates,
+            excludedUserIds = excluded,
+            recentPeerIds = recent,
+            relaxLevel = relaxLevel,
+            nowMillis = now
+        ) ?: return@runCatching null
+
+        val sessionId = UUID.randomUUID().toString()
+        featureDao.insertCallSession(
+            CallSessionEntity(
+                id = sessionId,
+                userA = requester.id,
+                userB = best.profile.id,
+                mode = filter.mode.name,
+                waitDurationMillis = waitDurationMillis,
+                startedAtMillis = now
+            )
+        )
+        featureDao.upsertRecentMatch(
+            RecentMatchEntity(
+                userId = requester.id,
+                matchedPeerId = best.profile.id,
+                matchedAtMillis = now
+            )
+        )
+
+        ActiveCallSession(
+            sessionId = sessionId,
+            peer = best.profile,
+            peerIsVip = best.isVip,
+            peerIsSimulated = best.isSimulatedLocalPeer,
+            mode = filter.mode,
+            isInitiator = true,
+            startedAtMillis = now,
+            iceServersSummary = listOf(
+                "stun:stun.l.google.com:19302",
+                "turn:ephemeral-coturn-pending"
+            )
+        )
+    }
+
+    suspend fun finishCallSession(sessionId: String, endReason: String) {
+        featureDao.finishCallSession(sessionId, clock(), endReason)
+    }
+
+    suspend fun startDirectCallWithFriend(
+        requesterId: String,
+        friend: UserProfile,
+        mode: CallMode
+    ): Result<ActiveCallSession> = runCatching {
+        val now = clock()
+        val sessionId = UUID.randomUUID().toString()
+        featureDao.insertCallSession(
+            CallSessionEntity(
+                id = sessionId,
+                userA = requesterId,
+                userB = friend.id,
+                mode = mode.name,
+                waitDurationMillis = 0L,
+                startedAtMillis = now
+            )
+        )
+        ActiveCallSession(
+            sessionId = sessionId,
+            peer = friend,
+            peerIsVip = false,
+            peerIsSimulated = false,
+            mode = mode,
+            isInitiator = true,
+            startedAtMillis = now
+        )
+    }
+
+    // --- Engelleme ve Şikayet / Moderasyon ---
+
+    suspend fun blockUser(blockerId: String, blockedId: String): Result<Unit> = runCatching {
+        featureDao.insertBlock(
+            BlockEntity(
+                blockerId = blockerId,
+                blockedId = blockedId,
+                createdAtMillis = clock()
+            )
+        )
+    }
+
+    suspend fun unblockUser(blockerId: String, blockedId: String): Result<Unit> = runCatching {
+        featureDao.deleteBlock(blockerId, blockedId)
+    }
+
+    /**
+     * Bölüm 4.5:
+     * - Şikayet edilen kişi şikayet edene bir daha gösterilmez (otomatik blok).
+     * - 24 saatte farklı 3 kişiden şikayet gelirse otomatik geçici askıya alma ve manuel inceleme.
+     * - Reşit olmayan şüphesi taşıyan şikayet en yüksek öncelikli kuyruğa düşer.
+     */
+    suspend fun submitReport(
+        reporterId: String,
+        targetId: String,
+        reason: ReportReason,
+        note: String,
+        sessionId: String?
+    ): Result<Boolean> = runCatching {
+        reportRateLimiter.checkAndRecord("report:$reporterId")
+        val now = clock()
+        val cleanNote = SafetyModerator.sanitizePlainText(note, 300)
+        val reportId = UUID.randomUUID().toString()
+
+        featureDao.insertReport(
+            ReportEntity(
+                id = reportId,
+                reporterId = reporterId,
+                targetId = targetId,
+                reason = reason.name,
+                note = cleanNote,
+                sessionId = sessionId,
+                status = ReportStatus.OPEN.name,
+                isCriticalPriority = reason.isHighPriority,
+                createdAtMillis = now
+            )
+        )
+        // Şikayet edilen kişi şikayet edene bir daha gösterilmez
+        featureDao.insertBlock(
+            BlockEntity(
+                blockerId = reporterId,
+                blockedId = targetId,
+                createdAtMillis = now
+            )
+        )
+
+        val last24hDistinct = featureDao.countDistinctReportersSince(
+            targetId = targetId,
+            sinceMillis = now - 24L * 60L * 60L * 1000L
+        )
+        var autoSuspended = false
+        if (last24hDistinct >= 3) {
+            featureDao.getUserById(targetId)?.let { target ->
+                featureDao.updateUser(
+                    target.copy(
+                        status = AccountStatus.SUSPENDED.name,
+                        banReason = "24 saat içinde 3 farklı kullanıcı tarafından şikayet edildi (otomatik inceleme)."
+                    )
+                )
+            }
+            featureDao.insertModerationAction(
+                ModerationActionEntity(
+                    id = UUID.randomUUID().toString(),
+                    adminId = "SYSTEM_AUTO",
+                    userId = targetId,
+                    action = ModerationActionType.BAN_24H.name,
+                    reason = "24 saatte 3 farklı şikayet eşiği aşıldı.",
+                    expiresAtMillis = now + 24L * 60L * 60L * 1000L,
+                    createdAtMillis = now
+                )
+            )
+            autoSuspended = true
+        }
+        autoSuspended
+    }
+
+    suspend fun applyModerationAction(
+        adminId: String,
+        reportId: String?,
+        targetUserId: String,
+        action: ModerationActionType,
+        reason: String
+    ): Result<Unit> = runCatching {
+        val now = clock()
+        val cleanReason = SafetyModerator.sanitizePlainText(reason, 250).ifBlank { action.labelTr }
+        val target = featureDao.getUserById(targetUserId)
+            ?: throw IllegalStateException("Hedef kullanıcı bulunamadı.")
+
+        val expiresAt: Long? = when (action) {
+            ModerationActionType.BAN_24H -> now + 24L * 60L * 60L * 1000L
+            ModerationActionType.BAN_7D -> now + 7L * 24L * 60L * 60L * 1000L
+            ModerationActionType.WARNING, ModerationActionType.BAN_PERMANENT, ModerationActionType.DISMISS -> null
+        }
+
+        when (action) {
+            ModerationActionType.WARNING -> {
+                featureDao.insertNotification(
+                    NotificationEntity(
+                        id = UUID.randomUUID().toString(),
+                        userId = targetUserId,
+                        type = "MODERATION",
+                        title = "Topluluk uyarısı",
+                        body = cleanReason,
+                        createdAtMillis = now
+                    )
+                )
+            }
+            ModerationActionType.BAN_24H, ModerationActionType.BAN_7D -> {
+                featureDao.updateUser(
+                    target.copy(
+                        status = AccountStatus.SUSPENDED.name,
+                        banExpiresAtMillis = expiresAt,
+                        banReason = cleanReason
+                    )
+                )
+                accountDao.deleteActiveSession(targetUserId)
+            }
+            ModerationActionType.BAN_PERMANENT -> {
+                featureDao.updateUser(
+                    target.copy(
+                        status = AccountStatus.BANNED.name,
+                        banExpiresAtMillis = null,
+                        banReason = cleanReason
+                    )
+                )
+                accountDao.deleteActiveSession(targetUserId)
+                // Kalıcı banda cihaz ve e-posta ile tekrar kayıt engeli
+                featureDao.insertBannedIdentifier(
+                    BannedIdentifierEntity(
+                        identifierType = "EMAIL",
+                        identifierValue = target.email.lowercase(),
+                        reason = cleanReason,
+                        createdAtMillis = now
+                    )
+                )
+                accountDao.getActiveSession(targetUserId)?.let { sess ->
+                    featureDao.insertBannedIdentifier(
+                        BannedIdentifierEntity(
+                            identifierType = "DEVICE",
+                            identifierValue = sess.deviceId,
+                            reason = cleanReason,
+                            createdAtMillis = now
+                        )
+                    )
+                }
+            }
+            ModerationActionType.DISMISS -> Unit
+        }
+
+        featureDao.insertModerationAction(
+            ModerationActionEntity(
+                id = UUID.randomUUID().toString(),
+                adminId = adminId,
+                userId = targetUserId,
+                action = action.name,
+                reason = cleanReason,
+                expiresAtMillis = expiresAt,
+                createdAtMillis = now
+            )
+        )
+
+        if (reportId != null) {
+            val newStatus = if (action == ModerationActionType.DISMISS) {
+                ReportStatus.DISMISSED.name
+            } else {
+                ReportStatus.REVIEWED.name
+            }
+            featureDao.updateReportStatus(reportId, newStatus, adminId)
+        } else if (action != ModerationActionType.DISMISS) {
+            featureDao.markAllOpenReportsReviewedForTarget(targetUserId, adminId)
+        }
+    }
+
+    suspend fun searchUsersForModeration(query: String): List<UserProfile> =
+        featureDao.searchUsers(query.trim()).map { it.toProfile(emptyList()) }
+
+    suspend fun getModerationStats(): ModerationStats {
+        val totalUsers = featureDao.countTotalUsers()
+        val activeUsers = featureDao.countActiveUsers()
+        val suspendedOrBanned = featureDao.countSuspendedOrBannedUsers()
+        val openReports = featureDao.countOpenReports()
+        val criticalReports = featureDao.countCriticalOpenReports()
+        val totalCalls = featureDao.getTotalCallSessionsCount()
+        val totalReports = featureDao.countTotalReports()
+        val avgWaitMs = featureDao.getAverageMatchWaitMillis() ?: 0.0
+        val ratio = if (totalCalls == 0) 0.0 else totalReports.toDouble() / totalCalls.toDouble()
+
+        return ModerationStats(
+            totalUsers = totalUsers,
+            activeUsers = activeUsers,
+            suspendedOrBannedUsers = suspendedOrBanned,
+            openReports = openReports,
+            criticalUnderageReports = criticalReports,
+            totalCallSessions = totalCalls,
+            avgMatchWaitSeconds = avgWaitMs / 1000.0,
+            reportPerCallRatio = ratio
+        )
+    }
+
+    // --- Arkadaşlık ve Mesajlaşma ---
+
+    suspend fun sendFriendRequest(requesterId: String, targetId: String): Result<String> = runCatching {
+        if (requesterId == targetId) throw IllegalArgumentException("Kendinize arkadaşlık isteği gönderemezsiniz.")
+        val (a, b) = orderedPair(requesterId, targetId)
+        val existing = featureDao.getFriendshipBetween(a, b)
+        val now = clock()
+        if (existing != null) {
+            when (existing.status) {
+                "ACCEPTED" -> return@runCatching "Zaten arkadaşsınız."
+                "PENDING" -> {
+                    if (existing.requesterId != requesterId) {
+                        featureDao.updateFriendshipStatus(existing.id, "ACCEPTED")
+                        return@runCatching "Arkadaşlık isteği onaylandı."
+                    }
+                    return@runCatching "Arkadaşlık isteği zaten gönderildi."
+                }
+                else -> {
+                    featureDao.insertFriendship(
+                        existing.copy(
+                            requesterId = requesterId,
+                            status = "PENDING",
+                            createdAtMillis = now
+                        )
+                    )
+                }
+            }
+        } else {
+            featureDao.insertFriendship(
+                FriendshipEntity(
+                    id = UUID.randomUUID().toString(),
+                    userA = a,
+                    userB = b,
+                    requesterId = requesterId,
+                    status = "PENDING",
+                    createdAtMillis = now
+                )
+            )
+        }
+
+        val requesterName = featureDao.getUserById(requesterId)?.username ?: "Bir kullanıcı"
+        featureDao.insertNotification(
+            NotificationEntity(
+                id = UUID.randomUUID().toString(),
+                userId = targetId,
+                type = "FRIEND_REQUEST",
+                title = "Yeni arkadaşlık isteği",
+                body = "@$requesterName seninle arkadaş olmak istiyor.",
+                createdAtMillis = now
+            )
+        )
+        "Arkadaşlık isteği gönderildi."
+    }
+
+    suspend fun respondToFriendRequest(friendshipId: String, accept: Boolean): Result<Unit> = runCatching {
+        val fs = featureDao.getFriendshipById(friendshipId)
+            ?: throw IllegalStateException("Arkadaşlık isteği bulunamadı.")
+        featureDao.updateFriendshipStatus(friendshipId, if (accept) "ACCEPTED" else "DECLINED")
+    }
+
+    suspend fun sendDirectMessage(
+        fromId: String,
+        toId: String,
+        rawBody: String
+    ): Result<DirectMessage> = runCatching {
+        messageRateLimiter.checkAndRecord("msg:$fromId")
+        val cleanBody = SafetyModerator.sanitizePlainText(rawBody, SafetyModerator.MAX_DIRECT_MESSAGE_LENGTH)
+        if (cleanBody.isEmpty()) {
+            throw IllegalArgumentException("Boş mesaj gönderilemez.")
+        }
+        val (a, b) = orderedPair(fromId, toId)
+        val fs = featureDao.getFriendshipBetween(a, b)
+        if (fs?.status != "ACCEPTED") {
+            throw IllegalStateException("Mesajlaşmak için karşılıklı arkadaş olmalısınız.")
+        }
+
+        val now = clock()
+        val msg = DirectMessageEntity(
+            id = UUID.randomUUID().toString(),
+            fromId = fromId,
+            toId = toId,
+            conversationKey = conversationKey(fromId, toId),
+            body = cleanBody,
+            createdAtMillis = now
+        )
+        featureDao.insertDirectMessage(msg)
+
+        val senderName = featureDao.getUserById(fromId)?.username ?: "Arkadaşın"
+        featureDao.insertNotification(
+            NotificationEntity(
+                id = UUID.randomUUID().toString(),
+                userId = toId,
+                type = "NEW_MESSAGE",
+                title = "@$senderName mesaj gönderdi",
+                body = cleanBody.take(80),
+                createdAtMillis = now
+            )
+        )
+
+        DirectMessage(
+            id = msg.id,
+            fromId = msg.fromId,
+            toId = msg.toId,
+            body = msg.body,
+            readAtMillis = null,
+            createdAtMillis = now
+        )
+    }
+
+    suspend fun markConversationRead(viewerId: String, peerId: String) {
+        featureDao.markConversationRead(conversationKey(viewerId, peerId), viewerId, clock())
+    }
+
+    suspend fun markAllNotificationsRead(userId: String) {
+        featureDao.markAllNotificationsRead(userId)
+    }
+
+    // --- Adım 7: Jeton, Hediye ve VIP ---
+
+    suspend fun purchaseCoinPackage(userId: String, pack: CoinPackage): Result<Long> = runCatching {
+        ensureWalletInitialized(userId)
+        val current = featureDao.getWallet(userId)!!
+        val now = clock()
+        val newBalance = current.coinBalance + pack.coins
+        featureDao.upsertWallet(current.copy(coinBalance = newBalance, updatedAtMillis = now))
+        featureDao.insertTransaction(
+            TransactionEntity(
+                id = UUID.randomUUID().toString(),
+                userId = userId,
+                type = "COIN_PACK_PURCHASE",
+                amount = pack.coins,
+                description = "${pack.title} paketi (${pack.priceDisplayTr})",
+                createdAtMillis = now
+            )
+        )
+        newBalance
+    }
+
+    suspend fun sendGift(senderId: String, recipientId: String, gift: GiftType): Result<Long> = runCatching {
+        ensureWalletInitialized(senderId)
+        ensureWalletInitialized(recipientId)
+        val senderWallet = featureDao.getWallet(senderId)!!
+        if (senderWallet.coinBalance < gift.coinCost) {
+            throw IllegalStateException("Yetersiz jeton bakiyesi. ${gift.coinCost} jeton gerekli.")
+        }
+        val recipientWallet = featureDao.getWallet(recipientId)!!
+        val now = clock()
+        val updatedSenderBalance = senderWallet.coinBalance - gift.coinCost
+        val updatedRecipientBalance = recipientWallet.coinBalance + gift.coinCost
+
+        featureDao.upsertWallet(senderWallet.copy(coinBalance = updatedSenderBalance, updatedAtMillis = now))
+        featureDao.upsertWallet(recipientWallet.copy(coinBalance = updatedRecipientBalance, updatedAtMillis = now))
+
+        featureDao.insertTransaction(
+            TransactionEntity(
+                id = UUID.randomUUID().toString(),
+                userId = senderId,
+                peerId = recipientId,
+                type = "GIFT_SENT",
+                amount = -gift.coinCost,
+                description = "${gift.emoji} ${gift.labelTr} hediyesi gönderildi",
+                createdAtMillis = now
+            )
+        )
+        featureDao.insertTransaction(
+            TransactionEntity(
+                id = UUID.randomUUID().toString(),
+                userId = recipientId,
+                peerId = senderId,
+                type = "GIFT_RECEIVED",
+                amount = gift.coinCost,
+                description = "${gift.emoji} ${gift.labelTr} hediyesi alındı",
+                createdAtMillis = now
+            )
+        )
+        updatedSenderBalance
+    }
+
+    suspend fun upgradeToVip(userId: String): Result<WalletSummary> = runCatching {
+        ensureWalletInitialized(userId)
+        val wallet = featureDao.getWallet(userId)!!
+        if (wallet.isVip) {
+            return@runCatching WalletSummary(userId, wallet.coinBalance, true, wallet.vipExpiresAtMillis)
+        }
+        if (wallet.coinBalance < CoinCatalog.VIP_MONTHLY_COST_COINS) {
+            throw IllegalStateException("VIP üyelik için ${CoinCatalog.VIP_MONTHLY_COST_COINS} jeton gerekir.")
+        }
+        val now = clock()
+        val vipExpires = now + 30L * 24L * 60L * 60L * 1000L
+        val newBalance = wallet.coinBalance - CoinCatalog.VIP_MONTHLY_COST_COINS
+        featureDao.upsertWallet(
+            wallet.copy(
+                coinBalance = newBalance,
+                isVip = true,
+                vipExpiresAtMillis = vipExpires,
+                updatedAtMillis = now
+            )
+        )
+        featureDao.getUserById(userId)?.let { user ->
+            featureDao.updateUser(user.copy(isVip = true))
+        }
+        featureDao.insertTransaction(
+            TransactionEntity(
+                id = UUID.randomUUID().toString(),
+                userId = userId,
+                type = "VIP_UPGRADE",
+                amount = -CoinCatalog.VIP_MONTHLY_COST_COINS,
+                description = "30 günlük VIP üyelik (gelişmiş filtreler ve öncelik)",
+                createdAtMillis = now
+            )
+        )
+        WalletSummary(userId, newBalance, true, vipExpires)
+    }
+
+    private fun orderedPair(u1: String, u2: String): Pair<String, String> =
+        if (u1 <= u2) u1 to u2 else u2 to u1
+
+    private fun conversationKey(u1: String, u2: String): String {
+        val (a, b) = orderedPair(u1, u2)
+        return "${a}_${b}"
+    }
+
+    private fun UserWithInterests.toProfile(): UserProfile =
+        user.toProfile(interests.map { it.name })
+
+    private fun UserEntity.toProfile(interestNames: List<String>): UserProfile = UserProfile(
+        id = id,
+        email = email,
+        googleId = googleId,
+        username = username ?: "",
+        birthDateIso = birthDateIso,
+        gender = Gender.fromNameOrDefault(gender),
+        country = country,
+        city = city,
+        bio = bio,
+        avatarUri = avatarUri,
+        emailVerified = emailVerified,
+        phoneVerified = phoneVerified,
+        phoneNumberMasked = phoneNumberMasked,
+        kvkkAcceptedAtMillis = kvkkAcceptedAtMillis,
+        status = AccountStatus.fromNameOrDefault(status),
+        deletionScheduledAtMillis = deletionScheduledAtMillis,
+        interests = interestNames,
+        createdAtMillis = createdAtMillis,
+        lastSeenAtMillis = lastSeenAtMillis
+    )
+
+    private data class DemoPeerSeed(
+        val id: String,
+        val email: String,
+        val username: String,
+        val birthDateIso: String,
+        val gender: Gender,
+        val country: String,
+        val city: String,
+        val bio: String,
+        val interests: List<String>,
+        val phoneVerified: Boolean,
+        val isVip: Boolean
+    )
+}

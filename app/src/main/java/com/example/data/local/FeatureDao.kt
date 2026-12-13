@@ -1,0 +1,177 @@
+package com.example.data.local
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Transaction
+import androidx.room.Update
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface FeatureDao {
+    // --- Kullanıcı Havuzu ve Arama ---
+    @Transaction
+    @Query("SELECT * FROM users WHERE id != :currentUserId AND status = 'ACTIVE'")
+    suspend fun getActivePeerCandidates(currentUserId: String): List<UserWithInterests>
+
+    @Query("SELECT COUNT(*) FROM users WHERE status = 'ACTIVE' AND isOnline = 1")
+    fun observeOnlineUsersCount(): Flow<Int>
+
+    @Query(
+        "SELECT * FROM users WHERE " +
+            "(:query = '' OR LOWER(username) LIKE '%' || LOWER(:query) || '%' OR LOWER(email) LIKE '%' || LOWER(:query) || '%') " +
+            "ORDER BY createdAtMillis DESC LIMIT 50"
+    )
+    suspend fun searchUsers(query: String): List<UserEntity>
+
+    @Query("SELECT * FROM users WHERE id = :userId LIMIT 1")
+    suspend fun getUserById(userId: String): UserEntity?
+
+    @Update
+    suspend fun updateUser(user: UserEntity)
+
+    // --- Engellemeler ---
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertBlock(block: BlockEntity)
+
+    @Query("DELETE FROM blocks WHERE blockerId = :blockerId AND blockedId = :blockedId")
+    suspend fun deleteBlock(blockerId: String, blockedId: String)
+
+    @Query("SELECT blockedId FROM blocks WHERE blockerId = :userId UNION SELECT blockerId FROM blocks WHERE blockedId = :userId")
+    suspend fun getMutuallyBlockedUserIds(userId: String): List<String>
+
+    @Query("SELECT u.* FROM users u INNER JOIN blocks b ON u.id = b.blockedId WHERE b.blockerId = :blockerId ORDER BY b.createdAtMillis DESC")
+    fun observeBlockedUsers(blockerId: String): Flow<List<UserEntity>>
+
+    // --- Son Eşleşmeler & Görüşme Oturumları ---
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertRecentMatch(match: RecentMatchEntity)
+
+    @Query("SELECT matchedPeerId FROM recent_matches WHERE userId = :userId ORDER BY matchedAtMillis DESC LIMIT 10")
+    suspend fun getRecentMatchedPeerIds(userId: String): List<String>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertCallSession(session: CallSessionEntity)
+
+    @Query("UPDATE call_sessions SET endedAtMillis = :endedAtMillis, endReason = :reason WHERE id = :sessionId")
+    suspend fun finishCallSession(sessionId: String, endedAtMillis: Long, reason: String)
+
+    @Query("SELECT COUNT(*) FROM call_sessions")
+    suspend fun getTotalCallSessionsCount(): Int
+
+    @Query("SELECT AVG(waitDurationMillis) FROM call_sessions")
+    suspend fun getAverageMatchWaitMillis(): Double?
+
+    // --- Şikayetler & Moderasyon ---
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertReport(report: ReportEntity)
+
+    @Query("SELECT COUNT(DISTINCT reporterId) FROM reports WHERE targetId = :targetId AND createdAtMillis >= :sinceMillis")
+    suspend fun countDistinctReportersSince(targetId: String, sinceMillis: Long): Int
+
+    @Query("SELECT COUNT(*) FROM reports WHERE targetId = :targetId")
+    suspend fun countReportsForTarget(targetId: String): Int
+
+    @Query("SELECT reporterId FROM reports WHERE targetId = :userId UNION SELECT targetId FROM reports WHERE reporterId = :userId")
+    suspend fun getMutuallyReportedUserIds(userId: String): List<String>
+
+    @Query("SELECT * FROM reports ORDER BY isCriticalPriority DESC, CASE WHEN status = 'OPEN' THEN 0 ELSE 1 END ASC, createdAtMillis DESC")
+    fun observeAllReports(): Flow<List<ReportEntity>>
+
+    @Query("SELECT * FROM reports WHERE id = :reportId LIMIT 1")
+    suspend fun getReportById(reportId: String): ReportEntity?
+
+    @Query("UPDATE reports SET status = :status, reviewedBy = :reviewedBy WHERE id = :reportId")
+    suspend fun updateReportStatus(reportId: String, status: String, reviewedBy: String)
+
+    @Query("UPDATE reports SET status = 'REVIEWED', reviewedBy = :reviewedBy WHERE targetId = :targetId AND status = 'OPEN'")
+    suspend fun markAllOpenReportsReviewedForTarget(targetId: String, reviewedBy: String)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertModerationAction(action: ModerationActionEntity)
+
+    @Query("SELECT * FROM moderation_actions ORDER BY createdAtMillis DESC LIMIT 100")
+    fun observeModerationActions(): Flow<List<ModerationActionEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertBannedIdentifier(identifier: BannedIdentifierEntity)
+
+    @Query("SELECT EXISTS(SELECT 1 FROM banned_identifiers WHERE identifierType = :type AND LOWER(identifierValue) = LOWER(:value))")
+    suspend fun isIdentifierBanned(type: String, value: String): Boolean
+
+    @Query("SELECT COUNT(*) FROM users")
+    suspend fun countTotalUsers(): Int
+
+    @Query("SELECT COUNT(*) FROM users WHERE status = 'ACTIVE'")
+    suspend fun countActiveUsers(): Int
+
+    @Query("SELECT COUNT(*) FROM users WHERE status IN ('SUSPENDED', 'BANNED')")
+    suspend fun countSuspendedOrBannedUsers(): Int
+
+    @Query("SELECT COUNT(*) FROM reports WHERE status = 'OPEN'")
+    suspend fun countOpenReports(): Int
+
+    @Query("SELECT COUNT(*) FROM reports WHERE status = 'OPEN' AND isCriticalPriority = 1")
+    suspend fun countCriticalOpenReports(): Int
+
+    @Query("SELECT COUNT(*) FROM reports")
+    suspend fun countTotalReports(): Int
+
+    // --- Arkadaşlık & Mesajlaşma ---
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertFriendship(friendship: FriendshipEntity)
+
+    @Query("SELECT * FROM friendships WHERE userA = :userA AND userB = :userB LIMIT 1")
+    suspend fun getFriendshipBetween(userA: String, userB: String): FriendshipEntity?
+
+    @Query("SELECT * FROM friendships WHERE id = :id LIMIT 1")
+    suspend fun getFriendshipById(id: String): FriendshipEntity?
+
+    @Query("UPDATE friendships SET status = :status WHERE id = :id")
+    suspend fun updateFriendshipStatus(id: String, status: String)
+
+    @Query("SELECT * FROM friendships WHERE (userA = :userId OR userB = :userId) AND status != 'DECLINED' ORDER BY createdAtMillis DESC")
+    fun observeUserFriendships(userId: String): Flow<List<FriendshipEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertDirectMessage(message: DirectMessageEntity)
+
+    @Query("SELECT * FROM messages WHERE conversationKey = :conversationKey ORDER BY createdAtMillis ASC")
+    fun observeConversation(conversationKey: String): Flow<List<DirectMessageEntity>>
+
+    @Query("SELECT * FROM messages WHERE conversationKey = :conversationKey ORDER BY createdAtMillis DESC LIMIT 1")
+    suspend fun getLastMessage(conversationKey: String): DirectMessageEntity?
+
+    @Query("SELECT COUNT(*) FROM messages WHERE conversationKey = :conversationKey AND toId = :viewerId AND readAtMillis IS NULL")
+    suspend fun countUnreadInConversation(conversationKey: String, viewerId: String): Int
+
+    @Query("UPDATE messages SET readAtMillis = :readAtMillis WHERE conversationKey = :conversationKey AND toId = :viewerId AND readAtMillis IS NULL")
+    suspend fun markConversationRead(conversationKey: String, viewerId: String, readAtMillis: Long)
+
+    // --- Bildirimler ---
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertNotification(notification: NotificationEntity)
+
+    @Query("SELECT * FROM notifications WHERE userId = :userId ORDER BY createdAtMillis DESC LIMIT 50")
+    fun observeNotifications(userId: String): Flow<List<NotificationEntity>>
+
+    @Query("UPDATE notifications SET isRead = 1 WHERE userId = :userId")
+    suspend fun markAllNotificationsRead(userId: String)
+
+    // --- Cüzdan ve İşlemler (Adım 7) ---
+    @Query("SELECT * FROM wallets WHERE userId = :userId LIMIT 1")
+    fun observeWallet(userId: String): Flow<WalletEntity?>
+
+    @Query("SELECT * FROM wallets WHERE userId = :userId LIMIT 1")
+    suspend fun getWallet(userId: String): WalletEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertWallet(wallet: WalletEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertTransaction(transaction: TransactionEntity)
+
+    @Query("SELECT * FROM transactions WHERE userId = :userId ORDER BY createdAtMillis DESC LIMIT 50")
+    fun observeTransactions(userId: String): Flow<List<TransactionEntity>>
+}

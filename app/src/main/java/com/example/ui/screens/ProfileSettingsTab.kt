@@ -1,0 +1,593 @@
+package com.example.ui.screens
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.outlined.AcUnit
+import androidx.compose.material.icons.outlined.AdminPanelSettings
+import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.MarkEmailRead
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.Policy
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.Verified
+import androidx.compose.material.icons.outlined.WorkspacePremium
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import coil.compose.AsyncImage
+import com.example.data.local.StoredSessionState
+import com.example.domain.model.MatchFilter
+import com.example.domain.model.UserProfile
+import com.example.domain.model.UserSettingsPreferences
+import com.example.domain.model.WalletSummary
+import com.example.domain.validation.AccountValidators
+import com.example.ui.components.KarsimaMessageBanner
+import com.example.ui.components.KarsimaPrimaryButton
+import com.example.ui.components.KarsimaSecondaryButton
+import com.example.ui.components.KvkkPolicyDialog
+import com.example.ui.state.AccountUiState
+import com.example.ui.theme.KarsimaSuccess
+import com.example.ui.theme.KarsimaSuccessContainer
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ProfileAndSettingsTab(
+    profile: UserProfile,
+    sessionState: StoredSessionState,
+    uiState: AccountUiState,
+    settings: UserSettingsPreferences,
+    wallet: WalletSummary,
+    blockedCount: Int,
+    onEditProfile: () -> Unit,
+    onOpenEmailVerification: () -> Unit,
+    onUpdateSettings: (UserSettingsPreferences) -> Unit,
+    onOpenWallet: () -> Unit,
+    onOpenBlockedUsers: () -> Unit,
+    onOpenModeratorPanel: () -> Unit,
+    onOpenNotifications: () -> Unit,
+    onRefreshSessionToken: () -> Unit,
+    onFreezeAccount: () -> Unit,
+    onDeleteAccount: () -> Unit,
+    onLogout: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    var showKvkkDialog by rememberSaveable { mutableStateOf(false) }
+    var showHelpDialog by rememberSaveable { mutableStateOf(false) }
+    var showFreezeDialog by rememberSaveable { mutableStateOf(false) }
+    var showDeleteDialog by rememberSaveable { mutableStateOf(false) }
+    var showFilterSheet by remember { mutableStateOf(false) }
+
+    val cameraGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
+        PackageManager.PERMISSION_GRANTED
+    val micGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+        PackageManager.PERMISSION_GRANTED
+
+    val ageYears = remember(profile.birthDateIso) {
+        AccountValidators.parseBirthDate(profile.birthDateIso)?.let { (y, m, d) ->
+            AccountValidators.calculateAgeYears(y, m, d)
+        }
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .widthIn(max = 600.dp)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp, vertical = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Text(
+            text = "Profil ve ayarlar",
+            style = MaterialTheme.typography.headlineMedium,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+
+        if (uiState.errorMessage != null) {
+            KarsimaMessageBanner(message = uiState.errorMessage, isError = true)
+        } else if (uiState.infoMessage != null) {
+            KarsimaMessageBanner(message = uiState.infoMessage, isError = false)
+        }
+
+        // Profil Kartı
+        Surface(
+            color = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier
+                            .size(72.dp)
+                            .clip(CircleShape)
+                    ) {
+                        if (!profile.avatarUri.isNullOrBlank()) {
+                            AsyncImage(
+                                model = profile.avatarUri,
+                                contentDescription = "Profil fotoğrafı",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Person,
+                                    contentDescription = "Profil simgesi",
+                                    modifier = Modifier.size(32.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "@${profile.username}",
+                                style = MaterialTheme.typography.titleLarge,
+                                modifier = Modifier.testTag("profile_summary_username")
+                            )
+                            if (profile.phoneVerified) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Verified,
+                                    contentDescription = "Doğrulanmış hesap rozeti",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                        Text(
+                            text = buildString {
+                                if (ageYears != null) append("$ageYears yaş • ")
+                                append("${profile.city}, ${profile.country}")
+                            },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = "${profile.gender.labelTr} • ${profile.email}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                if (profile.bio.isNotBlank()) {
+                    Text(text = profile.bio, style = MaterialTheme.typography.bodyLarge)
+                }
+
+                if (profile.interests.isNotEmpty()) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        profile.interests.forEach { tag ->
+                            AssistChip(
+                                onClick = {},
+                                label = { Text(tag, style = MaterialTheme.typography.bodySmall) }
+                            )
+                        }
+                    }
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ProfileStatusBadge(
+                        text = if (profile.emailVerified) "E-posta doğrulandı" else "E-posta doğrulanmadı",
+                        verified = profile.emailVerified
+                    )
+                    if (profile.phoneVerified) {
+                        ProfileStatusBadge(text = "Telefon doğrulandı", verified = true)
+                    }
+                    if (wallet.isVip) {
+                        ProfileStatusBadge(text = "VIP", verified = true)
+                    }
+                }
+
+                KarsimaPrimaryButton(
+                    text = "Profili düzenle",
+                    leadingIcon = Icons.Outlined.Edit,
+                    onClick = onEditProfile,
+                    testTag = "settings_edit_profile_button"
+                )
+                if (!profile.emailVerified) {
+                    KarsimaSecondaryButton(
+                        text = "E-postayı doğrula",
+                        leadingIcon = Icons.Outlined.MarkEmailRead,
+                        onClick = onOpenEmailVerification,
+                        testTag = "settings_verify_email_button"
+                    )
+                }
+            }
+        }
+
+        // Cüzdan, VIP ve Moderatör Paneli
+        Surface(
+            color = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("Üyelik ve yönetim", style = MaterialTheme.typography.titleMedium)
+                KarsimaSecondaryButton(
+                    text = "Jeton cüzdanı ve VIP (${wallet.coinBalance} jeton)",
+                    leadingIcon = Icons.Outlined.WorkspacePremium,
+                    onClick = onOpenWallet,
+                    testTag = "settings_wallet_button"
+                )
+                KarsimaSecondaryButton(
+                    text = "Yönetici ve moderatör paneli",
+                    leadingIcon = Icons.Outlined.AdminPanelSettings,
+                    onClick = onOpenModeratorPanel,
+                    testTag = "settings_moderator_button"
+                )
+                KarsimaSecondaryButton(
+                    text = "Bildirim merkezi",
+                    leadingIcon = Icons.Outlined.Notifications,
+                    onClick = onOpenNotifications,
+                    testTag = "settings_notifications_button"
+                )
+            }
+        }
+
+        // Eşleşme, Gizlilik ve Bildirim Tercihleri
+        Surface(
+            color = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("Eşleşme, gizlilik ve bildirimler", style = MaterialTheme.typography.titleMedium)
+                KarsimaSecondaryButton(
+                    text = "Varsayılan filtre tercihlerini düzenle",
+                    leadingIcon = Icons.Outlined.Tune,
+                    onClick = { showFilterSheet = true },
+                    testTag = "settings_filter_button"
+                )
+                SettingSwitchRow(
+                    title = "Çevrimiçi durumunu gizle",
+                    subtitle = "Arkadaşların çevrimiçi olup olmadığını göremez",
+                    checked = settings.hideOnlineStatus,
+                    onCheckedChange = { onUpdateSettings(settings.copy(hideOnlineStatus = it)) },
+                    testTag = "switch_hide_online"
+                )
+                SettingSwitchRow(
+                    title = "Görüşmede ekran görüntüsü koruması",
+                    subtitle = "Görüşme sırasında ekran kaydını uygulama içinde kısıtlar",
+                    checked = settings.blockScreenshotsInCall,
+                    onCheckedChange = { onUpdateSettings(settings.copy(blockScreenshotsInCall = it)) },
+                    testTag = "switch_block_screenshots"
+                )
+                SettingSwitchRow(
+                    title = "Otomatik görüntü güvenlik denetimi",
+                    subtitle = "Uygunsuz kare tespitinde görüşmeyi otomatik sonlandırır",
+                    checked = settings.autoSafetyModerationEnabled,
+                    onCheckedChange = { onUpdateSettings(settings.copy(autoSafetyModerationEnabled = it)) },
+                    testTag = "switch_auto_safety"
+                )
+                SettingSwitchRow(
+                    title = "Arkadaşlık isteği bildirimleri",
+                    subtitle = "Yeni istek geldiğinde bildirim göster",
+                    checked = settings.notificationsFriendRequests,
+                    onCheckedChange = { onUpdateSettings(settings.copy(notificationsFriendRequests = it)) }
+                )
+                SettingSwitchRow(
+                    title = "Mesaj bildirimleri",
+                    subtitle = "Arkadaşlarından gelen mesajları bildir",
+                    checked = settings.notificationsMessages,
+                    onCheckedChange = { onUpdateSettings(settings.copy(notificationsMessages = it)) }
+                )
+                KarsimaSecondaryButton(
+                    text = "Engellenenler listesi ($blockedCount)",
+                    leadingIcon = Icons.Outlined.Block,
+                    onClick = onOpenBlockedUsers,
+                    testTag = "settings_blocked_users_button"
+                )
+            }
+        }
+
+        // Güvenlik, İzinler ve Yardım
+        Surface(
+            color = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("Güvenlik, izinler ve destek", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    text = "Tek cihaz oturumu aktif • Cihaz: ${sessionState.deviceId.take(16)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = "Kamera: ${if (cameraGranted) "Açık" else "Kapalı"} • Mikrofon: ${if (micGranted) "Açık" else "Kapalı"}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                KarsimaSecondaryButton(
+                    text = "Erişim jetonunu yenile",
+                    leadingIcon = Icons.Outlined.Refresh,
+                    onClick = onRefreshSessionToken,
+                    testTag = "settings_refresh_token_button"
+                )
+                KarsimaSecondaryButton(
+                    text = "Uygulama izin ayarlarını aç",
+                    leadingIcon = Icons.Outlined.Settings,
+                    onClick = {
+                        val intent = Intent(
+                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.fromParts("package", context.packageName, null)
+                        )
+                        context.startActivity(intent)
+                    }
+                )
+                KarsimaSecondaryButton(
+                    text = "Yardım ve güvenlik merkezi",
+                    leadingIcon = Icons.AutoMirrored.Outlined.HelpOutline,
+                    onClick = { showHelpDialog = true }
+                )
+                KarsimaSecondaryButton(
+                    text = "KVKK ve topluluk kuralları",
+                    leadingIcon = Icons.Outlined.Policy,
+                    onClick = { showKvkkDialog = true }
+                )
+            }
+        }
+
+        // Hesap İşlemleri
+        Surface(
+            color = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("Hesap işlemleri", style = MaterialTheme.typography.titleMedium)
+                KarsimaSecondaryButton(
+                    text = "Çıkış yap",
+                    leadingIcon = Icons.AutoMirrored.Outlined.Logout,
+                    onClick = onLogout,
+                    testTag = "settings_logout_button"
+                )
+                KarsimaSecondaryButton(
+                    text = "Hesabı dondur",
+                    leadingIcon = Icons.Outlined.AcUnit,
+                    onClick = { showFreezeDialog = true },
+                    testTag = "settings_freeze_button"
+                )
+                OutlinedButton(
+                    onClick = { showDeleteDialog = true },
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("settings_delete_button")
+                ) {
+                    Icon(Icons.Outlined.DeleteOutline, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Spacer(modifier = Modifier.size(8.dp))
+                    Text("Hesabı sil", style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
+    }
+
+    if (showFilterSheet) {
+        MatchFilterBottomSheet(
+            currentFilter = settings.defaultFilter,
+            isVip = wallet.isVip,
+            onDismiss = { showFilterSheet = false },
+            onApply = { updated: MatchFilter ->
+                showFilterSheet = false
+                onUpdateSettings(settings.copy(defaultFilter = updated))
+            },
+            onOpenWallet = {
+                showFilterSheet = false
+                onOpenWallet()
+            }
+        )
+    }
+
+    if (showKvkkDialog) {
+        KvkkPolicyDialog(onDismiss = { showKvkkDialog = false })
+    }
+
+    if (showHelpDialog) {
+        AlertDialog(
+            onDismissRequest = { showHelpDialog = false },
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = { Text("Yardım ve güvenlik") },
+            text = {
+                Text(
+                    "Görüşme sırasında rahatsız edici bir durum yaşarsan tek dokunuşla \"Sonraki\" butonuna basabilir veya \"Şikayet et\" ile kişiyi bildirebilirsin. Şikayet ettiğin kişi bir daha karşına çıkmaz; reşit olmayan şüphesi en yüksek öncelikle incelenir.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showHelpDialog = false }) { Text("Tamam") }
+            }
+        )
+    }
+
+    if (showFreezeDialog) {
+        AlertDialog(
+            onDismissRequest = { showFreezeDialog = false },
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = { Text("Hesabı dondur", style = MaterialTheme.typography.titleLarge) },
+            text = {
+                Text(
+                    "Hesabını dondurduğunda profilin görünmez olur ve oturumun kapatılır. İstediğin zaman tekrar giriş yaparak hesabını açabilirsin.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showFreezeDialog = false
+                        onFreezeAccount()
+                    },
+                    modifier = Modifier.testTag("confirm_freeze_button")
+                ) {
+                    Text("Dondur")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showFreezeDialog = false }) { Text("Vazgeç") }
+            }
+        )
+    }
+
+    if (showDeleteDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteDialog = false },
+            containerColor = MaterialTheme.colorScheme.surface,
+            title = { Text("Hesabı sil", style = MaterialTheme.typography.titleLarge) },
+            text = {
+                Text(
+                    "Kişisel verilerin 30 gün içinde kalıcı olarak silinir. Güvenlik ve moderasyon amaçlı şikayet kayıtları kimliğinden arındırılarak anonim biçimde saklanır.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteDialog = false
+                        onDeleteAccount()
+                    },
+                    modifier = Modifier.testTag("confirm_delete_button")
+                ) {
+                    Text("Hesabı sil", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteDialog = false }) { Text("Vazgeç") }
+            }
+        )
+    }
+}
+
+@Composable
+private fun SettingSwitchRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    testTag: String? = null
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(text = title, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            modifier = if (testTag != null) Modifier.testTag(testTag) else Modifier
+        )
+    }
+}
+
+@Composable
+private fun ProfileStatusBadge(
+    text: String,
+    verified: Boolean
+) {
+    Surface(
+        color = if (verified) KarsimaSuccessContainer else MaterialTheme.colorScheme.surfaceVariant,
+        shape = RoundedCornerShape(8.dp)
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (verified) KarsimaSuccess else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+        )
+    }
+}

@@ -1,0 +1,51 @@
+package com.example.data.local
+
+import android.content.Context
+import androidx.room.Database
+import androidx.room.Room
+import androidx.room.RoomDatabase
+
+@Database(
+    entities = [
+        UserEntity::class,
+        InterestEntity::class,
+        UserInterestCrossRef::class,
+        VerificationCodeEntity::class,
+        SessionEntity::class,
+        ReportEntity::class,
+        BlockEntity::class,
+        FriendshipEntity::class,
+        DirectMessageEntity::class,
+        CallSessionEntity::class,
+        RecentMatchEntity::class,
+        ModerationActionEntity::class,
+        BannedIdentifierEntity::class,
+        WalletEntity::class,
+        TransactionEntity::class,
+        NotificationEntity::class
+    ],
+    version = 2,
+    exportSchema = false
+)
+abstract class KarsimaDatabase : RoomDatabase() {
+    abstract fun accountDao(): AccountDao
+    abstract fun featureDao(): FeatureDao
+
+    companion object {
+        @Volatile
+        private var instance: KarsimaDatabase? = null
+
+        fun getInstance(context: Context): KarsimaDatabase {
+            return instance ?: synchronized(this) {
+                instance ?: Room.databaseBuilder(
+                    context.applicationContext,
+                    KarsimaDatabase::class.java,
+                    "karsima.db"
+                )
+                    .fallbackToDestructiveMigration(true)
+                    .build()
+                    .also { instance = it }
+            }
+        }
+    }
+}

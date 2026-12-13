@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">Joyo</string>
+    <string name="welcome_tagline">Kafede yan masadaki biriyle sohbet eder gibi.</string>
+    <string name="welcome_subtitle">Tek dokunuşla yeni biriyle sesli veya görüntülü tanış. Samimi, hızlı ve güvenli.</string>
+    <string name="action_start">Başla</string>
+    <string name="action_continue">Devam et</string>
+    <string name="action_register">Kaydol</string>
+    <string name="action_login">Giriş yap</string>
+    <string name="action_google_signin">Google ile devam et</string>
+    <string name="action_save_profile">Profili kaydet</string>
+    <string name="action_allow_permissions">Kamera ve mikrofona izin ver</string>
+    <string name="action_open_settings">Ayarları aç</string>
+    <string name="permission_rationale_single">Sesli ve görüntülü sohbet edebilmen için kamera ve mikrofon iznine ihtiyacımız var.</string>
+    <string name="permission_denied_message">Kameraya veya mikrofona erişemedik. Ayarlardan izin ver.</string>
+    <string name="age_gate_error">Joyo yalnızca 18 yaş ve üzeri kullanıcılar içindir.</string>
+    <string name="kvkk_consent_label">Topluluk kurallarını, gizlilik politikasını ve KVKK aydınlatma metnini okudum, onaylıyorum.</string>
+</resources>

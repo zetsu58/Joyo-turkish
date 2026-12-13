@@ -1,0 +1,6 @@
+{
+  "name": "Joyo",
+  "description": "18 yaş üstü kullanıcıların sesli veya görüntülü sohbet ile yeni insanlarla tanışmasını sağlayan samimi ve güvenli sosyal uygulama.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
