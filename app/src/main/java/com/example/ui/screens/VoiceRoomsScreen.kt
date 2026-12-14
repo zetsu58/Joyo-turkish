@@ -126,6 +126,8 @@ import com.example.ui.theme.KarsimaCallBackground
 import com.example.ui.theme.KarsimaCoral
 import com.example.ui.theme.KarsimaError
 import com.example.ui.theme.KarsimaSuccess
+import coil.compose.AsyncImage
+import androidx.compose.ui.layout.ContentScale
 import kotlinx.coroutines.delay
 
 private enum class RoomLobbyFilter(val labelTr: String) {
@@ -606,7 +608,7 @@ fun ActiveVoiceRoomScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(KarsimaCallBackground)
+            .background(Brush.verticalGradient(listOf(Color(0xFF100D1C), Color(0xFF1D142B), Color(0xFF120F20))))
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
@@ -1192,18 +1194,29 @@ private fun VoiceSeatTile(
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(if (isCompact) 28.dp else 36.dp)
+                            .size(if (isCompact) 34.dp else 44.dp)
                             .background(
                                 if (seat.isMuted) Color(0xFF3E2626) else Color(0xFF0F5C6E),
                                 CircleShape
                             )
                     ) {
-                        Icon(
-                            imageVector = if (seat.isMuted) Icons.Outlined.MicOff else Icons.Outlined.GraphicEq,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(if (isCompact) 16.dp else 20.dp)
-                        )
+                        if (!seat.occupantAvatarUri.isNullOrBlank()) {
+                            AsyncImage(
+                                model = seat.occupantAvatarUri,
+                                contentDescription = "@${seat.occupantUsername.orEmpty()} profil fotoğrafı",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .size(if (isCompact) 34.dp else 44.dp)
+                                    .clip(CircleShape)
+                            )
+                        } else {
+                            Icon(
+                                imageVector = if (seat.isMuted) Icons.Outlined.MicOff else Icons.Outlined.GraphicEq,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(if (isCompact) 16.dp else 20.dp)
+                            )
+                        }
                     }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
