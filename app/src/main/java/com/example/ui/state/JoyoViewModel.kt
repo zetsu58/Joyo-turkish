@@ -930,7 +930,14 @@ class JoyoViewModel(
     }
 
     fun refreshBillingAvailability() {
-        _uiState.update { it.copy(billingAvailability = repository.getPlayBillingAvailability()) }
+        viewModelScope.launch {
+            repeat(10) {
+                val availability = repository.getPlayBillingAvailability()
+                _uiState.update { it.copy(billingAvailability = availability) }
+                if (availability is BillingAvailability.Ready) return@launch
+                delay(1_000L)
+            }
+        }
     }
 
     fun requestPlayProductPurchase(product: PlayBillingProductSpec, activity: Activity?) {
