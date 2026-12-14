@@ -182,6 +182,12 @@ class PlayBillingCoordinator(
                     .setDebugMessage("Abonelik için geçerli teklif bulunamadı.")
                     .build()
             productParams.setOfferToken(offerToken)
+        } else {
+            // Billing 9.2.1 multi-option one-time products require the eligible offer token.
+            details.oneTimePurchaseOfferDetailsList
+                ?.firstOrNull()
+                ?.offerToken
+                ?.let(productParams::setOfferToken)
         }
         val flowParams = BillingFlowParams.newBuilder()
             .setProductDetailsParamsList(listOf(productParams.build()))
