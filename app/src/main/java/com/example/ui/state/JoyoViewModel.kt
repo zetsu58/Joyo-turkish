@@ -1458,15 +1458,17 @@ class JoyoViewModel(
     fun observeConversation(peerId: String): Flow<List<DirectMessage>> =
         repository.observeConversation(currentUserId, peerId)
 
-    fun sendDirectMessage(toId: String, text: String) {
-        viewModelScope.launch {
-            repository.sendDirectMessage(currentUserId, toId, text)
-                .onFailure { err ->
-                    _uiState.update {
-                        it.copy(bannerMessage = err.message ?: "Mesaj gönderilemedi.", bannerIsError = true)
-                    }
+    suspend fun sendDirectMessage(toId: String, text: String): Boolean {
+        val result = repository.sendDirectMessage(currentUserId, toId, text)
+        return result.fold(
+            onSuccess = { true },
+            onFailure = { err ->
+                _uiState.update {
+                    it.copy(bannerMessage = err.message ?: "Mesaj gönderilemedi.", bannerIsError = true)
                 }
-        }
+                false
+            }
+        )
     }
 
     fun startDirectAudioCallWithFriend(friend: UserProfile) {
