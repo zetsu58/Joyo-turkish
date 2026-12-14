@@ -29,6 +29,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
@@ -49,6 +50,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
@@ -650,7 +652,8 @@ fun MainShellScreen(
         if (useRail) {
             Row(modifier = Modifier.fillMaxSize()) {
                 NavigationRail(
-                    containerColor = MaterialTheme.colorScheme.surface,
+                    containerColor = Color(0xFF171222),
+                    contentColor = Color(0xFFF5ECFF),
                     modifier = Modifier.fillMaxHeight()
                 ) {
                     MainTab.entries.forEach { tab ->
@@ -666,6 +669,13 @@ fun MainShellScreen(
                                 )
                             },
                             label = { Text(tab.label) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = Color(0xFFFFE0A3),
+                                selectedTextColor = Color(0xFFFFE0A3),
+                                indicatorColor = Color(0xFF493263),
+                                unselectedIconColor = Color(0xFFB9AEC8),
+                                unselectedTextColor = Color(0xFFB9AEC8)
+                            ),
                             modifier = Modifier.testTag("nav_tab_${tab.name.lowercase()}")
                         )
                     }
@@ -679,7 +689,10 @@ fun MainShellScreen(
                 containerColor = MaterialTheme.colorScheme.background,
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 bottomBar = {
-                    NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                    NavigationBar(
+                        containerColor = Color(0xFF171222),
+                        contentColor = Color(0xFFF5ECFF)
+                    ) {
                         MainTab.entries.forEach { tab ->
                             NavigationBarItem(
                                 selected = activeTab == tab,
@@ -700,6 +713,13 @@ fun MainShellScreen(
                                         style = MaterialTheme.typography.labelSmall
                                     )
                                 },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = Color(0xFFFFE0A3),
+                                    selectedTextColor = Color(0xFFFFE0A3),
+                                    indicatorColor = Color(0xFF493263),
+                                    unselectedIconColor = Color(0xFFB9AEC8),
+                                    unselectedTextColor = Color(0xFFB9AEC8)
+                                ),
                                 modifier = Modifier.testTag("nav_tab_${tab.name.lowercase()}")
                             )
                         }
