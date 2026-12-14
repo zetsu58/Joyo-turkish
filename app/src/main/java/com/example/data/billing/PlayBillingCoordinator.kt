@@ -1,12 +1,16 @@
 package com.example.data.billing
 
 import android.content.Context
+import android.app.Activity
 import com.android.billingclient.api.BillingClient
 import com.android.billingclient.api.BillingClientStateListener
 import com.android.billingclient.api.BillingResult
 import com.android.billingclient.api.PendingPurchasesParams
 import com.android.billingclient.api.QueryProductDetailsParams
 import com.android.billingclient.api.ProductDetails
+import com.android.billingclient.api.BillingFlowParams
+import com.android.billingclient.api.Purchase
+import com.android.billingclient.api.QueryPurchasesParams
 import com.android.billingclient.api.PurchasesUpdatedListener
 import java.util.concurrent.atomic.AtomicBoolean
 import com.example.data.local.ClaimedNonceEntity
@@ -54,8 +58,16 @@ class PlayBillingCoordinator(
     private val billingConnected = AtomicBoolean(false)
     @Volatile private var connectionError: String? = null
     @Volatile private var queriedProducts: Map<String, ProductDetails> = emptyMap()
+    @Volatile private var purchaseUpdateHandler: ((List<Purchase>) -> Unit)? = null
 
-    private val purchasesUpdatedListener = PurchasesUpdatedListener { result, _ ->
+    fun setPurchaseUpdateHandler(handler: (List<Purchase>) -> Unit) {
+        purchaseUpdateHandler = handler
+    }
+
+    private val purchasesUpdatedListener = PurchasesUpdatedListener { result, purchases ->
+        if (result.responseCode == BillingClient.BillingResponseCode.OK && !purchases.isNullOrEmpty()) {
+            purchaseUpdateHandler?.invoke(purchases)
+        }
         if (result.responseCode != BillingClient.BillingResponseCode.OK &&
             result.responseCode != BillingClient.BillingResponseCode.USER_CANCELED
         ) {
@@ -83,6 +95,8 @@ class PlayBillingCoordinator(
                     billingConnected.set(true)
                     connectionError = null
                     queryStoreProducts()
+                    queryExistingPurchases(BillingClient.ProductType.INAPP)
+                    queryExistingPurchases(BillingClient.ProductType.SUBS)
                 } else {
                     billingConnected.set(false)
                     connectionError = "Google Play bağlantısı kurulamadı: ${result.debugMessage}"
@@ -123,6 +137,54 @@ class PlayBillingCoordinator(
 
     fun getCatalog(): List<PlayBillingProductSpec> = PlayBillingCatalog.products
 
+    private fun queryExistingPurchases(productType: String) {
+        if (!billingClient.isReady) return
+        val params = QueryPurchasesParams.newBuilder().setProductType(productType).build()
+        billingClient.queryPurchasesAsync(params) { result, purchases ->
+            if (result.responseCode == BillingClient.BillingResponseCode.OK && purchases.isNotEmpty()) {
+                purchaseUpdateHandler?.invoke(purchases)
+            }
+        }
+    }
+
+    fun launchPurchase(activity: Activity, productId: String): BillingResult {
+        if (!billingClient.isReady) {
+            connectToPlayStore()
+            return BillingResult.newBuilder()
+                .setResponseCode(BillingClient.BillingResponseCode.SERVICE_DISCONNECTED)
+                .setDebugMessage("Google Play bağlantısı henüz hazır değil.")
+                .build()
+        }
+        val spec = PlayBillingCatalog.products.firstOrNull { it.productId == productId }
+            ?: return BillingResult.newBuilder()
+                .setResponseCode(BillingClient.BillingResponseCode.DEVELOPER_ERROR)
+                .setDebugMessage("Bilinmeyen ürün kimliği.")
+                .build()
+        val details = queriedProducts[productId]
+            ?: return BillingResult.newBuilder()
+                .setResponseCode(BillingClient.BillingResponseCode.ITEM_UNAVAILABLE)
+                .setDebugMessage("Ürün Play Store kataloğunda bulunamadı.")
+                .build()
+
+        val productParams = BillingFlowParams.ProductDetailsParams.newBuilder()
+            .setProductDetails(details)
+        if (spec.isVipSubscription) {
+            val offerToken = details.subscriptionOfferDetails
+                ?.firstOrNull()
+                ?.offerToken
+                ?: return BillingResult.newBuilder()
+                    .setResponseCode(BillingClient.BillingResponseCode.ITEM_UNAVAILABLE)
+                    .setDebugMessage("Abonelik için geçerli teklif bulunamadı.")
+                    .build()
+            productParams.setOfferToken(offerToken)
+        }
+        val flowParams = BillingFlowParams.newBuilder()
+            .setProductDetailsParamsList(listOf(productParams.build()))
+            .build()
+        return billingClient.launchBillingFlow(activity, flowParams)
+    }
+
+
 
     fun checkBillingAvailability(): BillingAvailability {
         val baseStatus = NetworkClient.getConnectionStatus()
@@ -141,9 +203,7 @@ class PlayBillingCoordinator(
                 connectionError ?: "Play Console ürünleri eksik: ${missing.joinToString(", ")}"
             )
         }
-        return BillingAvailability.Blocked(
-            "Mağaza bağlantısı ve ürün kataloğu hazır. Satın alma sonucu dinleyicisi ve uygulama içi akış henüz etkinleştirilmedi; ödeme güvenlik için kapalı."
-        )
+        return BillingAvailability.Ready
     }
 
     fun getLoadedStoreProductIds(): Set<String> = queriedProducts.keys
