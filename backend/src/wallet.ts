@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import { GoogleAuth } from "google-auth-library";
+import { GoogleAuth, OAuth2Client } from "google-auth-library";
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "./db.js";
@@ -306,4 +306,100 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
       return reply.code(409).send({ error: "WITHDRAWAL_REQUEST_CONFLICT" });
     }
   });
+
+  // Google Play RTDN push endpoint. Pub/Sub must be configured for authenticated
+  // push with the dedicated service account and audience below.
+  app.post("/api/v1/billing/play/rtdn", { config: { rateLimit: { max: 120, timeWindow: "1 minute" } } }, async (req, reply) => {
+    const audience = process.env.GOOGLE_PLAY_RTDN_PUSH_AUDIENCE;
+    const expectedEmail = process.env.GOOGLE_PLAY_RTDN_PUSH_SERVICE_ACCOUNT_EMAIL;
+    const authorization = req.headers.authorization;
+    if (!audience || !expectedEmail || typeof authorization !== "string" || !authorization.startsWith("Bearer ")) {
+      return reply.code(401).send({ error: "RTDN_PUSH_AUTH_NOT_CONFIGURED" });
+    }
+    let claims: any;
+    try {
+      const ticket = await new OAuth2Client().verifyIdToken({ idToken: authorization.slice(7), audience });
+      claims = ticket.getPayload();
+    } catch {
+      return reply.code(401).send({ error: "INVALID_RTDN_PUSH_TOKEN" });
+    }
+    if (!claims?.email_verified || claims.email !== expectedEmail) {
+      return reply.code(403).send({ error: "UNAUTHORIZED_RTDN_PUSH_IDENTITY" });
+    }
+
+    const envelope = req.body as any;
+    const messageId = typeof envelope?.message?.messageId === "string" ? envelope.message.messageId : "";
+    const encoded = typeof envelope?.message?.data === "string" ? envelope.message.data : "";
+    if (!messageId || messageId.length > 256 || !encoded || encoded.length > 900_000) {
+      return reply.code(400).send({ error: "INVALID_RTDN_ENVELOPE" });
+    }
+    let notification: any;
+    try { notification = JSON.parse(Buffer.from(encoded, "base64").toString("utf8")); }
+    catch { return reply.code(400).send({ error: "INVALID_RTDN_PAYLOAD" }); }
+    const packageName = process.env.GOOGLE_PLAY_PACKAGE_NAME;
+    if (!packageName || notification?.packageName !== packageName) {
+      return reply.code(400).send({ error: "RTDN_PACKAGE_MISMATCH" });
+    }
+    const subNotice = notification?.subscriptionNotification;
+    const purchaseToken = typeof subNotice?.purchaseToken === "string" ? subNotice.purchaseToken : "";
+    const productId = typeof subNotice?.subscriptionId === "string" ? subNotice.subscriptionId : "";
+    const notificationType = subNotice?.notificationType != null ? String(subNotice.notificationType) :
+      notification?.voidedPurchaseNotification ? "VOIDED_PURCHASE" : "OTHER";
+    const purchaseTokenHash = purchaseToken ? sha256(purchaseToken) : null;
+    let event: any;
+    try {
+      event = await prisma.playRtdnEvent.create({ data: {
+        messageId, packageName, notificationType, purchaseTokenHash, payload: notification
+      }});
+    } catch (error) {
+      if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002") throw error;
+      event = await prisma.playRtdnEvent.findUnique({ where: { messageId } });
+      if (event?.processedAt) return { received: true, duplicate: true };
+      if (!event) throw error;
+    }
+
+    try {
+      if (subNotice) {
+        if (!purchaseToken || !productId || !vipProducts[productId]) {
+          throw new Error("UNSUPPORTED_SUBSCRIPTION_NOTIFICATION");
+        }
+        const ownedPurchase = await prisma.playPurchase.findUnique({ where: { purchaseTokenHash } });
+        if (!ownedPurchase || ownedPurchase.productId !== productId) {
+          // Retry delivery: the client may not yet have submitted its first receipt.
+          throw new Error("SUBSCRIPTION_PURCHASE_NOT_YET_LINKED");
+        }
+        const sub = await publisherRequest(`/purchases/subscriptionsv2/tokens/${encodeURIComponent(purchaseToken)}`);
+        const line = Array.isArray(sub.lineItems) ? sub.lineItems.find((x: any) => x.productId === productId) : null;
+        const expiry = line?.expiryTime ? new Date(line.expiryTime) : null;
+        const state = String(sub.subscriptionState ?? "");
+        const revokedOrExpired = Number(subNotice.notificationType) === 12 ||
+          Number(subNotice.notificationType) === 13 || state.includes("REVOKED") || state.includes("EXPIRED");
+        const entitled = !revokedOrExpired && Boolean(expiry && expiry.getTime() > Date.now()) &&
+          (state.includes("ACTIVE") || state.includes("CANCELED") || state.includes("IN_GRACE_PERIOD"));
+        await prisma.$transaction(async (tx) => {
+          const wallet = await tx.walletAccount.findUnique({ where: { userId: ownedPurchase.userId } });
+          if (!wallet) return;
+          const currentExpiry = wallet.vipExpiresAt?.getTime() ?? 0;
+          const notifiedExpiry = expiry?.getTime() ?? 0;
+          // Ignore stale notifications for an older token/period.
+          if (currentExpiry > notifiedExpiry) return;
+          await tx.walletAccount.update({ where: { userId: ownedPurchase.userId }, data: entitled && expiry ? {
+            vipTier: vipProducts[productId], vipExpiresAt: expiry
+          } : { vipTier: "STANDARD", vipExpiresAt: null } });
+        });
+      } else if (notification?.voidedPurchaseNotification) {
+        // Persist voided-purchase notices for the reconciliation queue; never
+        // silently debit a user's wallet without a reviewed refund policy.
+        req.log.warn({ messageId }, "Google Play voided purchase notice requires manual reconciliation");
+      }
+      await prisma.playRtdnEvent.update({ where: { messageId }, data: { processedAt: new Date(), lastError: null } });
+      return { received: true, processed: true };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "RTDN_PROCESSING_FAILED";
+      await prisma.playRtdnEvent.update({ where: { messageId }, data: { lastError: message.slice(0, 500) } });
+      req.log.error({ err: error, messageId }, "Google Play RTDN processing failed; Pub/Sub should retry");
+      return reply.code(503).send({ error: "RTDN_PROCESSING_FAILED" });
+    }
+  });
+
 }
