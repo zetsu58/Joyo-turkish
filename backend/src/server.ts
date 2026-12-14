@@ -2,7 +2,7 @@ import Fastify from "fastify";
 import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
-import { SignJWT } from "jose";
+import { SignJWT, jwtVerify } from "jose";
 import { randomBytes, createHash } from "node:crypto";
 import argon2 from "argon2";
 import { OAuth2Client } from "google-auth-library";
@@ -120,7 +120,61 @@ app.post("/api/v1/auth/verify-email",async(req,reply)=>{
   return {verified:true};
 });
 
-app.setErrorHandler((error,req,reply)=>{
+
+async function authenticatedUser(req: any, reply: any): Promise<string | null> {
+  const header=req.headers.authorization;
+  if(typeof header!=="string" || !header.startsWith("Bearer ")) {
+    reply.code(401).send({error:"UNAUTHORIZED"}); return null;
+  }
+  try {
+    const verified=await jwtVerify(header.slice(7),accessKey);
+    if(verified.payload.typ!=="access" || typeof verified.payload.sub!=="string") throw new Error("bad token");
+    return verified.payload.sub;
+  } catch {
+    reply.code(401).send({error:"INVALID_ACCESS_TOKEN"}); return null;
+  }
+}
+
+app.put("/api/v1/users/me/profile",async(req,reply)=>{
+  const userId=await authenticatedUser(req,reply); if(!userId) return;
+  const p=z.object({
+    username:z.string().trim().min(3).max(32).regex(/^[a-zA-Z0-9_.]+$/),
+    birthDateIso:z.string().date(),
+    gender:z.string().min(1).max(24),
+    country:z.string().length(2),
+    city:z.string().max(80),
+    bio:z.string().max(300),
+    avatarUrl:z.string().url().nullable(),
+    interests:z.array(z.string().max(40)).max(30)
+  }).safeParse(req.body);
+  if(!p.success) return reply.code(400).send({error:"INVALID_INPUT",details:p.error.flatten()});
+  const b=p.data, birth=new Date(`${b.birthDateIso}T00:00:00.000Z`);
+  if(!adult(birth)) return reply.code(403).send({error:"AGE_RESTRICTED"});
+  try {
+    const [user,profile]=await prisma.$transaction([
+      prisma.user.update({where:{id:userId},data:{birthDate:birth}}),
+      prisma.profile.upsert({where:{userId},create:{userId,username:b.username,gender:b.gender,country:b.country.toUpperCase(),city:b.city,bio:b.bio,avatarUrl:b.avatarUrl,interests:b.interests},update:{username:b.username,gender:b.gender,country:b.country.toUpperCase(),city:b.city,bio:b.bio,avatarUrl:b.avatarUrl,interests:b.interests}})
+    ]);
+    return {id:user.id,email:user.email,username:profile.username,birthDateIso:user.birthDate.toISOString().slice(0,10),gender:profile.gender,country:profile.country,city:profile.city,bio:profile.bio,avatarUrl:profile.avatarUrl,emailVerified:Boolean(user.emailVerifiedAt),phoneVerified:profile.phoneVerified,status:user.status,interests:profile.interests};
+  } catch(e) {
+    if(e instanceof Prisma.PrismaClientKnownRequestError && e.code==="P2002") return reply.code(409).send({error:"USERNAME_IN_USE"});
+    throw e;
+  }
+});
+
+app.post("/api/v1/users/me/freeze",async(req,reply)=>{
+  const userId=await authenticatedUser(req,reply); if(!userId) return;
+  await prisma.user.update({where:{id:userId},data:{status:"FROZEN"}});
+  await prisma.refreshSession.updateMany({where:{userId,revokedAt:null},data:{revokedAt:new Date()}});
+  return reply.code(204).send();
+});
+
+app.delete("/api/v1/users/me",async(req,reply)=>{
+  const userId=await authenticatedUser(req,reply); if(!userId) return;
+  await prisma.user.delete({where:{id:userId}});
+  return reply.code(204).send();
+});
+\napp.setErrorHandler((error,req,reply)=>{
   req.log.error({err:error},"request failed");
   const status=error.statusCode && error.statusCode>=400?error.statusCode:500;
   return reply.code(status).send({error:status>=500?"INTERNAL_SERVER_ERROR":"REQUEST_FAILED",requestId:req.id});
