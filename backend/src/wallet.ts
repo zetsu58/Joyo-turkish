@@ -1,0 +1,220 @@
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import { GoogleAuth } from "google-auth-library";
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
+import { Prisma } from "@prisma/client";
+import { prisma } from "./db.js";
+
+type AuthUser = (req: FastifyRequest, reply: FastifyReply, allowUnverified?: boolean) => Promise<string | null>;
+const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
+const coinProducts: Record<string, number> = {
+  joyo_coins_100: 100,
+  joyo_coins_300: 300,
+  joyo_coins_750: 750
+};
+const vipProducts: Record<string, "VIP" | "VIP_PLUS"> = {
+  joyo_vip_monthly: "VIP",
+  joyo_vip_plus_monthly: "VIP_PLUS"
+};
+const publisherScope = "https://www.googleapis.com/auth/androidpublisher";
+let googleAuth: GoogleAuth | null = null;
+
+function getGoogleAuth(): GoogleAuth {
+  const raw = process.env.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON;
+  if (!raw) throw new Error("PLAY_BILLING_NOT_CONFIGURED");
+  if (!googleAuth) googleAuth = new GoogleAuth({ credentials: JSON.parse(raw), scopes: [publisherScope] });
+  return googleAuth;
+}
+async function publisherRequest(path: string, method = "GET"): Promise<any> {
+  const packageName = process.env.GOOGLE_PLAY_PACKAGE_NAME;
+  if (!packageName) throw new Error("PLAY_BILLING_NOT_CONFIGURED");
+  const client = await getGoogleAuth().getClient();
+  const tokenResult = await client.getAccessToken();
+  const token = typeof tokenResult === "string" ? tokenResult : tokenResult.token;
+  if (!token) throw new Error("PLAY_BILLING_AUTH_FAILED");
+  const response = await fetch(`https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${encodeURIComponent(packageName)}${path}`, {
+    method, headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    ...(method === "POST" ? { body: "{}" } : {})
+  });
+  if (!response.ok) {
+    const body = await response.text();
+    throw new Error(`PLAY_API_${response.status}:${body.slice(0, 300)}`);
+  }
+  return response.status === 204 ? null : response.json();
+}
+function encryptPayout(value: string): string {
+  const rawKey = process.env.WALLET_PAYOUT_ENCRYPTION_KEY;
+  if (!rawKey) throw new Error("PAYOUT_ENCRYPTION_NOT_CONFIGURED");
+  const key = Buffer.from(rawKey, "base64");
+  if (key.length !== 32) throw new Error("PAYOUT_ENCRYPTION_KEY_MUST_BE_32_BYTES_BASE64");
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", key, iv);
+  const ciphertext = Buffer.concat([cipher.update(value, "utf8"), cipher.final()]);
+  return [iv.toString("base64"), cipher.getAuthTag().toString("base64"), ciphertext.toString("base64")].join(".");
+}
+function serializeTransaction(tx: any) {
+  return {
+    id: tx.id, type: tx.type, category: tx.category, status: tx.status,
+    amount: tx.amountCoins !== 0n ? Number(tx.amountCoins) : Number(tx.amountDiamonds),
+    description: tx.description, referenceCode: tx.referenceCode,
+    createdAtMillis: tx.createdAt.getTime()
+  };
+}
+export async function registerWalletRoutes(app: FastifyInstance, authenticate: AuthUser) {
+  app.get("/api/v1/wallet", async (req, reply) => {
+    const userId = await authenticate(req, reply); if (!userId) return;
+    const wallet = await prisma.walletAccount.upsert({
+      where: { userId }, create: { userId }, update: {}
+    });
+    return {
+      userId, coinBalance: Number(wallet.coinBalance), diamondBalance: Number(wallet.diamondBalance),
+      vipTier: wallet.vipTier, vipExpiresAtMillis: wallet.vipExpiresAt?.getTime() ?? null
+    };
+  });
+
+  app.get("/api/v1/wallet/transactions", async (req, reply) => {
+    const userId = await authenticate(req, reply); if (!userId) return;
+    const query = req.query as { category?: string; limit?: string };
+    const limit = Math.min(100, Math.max(1, Number(query.limit ?? 50) || 50));
+    const rows = await prisma.walletLedgerEntry.findMany({
+      where: { userId, ...(query.category && query.category !== "ALL" ? { category: query.category } : {}) },
+      orderBy: { createdAt: "desc" }, take: limit
+    });
+    return rows.map(serializeTransaction);
+  });
+
+  app.post("/api/v1/billing/play/verify", { config: { rateLimit: { max: 12, timeWindow: "1 minute" } } }, async (req, reply) => {
+    const userId = await authenticate(req, reply); if (!userId) return;
+    const body = req.body as any;
+    const productId = typeof body?.productId === "string" ? body.productId : "";
+    const purchaseToken = typeof body?.purchaseToken === "string" ? body.purchaseToken.trim() : "";
+    const packageName = typeof body?.packageName === "string" ? body.packageName : "";
+    const idempotencyKey = req.headers["x-idempotency-key"];
+    if (!purchaseToken || purchaseToken.length > 4096 || typeof idempotencyKey !== "string" || idempotencyKey.length < 8 || idempotencyKey.length > 128) {
+      return reply.code(400).send({ error: "INVALID_PURCHASE_INPUT" });
+    }
+    const expectedPackage = process.env.GOOGLE_PLAY_PACKAGE_NAME;
+    if (!expectedPackage || packageName !== expectedPackage) return reply.code(400).send({ error: "PACKAGE_NAME_MISMATCH" });
+    const coins = coinProducts[productId];
+    const vipTier = vipProducts[productId];
+    if (!coins && !vipTier) return reply.code(400).send({ error: "UNKNOWN_PRODUCT" });
+    const tokenHash = sha256(purchaseToken);
+    const existing = await prisma.playPurchase.findUnique({ where: { purchaseTokenHash: tokenHash } });
+    if (existing) {
+      if (existing.userId !== userId || existing.productId !== productId) return reply.code(409).send({ error: "PURCHASE_ALREADY_CLAIMED" });
+      const wallet = await prisma.walletAccount.findUnique({ where: { userId } });
+      return { verified: true, transactionId: existing.ledgerEntryId, newCoinBalance: wallet ? Number(wallet.coinBalance) : null,
+        vipTier: wallet?.vipTier === "STANDARD" ? null : wallet?.vipTier,
+        vipExpiresAtMillis: wallet?.vipExpiresAt?.getTime() ?? null };
+    }
+    try {
+      let purchase: any;
+      if (coins) {
+        purchase = await publisherRequest(`/purchases/products/${encodeURIComponent(productId)}/tokens/${encodeURIComponent(purchaseToken)}`);
+        if (purchase.purchaseState !== 0) return reply.code(409).send({ error: "PURCHASE_NOT_COMPLETED" });
+      } else {
+        const sub = await publisherRequest(`/purchases/subscriptionsv2/tokens/${encodeURIComponent(purchaseToken)}`);
+        const line = Array.isArray(sub.lineItems) ? sub.lineItems.find((x: any) => x.productId === productId) : null;
+        const expiry = line?.expiryTime ? new Date(line.expiryTime) : null;
+        if (!line || !expiry || expiry.getTime() <= Date.now() || !String(sub.subscriptionState ?? "").includes("ACTIVE")) {
+          return reply.code(409).send({ error: "SUBSCRIPTION_NOT_ACTIVE" });
+        }
+        purchase = { orderId: sub.latestOrderId ?? null, expiryTime: expiry.toISOString() };
+      }
+      const orderId = typeof purchase.orderId === "string" ? purchase.orderId : null;
+      const ledger = await prisma.$transaction(async (tx) => {
+        const prior = await tx.playPurchase.findUnique({ where: { purchaseTokenHash: tokenHash } });
+        if (prior) {
+          if (prior.userId !== userId) throw new Error("PURCHASE_ALREADY_CLAIMED");
+          return tx.walletLedgerEntry.findUniqueOrThrow({ where: { id: prior.ledgerEntryId } });
+        }
+        const wallet = await tx.walletAccount.upsert({ where: { userId }, create: { userId }, update: {} });
+        const expiry = vipTier ? new Date(purchase.expiryTime) : null;
+        const updated = await tx.walletAccount.update({
+          where: { userId },
+          data: coins ? { coinBalance: { increment: BigInt(coins) } } : {
+            vipTier, vipExpiresAt: expiry
+          }
+        });
+        const entry = await tx.walletLedgerEntry.create({ data: {
+          userId, type: coins ? "PLAY_PURCHASE" : "VIP_SUBSCRIPTION", category: coins ? "RECHARGE" : "VIP",
+          status: "COMPLETED", amountCoins: BigInt(coins ?? 0), amountDiamonds: 0n,
+          coinBalanceAfter: updated.coinBalance, diamondBalanceAfter: updated.diamondBalance,
+          description: coins ? `${coins} jeton Google Play yüklemesi` : `${vipTier} aboneliği`,
+          referenceCode: orderId ?? idempotencyKey
+        }});
+        await tx.playPurchase.create({ data: {
+          userId, productId, purchaseTokenHash: tokenHash, orderId,
+          idempotencyKey, ledgerEntryId: entry.id, purchaseTime: new Date()
+        }});
+        return entry;
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      try {
+        if (coins) await publisherRequest(`/purchases/products/${encodeURIComponent(productId)}/tokens/${encodeURIComponent(purchaseToken)}/consume`, "POST");
+        else await publisherRequest(`/purchases/subscriptions/${encodeURIComponent(productId)}/tokens/${encodeURIComponent(purchaseToken)}:acknowledge`, "POST");
+      } catch (ackError) {
+        req.log.error({ err: ackError, productId }, "Play purchase acknowledgement/consumption failed");
+      }
+      const wallet = await prisma.walletAccount.findUniqueOrThrow({ where: { userId } });
+      return { verified: true, transactionId: ledger.id, newCoinBalance: Number(wallet.coinBalance),
+        vipTier: wallet.vipTier === "STANDARD" ? null : wallet.vipTier, vipExpiresAtMillis: wallet.vipExpiresAt?.getTime() ?? null };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (message.includes("PLAY_BILLING_NOT_CONFIGURED")) return reply.code(503).send({ error: "PLAY_BILLING_NOT_CONFIGURED" });
+      if (message.includes("PURCHASE_ALREADY_CLAIMED")) return reply.code(409).send({ error: "PURCHASE_ALREADY_CLAIMED" });
+      req.log.error({ err: error, productId }, "Play receipt verification failed");
+      return reply.code(502).send({ error: "PLAY_RECEIPT_VERIFICATION_FAILED" });
+    }
+  });
+
+  app.post("/api/v1/wallet/withdrawals", { config: { rateLimit: { max: 3, timeWindow: "1 hour" } } }, async (req, reply) => {
+    const userId = await authenticate(req, reply); if (!userId) return;
+    const body = req.body as any;
+    const iban = typeof body?.ibanOrAccount === "string" ? body.ibanOrAccount.replace(/\\s/g, "").toUpperCase() : "";
+    const amount = Number(body?.diamondsAmount);
+    const idempotencyKey = req.headers["x-idempotency-key"];
+    if (!/^TR[0-9]{24}$/.test(iban) || !Number.isSafeInteger(amount) || amount < 1000 ||
+        typeof idempotencyKey !== "string" || idempotencyKey.length < 8 || idempotencyKey.length > 128) {
+      return reply.code(400).send({ error: "INVALID_WITHDRAWAL_INPUT" });
+    }
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { payoutVerifiedAt: true } });
+    if (!user?.payoutVerifiedAt) return reply.code(403).send({ error: "PAYOUT_IDENTITY_NOT_VERIFIED" });
+    let encryptedIban: string;
+    try { encryptedIban = encryptPayout(iban); }
+    catch (error) {
+      req.log.error({ err: error }, "payout encryption is not configured");
+      return reply.code(503).send({ error: "PAYOUT_NOT_CONFIGURED" });
+    }
+    try {
+      const result = await prisma.$transaction(async (tx) => {
+        const prior = await tx.withdrawalRequest.findUnique({ where: { idempotencyKey } });
+        if (prior) {
+          if (prior.userId !== userId) throw new Error("IDEMPOTENCY_KEY_CONFLICT");
+          return prior;
+        }
+        const wallet = await tx.walletAccount.findUnique({ where: { userId } });
+        if (!wallet || wallet.diamondBalance < BigInt(amount)) throw new Error("INSUFFICIENT_DIAMONDS");
+        const updated = await tx.walletAccount.update({ where: { userId }, data: { diamondBalance: { decrement: BigInt(amount) } } });
+        const entry = await tx.walletLedgerEntry.create({ data: {
+          userId, type: "WITHDRAWAL_REQUEST", category: "WITHDRAWAL", status: "PENDING",
+          amountCoins: 0n, amountDiamonds: -BigInt(amount), coinBalanceAfter: updated.coinBalance,
+          diamondBalanceAfter: updated.diamondBalance, description: "Elmas çekim talebi (incelemede)",
+          referenceCode: idempotencyKey
+        }});
+        return tx.withdrawalRequest.create({ data: {
+          userId, amountDiamonds: BigInt(amount), encryptedIban, idempotencyKey, ledgerEntryId: entry.id
+        }});
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      return {
+        id: result.ledgerEntryId, type: "WITHDRAWAL_REQUEST", category: "WITHDRAWAL", status: "PENDING",
+        amount: -amount, description: "Elmas çekim talebi alındı; manuel inceleme bekliyor.",
+        referenceCode: idempotencyKey, createdAtMillis: result.createdAt.getTime()
+      };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (message === "INSUFFICIENT_DIAMONDS") return reply.code(409).send({ error: message });
+      if (message === "IDEMPOTENCY_KEY_CONFLICT") return reply.code(409).send({ error: message });
+      req.log.error({ err: error }, "withdrawal request failed");
+      return reply.code(409).send({ error: "WITHDRAWAL_REQUEST_CONFLICT" });
+    }
+  });
+}
