@@ -48,7 +48,11 @@ Bu sürüm yerelde tam işlevsel Room `v5` + DataStore + Android ses/biyometri A
 
 ## 4. Derleme ve Test Durumu
 
-- **Kök Derleme:** `compile_applet` ve `./gradlew assembleDebug` ile doğrulandı.
-- **JVM Birim Testleri (`./gradlew :app:testDebugUnitTest --tests ...`):** `ExampleUnitTest`, `AccountValidationUnitTest`, `MatchingAndSafetyUnitTest`, `SoMatchEconomyUnitTest` ve `ProductionContractsUnitTest` tamamen çevrimdışı ortamda geçer.
-- **Robolectric Testleri (`AccountRepositoryRobolectricTest`, `KarsimaFlowRobolectricTest`, `ExampleRobolectricTest`):** Çevrimdışı konteynerde Robolectric `android-all` JAR'ını Maven Central'dan indiremediği için yalnızca internet erişimli yerel/CI ortamında koşar.
-- **Git / GitHub Durumu:** Çalışma alanında `.git` dizini bulunmadığından uzak depo karşılaştırması veya doğrudan `git push` ajan içinden yapılamaz; AI Studio **Settings → Push to GitHub** veya yerel Git klonu ile `zetsu58/Joyo-turkish` `main` dalına aktarılmalıdır.
+- **Bu GitHub incelemesinde derleme/test çalıştırılmadı.** Önceki proje notlarında Android derlemesi ve JVM testlerinin geçtiği belirtilmiş olsa da bu commit serisi için yeniden doğrulanmış değildir.
+- **Android doğrulaması:** AI Studio veya Android Studio'da `./gradlew assembleDebug`, `./gradlew testDebugUnitTest` ve cihaz üzerinde mikrofon/arka plan ses oturumu testleri çalıştırılmalıdır.
+- **Backend doğrulaması:** `backend/READINESS.md` içindeki Prisma doğrulama, TypeScript build, yeni veritabanı ilk açılışı ve API smoke testleri tamamlanmalıdır.
+- **Git / GitHub:** `zetsu58/Joyo-turkish` deposunun `main` dalına doğrudan commit gönderimi yapılmaktadır. Son altyapı değişiklikleri GitHub'da kayıtlıdır.
+
+## 5. Üretim Hazırlık Notu
+
+Backend, gerçek ödeme/çekim ve tam oda moderasyon sistemi tamamlanmadan finansal işlemleri veya tüm ürün özelliklerini üretim için hazır kabul etmez. Güncel engeller, gerekli ortam değişkenleri ve test listesi için [backend/READINESS.md](backend/READINESS.md) dosyasına bakın.
