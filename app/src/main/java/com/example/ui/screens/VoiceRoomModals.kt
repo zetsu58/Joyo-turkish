@@ -393,11 +393,20 @@ fun RoomGiftSheetWithLeaderboard(
                                 onSendGift(target.first, target.second, gift)
                             },
                             enabled = canAfford,
+                            color = if (canAfford) {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.42f)
+                            } else {
+                                MaterialTheme.colorScheme.surface.copy(alpha = 0.55f)
+                            },
                             shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            border = BorderStroke(
+                                1.dp,
+                                if (canAfford) MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                                else MaterialTheme.colorScheme.outline.copy(alpha = 0.55f)
+                            ),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 56.dp)
+                                .heightIn(min = 64.dp)
                                 .testTag("room_gift_item_${gift.name.lowercase()}")
                         ) {
                             Row(
@@ -414,11 +423,22 @@ fun RoomGiftSheetWithLeaderboard(
                                     )
                                 }
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "${gift.coinCost} Jeton",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = if (canAfford) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                Surface(
+                                    color = if (canAfford) {
+                                        MaterialTheme.colorScheme.primaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceVariant
+                                    },
+                                    shape = RoundedCornerShape(9.dp)
+                                ) {
+                                    Text(
+                                        text = "${gift.coinCost} Jeton",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = if (canAfford) MaterialTheme.colorScheme.onPrimaryContainer
+                                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                                    )
+                                }
                             }
                         }
                     }
