@@ -40,6 +40,8 @@ The backend now exposes the Android room-token route `/api/v1/rooms/{roomId}/tok
 
 Android-compatible read endpoints `/api/v1/agencies/tier-policy` and `/api/v1/agencies/weekly-bonus` have been added. Weekly bonus claiming is intentionally not implemented until a server-side wallet ledger and idempotent credit transaction exist; the claim route must not be treated as available.
 
+Google Play RTDN is now received through an OIDC-authenticated Pub/Sub push route. Notification message IDs and payloads are persisted in `PlayRtdnEvent`; subscription lifecycle events re-fetch the authoritative subscriptionsv2 resource and refresh the matching VIP entitlement without issuing a second purchase credit. Failed/unlinked notifications remain retryable. Voided-purchase notices are stored for manual reconciliation only; automated refund/chargeback ledger reversals are deliberately not enabled. Configure `GOOGLE_PLAY_RTDN_PUSH_AUDIENCE` and `GOOGLE_PLAY_RTDN_PUSH_SERVICE_ACCOUNT_EMAIL`, configure the Play Console topic and authenticated Pub/Sub push subscription, and apply migration `202612140007_play_rtdn` before enabling delivery.
+
 ## Validation still required
 
 - Run `npm ci` (or `npm install` if no lockfile is present), `npm run db:validate`, and `npm run build` in the backend build environment.
