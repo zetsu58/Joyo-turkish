@@ -1,5 +1,6 @@
 FROM node:22-bookworm-slim AS build
 WORKDIR /app
+ENV DATABASE_URL=postgresql://build:build@localhost:5432/build?schema=public
 COPY package*.json ./
 COPY prisma ./prisma
 RUN npm install && npx prisma generate
