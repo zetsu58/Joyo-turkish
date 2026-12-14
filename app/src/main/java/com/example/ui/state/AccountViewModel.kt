@@ -267,7 +267,8 @@ class AccountViewModel(
                     googleId = account.googleId,
                     email = account.email,
                     birthDateIso = existing.birthDateIso,
-                    kvkkAccepted = true
+                    kvkkAccepted = true,
+                    idToken = account.idToken
                 ).onSuccess { profile ->
                     _uiState.update {
                         it.copy(
@@ -300,7 +301,8 @@ class AccountViewModel(
                 googleId = account.googleId,
                 email = account.email,
                 birthDateIso = birthDateIso,
-                kvkkAccepted = kvkkAccepted
+                kvkkAccepted = kvkkAccepted,
+                idToken = account.idToken
             ).onSuccess { profile ->
                 _uiState.update {
                     it.copy(
