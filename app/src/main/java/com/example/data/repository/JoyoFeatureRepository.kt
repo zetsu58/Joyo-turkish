@@ -837,6 +837,10 @@ class JoyoFeatureRepository(
         playBillingCoordinator?.setPurchaseUpdateHandler(handler)
     }
 
+    fun closePlayBillingConnection() {
+        playBillingCoordinator?.close()
+    }
+
     suspend fun requestPlayBillingPurchase(
         activity: Activity,
         product: PlayBillingProductSpec
