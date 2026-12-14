@@ -1,5 +1,7 @@
 package com.example.data.repository
 
+import android.app.Activity
+import com.android.billingclient.api.Purchase
 import com.example.data.billing.BillingAvailability
 import com.example.data.billing.PlayBillingCoordinator
 import com.example.data.billing.PlayPurchaseOutcome
@@ -831,17 +833,25 @@ class JoyoFeatureRepository(
                 "Google Play BillingClient SDK ve sunucu fiş doğrulama servisi (KARSIMA_API_BASE_URL) yapılandırılmadı."
             )
 
+    fun setPlayPurchaseUpdateHandler(handler: (List<Purchase>) -> Unit) {
+        playBillingCoordinator?.setPurchaseUpdateHandler(handler)
+    }
+
     suspend fun requestPlayBillingPurchase(
-        userId: String,
+        activity: Activity,
         product: PlayBillingProductSpec
     ): Result<PlayPurchaseOutcome> = runCatching {
-        val availability = getPlayBillingAvailability()
-        if (availability is BillingAvailability.Blocked) {
-            PlayPurchaseOutcome.BlockedOrUnavailable(availability.reasonTr)
-        } else {
-            PlayPurchaseOutcome.PendingVerification(
-                "${product.title} satın alma isteği Google Play Billing oturumuna yönlendirilmeye hazır."
-            )
+        when (val availability = getPlayBillingAvailability()) {
+            is BillingAvailability.Blocked -> PlayPurchaseOutcome.BlockedOrUnavailable(availability.reasonTr)
+            BillingAvailability.Ready -> {
+                val result = playBillingCoordinator?.launchPurchase(activity, product.productId)
+                    ?: throw IllegalStateException("Google Play Billing bağlantısı kurulmadı.")
+                if (result.responseCode == com.android.billingclient.api.BillingClient.BillingResponseCode.OK) {
+                    PlayPurchaseOutcome.PendingVerification("Google Play ödeme ekranı açıldı. İşlem tamamlandığında fiş sunucuda doğrulanacak.")
+                } else {
+                    PlayPurchaseOutcome.BlockedOrUnavailable("Google Play ödeme ekranı açılamadı: ${result.debugMessage}")
+                }
+            }
         }
     }
 
