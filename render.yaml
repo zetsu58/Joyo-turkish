@@ -26,6 +26,6 @@ services:
       - key: RESEND_API_KEY
         sync: false
       - key: EMAIL_FROM
-        value: Joyo <no-reply@example.com>
+        sync: false
       - key: APP_ORIGINS
         sync: false
