@@ -321,6 +321,23 @@ model PlayRtdnEvent {
   @@index([purchaseTokenHash])
 }
 
+model PlayVoidedPurchase {
+  id String @id @default(uuid()) @db.Uuid
+  messageId String @unique @db.VarChar(256)
+  purchaseTokenHash String? @db.VarChar(64)
+  orderId String? @db.VarChar(128)
+  productType Int?
+  refundType Int?
+  status String @default("PENDING") @db.VarChar(24)
+  reversalLedgerEntryId String? @unique @db.Uuid
+  reviewedByUserId String? @db.Uuid
+  reviewedAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([status, createdAt])
+  @@index([purchaseTokenHash])
+  @@index([orderId])
+}
+
 model WithdrawalRequest {
   id String @id @default(uuid()) @db.Uuid
   userId String @db.Uuid
