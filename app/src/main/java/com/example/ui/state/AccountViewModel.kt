@@ -183,8 +183,8 @@ class AccountViewModel(
                     _uiState.update {
                         it.copy(
                             isLoading = false,
-                            devVerificationCode = code,
-                            infoMessage = "Yeni doğrulama kodu gönderildi."
+                            devVerificationCode = code.takeIf { it.matches(Regex("^\\d{6}$")) },
+                            infoMessage = if (code.matches(Regex("^\\d{6}$"))) "Yeni doğrulama kodu gönderildi." else code
                         )
                     }
                 }
@@ -197,6 +197,10 @@ class AccountViewModel(
     }
 
     fun skipEmailVerificationForNow() {
+        if (!BuildConfig.DEBUG) {
+            _uiState.update { it.copy(errorMessage = "Devam etmek için e-posta adresini doğrulamalısın.") }
+            return
+        }
         val profile = currentUser.value
         val nextStep = if (profile?.isProfileComplete == true) AppStep.MAIN_SHELL else AppStep.PROFILE_SETUP
         _uiState.update { it.copy(stepOverride = nextStep, errorMessage = null) }
@@ -217,8 +221,8 @@ class AccountViewModel(
                         it.copy(
                             isLoading = false,
                             passwordResetEmailSentTo = email.trim(),
-                            devResetCode = code,
-                            infoMessage = "Şifre sıfırlama kodu oluşturuldu."
+                            devResetCode = code.takeIf { it.matches(Regex("^\\d{6}$")) },
+                            infoMessage = code
                         )
                     }
                 }
