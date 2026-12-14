@@ -27,6 +27,8 @@ model User {
   profile Profile?
   refreshSessions RefreshSession[]
   verificationCodes VerificationCode[]
+  ownedVoiceRooms VoiceRoom[]
+  voiceRoomMemberships VoiceRoomMember[]
 }
 model Profile {
   userId String @id @db.Uuid
@@ -63,4 +65,36 @@ model VerificationCode {
   createdAt DateTime @default(now())
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@index([userId, purpose, createdAt])
+}
+
+
+model VoiceRoom {
+  id String @id @default(uuid()) @db.Uuid
+  title String @db.VarChar(80)
+  topic String @default("") @db.VarChar(240)
+  category String @default("GENERAL") @db.VarChar(24)
+  hostId String @db.Uuid
+  capacity Int
+  pinHash String?
+  isActive Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  host User @relation(fields: [hostId], references: [id], onDelete: Cascade)
+  members VoiceRoomMember[]
+  @@index([isActive, createdAt])
+  @@index([hostId, isActive])
+}
+
+model VoiceRoomMember {
+  id String @id @default(uuid()) @db.Uuid
+  roomId String @db.Uuid
+  userId String @db.Uuid
+  role String @default("LISTENER") @db.VarChar(16)
+  seatIndex Int?
+  joinedAt DateTime @default(now())
+  room VoiceRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([roomId, userId])
+  @@unique([roomId, seatIndex])
+  @@index([userId, joinedAt])
 }
