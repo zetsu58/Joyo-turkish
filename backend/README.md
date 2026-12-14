@@ -59,3 +59,17 @@ Endpoints:
 - `POST /api/v1/rooms/:roomId/leave` — removes the current user's membership.
 
 Apply the new migration with `npm run db:migrate:deploy`. The Android Retrofit contract is present; the LiveKit Android SDK, audio-device lifecycle, reconnect handling, seat/host controls and end-to-end device verification are still separate integration work. Do not enable production traffic until those are tested against a real LiveKit project.
+
+
+## Social API foundation
+
+The backend also includes PostgreSQL-backed social primitives:
+
+- `GET/POST /api/v1/moments` — text-only feed and post creation.
+- `POST/DELETE /api/v1/moments/:postId/like` — idempotent like/unlike.
+- `GET/POST /api/v1/moments/:postId/comments` — comment list and creation.
+- `GET /api/v1/messages/:peerId` and `POST /api/v1/messages/:peerId` — persisted direct messages with read timestamps.
+- `GET /api/v1/friends`, `GET /api/v1/friends/requests`, `POST /api/v1/friends/:peerId/request`, `POST /api/v1/friends/:peerId/accept` — friend requests and accepted contacts.
+- `POST /api/v1/reports/:targetUserId` — create a moderation report.
+
+These endpoints require a valid active session and verified email. Text is length-limited and stripped of markup/control characters. This is a REST persistence layer, not realtime chat: push delivery, typing/presence, block lists, media uploads, automated moderation review and moderator/admin workflows are not yet connected.
