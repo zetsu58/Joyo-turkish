@@ -123,6 +123,37 @@ app.post("/api/v1/auth/verify-email",async(req,reply)=>{
 });
 
 
+app.post("/api/v1/auth/password-reset/request", { config: { rateLimit: { max: 5, timeWindow: "15 minutes" } } }, async (req, reply) => {
+  const p = z.object({ email: z.string().trim().email().max(320) }).safeParse(req.body);
+  if (!p.success) return reply.code(400).send({ error: "INVALID_INPUT" });
+  const user = await prisma.user.findUnique({ where: { email: p.data.email.toLowerCase() } });
+  if (user && user.status === "ACTIVE") {
+    const resetCode = code();
+    await prisma.verificationCode.create({ data: { userId: user.id, purpose: "PASSWORD_RESET", codeHash: hash(resetCode), expiresAt: new Date(Date.now() + 600_000) } });
+    try { await sendVerificationEmail(user.email, resetCode); }
+    catch (error) { req.log.error(error, "password reset email failed"); }
+  }
+  return { accepted: true };
+});
+
+app.post("/api/v1/auth/password-reset/confirm", { config: { rateLimit: { max: 8, timeWindow: "15 minutes" } } }, async (req, reply) => {
+  const p = z.object({ email: z.string().trim().email().max(320), code: z.string().regex(/^\\d{6}$/), newPassword: z.string().min(10).max(128) }).safeParse(req.body);
+  if (!p.success) return reply.code(400).send({ error: "INVALID_INPUT" });
+  const user = await prisma.user.findUnique({ where: { email: p.data.email.toLowerCase() } });
+  if (!user) return reply.code(400).send({ error: "INVALID_OR_EXPIRED_CODE" });
+  const record = await prisma.verificationCode.findFirst({ where: { userId: user.id, purpose: "PASSWORD_RESET", consumedAt: null, expiresAt: { gt: new Date() } }, orderBy: { createdAt: "desc" } });
+  if (!record || record.attempts >= 5 || record.codeHash !== hash(p.data.code)) {
+    if (record) await prisma.verificationCode.update({ where: { id: record.id }, data: { attempts: { increment: 1 } } });
+    return reply.code(400).send({ error: "INVALID_OR_EXPIRED_CODE" });
+  }
+  await prisma.$transaction([
+    prisma.verificationCode.update({ where: { id: record.id }, data: { consumedAt: new Date() } }),
+    prisma.user.update({ where: { id: user.id }, data: { passwordHash: await argon2.hash(p.data.newPassword, { type: argon2.argon2id }) } }),
+    prisma.refreshSession.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } })
+  ]);
+  return { reset: true };
+});
+
 async function authenticatedUser(req: any, reply: any): Promise<string | null> {
   const header=req.headers.authorization;
   if(typeof header!=="string" || !header.startsWith("Bearer ")) {
@@ -143,6 +174,27 @@ async function authenticatedUser(req: any, reply: any): Promise<string | null> {
 }
 
 
+
+app.post("/api/v1/auth/resend-verification", async (req, reply) => {
+  const userId = await authenticatedUser(req, reply); if (!userId) return;
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user) return reply.code(404).send({ error: "USER_NOT_FOUND" });
+  if (user.emailVerifiedAt) return { sent: true };
+  const verifyCode = code();
+  await prisma.verificationCode.create({ data: { userId, purpose: "EMAIL_VERIFY", codeHash: hash(verifyCode), expiresAt: new Date(Date.now() + 600_000) } });
+  try { await sendVerificationEmail(user.email, verifyCode); }
+  catch (error) { req.log.error(error, "verification email failed"); return reply.code(502).send({ error: "EMAIL_DELIVERY_FAILED" }); }
+  return { sent: true };
+});
+
+app.post("/api/v1/auth/logout", async (req, reply) => {
+  const userId = await authenticatedUser(req, reply); if (!userId) return;
+  const p = z.object({ refreshToken: z.string().min(40) }).safeParse(req.body);
+  if (!p.success) return reply.code(400).send({ error: "INVALID_INPUT" });
+  await prisma.refreshSession.updateMany({ where: { userId, tokenHash: hash(p.data.refreshToken), revokedAt: null }, data: { revokedAt: new Date() } });
+  return reply.code(204).send();
+});
+
 app.get("/api/v1/users/me",async(req,reply)=>{
   const userId=await authenticatedUser(req,reply); if(!userId) return;
   const user=await prisma.user.findUnique({where:{id:userId},include:{profile:true}});
@@ -157,7 +209,8 @@ app.get("/api/v1/users/me",async(req,reply)=>{
     status:user.status,interests:profile?.interests??[]
   };
 });
-\napp.put("/api/v1/users/me/profile",async(req,reply)=>{
+
+app.put("/api/v1/users/me/profile",async(req,reply)=>{
   const userId=await authenticatedUser(req,reply); if(!userId) return;
   const p=z.object({
     username:z.string().trim().min(3).max(32).regex(/^[a-zA-Z0-9_.]+$/),
@@ -197,7 +250,8 @@ app.delete("/api/v1/users/me",async(req,reply)=>{
   await prisma.refreshSession.updateMany({where:{userId,revokedAt:null},data:{revokedAt:new Date()}});
   return reply.code(204).send();
 });
-\napp.setErrorHandler((error,req,reply)=>{
+
+app.setErrorHandler((error,req,reply)=>{
   req.log.error({err:error},"request failed");
   const status=error.statusCode && error.statusCode>=400?error.statusCode:500;
   return reply.code(status).send({error:status>=500?"INTERNAL_SERVER_ERROR":"REQUEST_FAILED",requestId:req.id});
