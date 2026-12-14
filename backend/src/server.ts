@@ -131,6 +131,11 @@ async function authenticatedUser(req: any, reply: any): Promise<string | null> {
   try {
     const verified=await jwtVerify(header.slice(7),accessKey);
     if(verified.payload.typ!=="access" || typeof verified.payload.sub!=="string") throw new Error("bad token");
+    const user=await prisma.user.findUnique({where:{id:verified.payload.sub},select:{status:true}});
+    if(!user || user.status!=="ACTIVE") {
+      reply.code(403).send({error:"ACCOUNT_UNAVAILABLE"});
+      return null;
+    }
     return verified.payload.sub;
   } catch {
     reply.code(401).send({error:"INVALID_ACCESS_TOKEN"}); return null;
