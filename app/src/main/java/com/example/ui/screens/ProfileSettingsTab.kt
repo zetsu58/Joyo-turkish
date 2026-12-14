@@ -255,6 +255,7 @@ fun ProfileAndSettingsTab(
                         profile.interests.forEach { tag ->
                             AssistChip(
                                 onClick = {},
+                                enabled = false,
                                 label = { Text(tag, style = MaterialTheme.typography.bodySmall) }
                             )
                         }
