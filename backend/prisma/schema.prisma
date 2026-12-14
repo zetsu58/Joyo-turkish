@@ -5,7 +5,12 @@ datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
 }
-enum AccountStatus { ACTIVE FROZEN PENDING_DELETION BANNED }
+enum AccountStatus {
+  ACTIVE
+  FROZEN
+  PENDING_DELETION
+  BANNED
+}
 model User {
   id String @id @default(uuid()) @db.Uuid
   email String @unique @db.VarChar(320)
