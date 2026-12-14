@@ -99,6 +99,8 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
     if (!coins && !vipTier) return reply.code(400).send({ error: "UNKNOWN_PRODUCT" });
     const tokenHash = sha256(purchaseToken);
     const existing = await prisma.playPurchase.findUnique({ where: { purchaseTokenHash: tokenHash } });
+    const priorKey = await prisma.playPurchase.findUnique({ where: { idempotencyKey } });
+    if (priorKey && priorKey.purchaseTokenHash !== tokenHash) return reply.code(409).send({ error: "IDEMPOTENCY_KEY_REUSED" });
     if (existing) {
       if (existing.userId !== userId || existing.productId !== productId) return reply.code(409).send({ error: "PURCHASE_ALREADY_CLAIMED" });
       const wallet = await prisma.walletAccount.findUnique({ where: { userId } });
@@ -111,6 +113,7 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
       if (coins) {
         purchase = await publisherRequest(`/purchases/products/${encodeURIComponent(productId)}/tokens/${encodeURIComponent(purchaseToken)}`);
         if (purchase.purchaseState !== 0) return reply.code(409).send({ error: "PURCHASE_NOT_COMPLETED" });
+        if (body?.orderId && purchase.orderId !== body.orderId) return reply.code(409).send({ error: "ORDER_ID_MISMATCH" });
       } else {
         const sub = await publisherRequest(`/purchases/subscriptionsv2/tokens/${encodeURIComponent(purchaseToken)}`);
         const line = Array.isArray(sub.lineItems) ? sub.lineItems.find((x: any) => x.productId === productId) : null;
@@ -149,7 +152,7 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
         return entry;
       }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
       try {
-        if (coins) await publisherRequest(`/purchases/products/${encodeURIComponent(productId)}/tokens/${encodeURIComponent(purchaseToken)}/consume`, "POST");
+        if (coins) await publisherRequest(`/purchases/products/${encodeURIComponent(productId)}/tokens/${encodeURIComponent(purchaseToken)}:consume`, "POST");
         else await publisherRequest(`/purchases/subscriptions/${encodeURIComponent(productId)}/tokens/${encodeURIComponent(purchaseToken)}:acknowledge`, "POST");
       } catch (ackError) {
         req.log.error({ err: ackError, productId }, "Play purchase acknowledgement/consumption failed");
