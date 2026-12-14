@@ -46,7 +46,8 @@ sealed interface PlayPurchaseOutcome {
  * Google Play Billing entegrasyon sözleşmesi ve sunucu fiş doğrulama koordinatörü.
  * - Ürün kataloğunu Play Console SKU'larıyla eşler.
  * - Aynı purchaseToken/orderId için tekrar kredi yüklemesini engeller (idempotency).
- * - Sunucu (KARSIMA_API_BASE_URL) veya Play BillingClient SDK bağlı değilse sahte satın alma ONAYI üretmez.
+ * - Satın alma yalnızca Play Store ürün/fiyat kataloğu hazır ve backend yapılandırılmışsa başlatılır.
+ * - Jeton/VIP bakiyesi yalnızca backend fiş doğrulamasından sonra güncellenir.
  */
 class PlayBillingCoordinator(
     private val featureDao: FeatureDao,
