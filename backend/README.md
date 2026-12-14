@@ -73,3 +73,18 @@ The backend also includes PostgreSQL-backed social primitives:
 - `POST /api/v1/reports/:targetUserId` — create a moderation report.
 
 These endpoints require a valid active session and verified email. Text is length-limited and stripped of markup/control characters. This is a REST persistence layer, not realtime chat: push delivery, typing/presence, block lists, media uploads, automated moderation review and moderator/admin workflows are not yet connected.
+
+## Agency commission and publisher weekly bonus
+
+The agency policy API exposes the supplied SoMatch table as server-owned rules:
+
+- Agency diamond bands: N 0–1M = 40%, F 1–5M = 42%, E 5–10M = 45%, D 10–30M = 48%, C 30–50M = 51%, B 50–100M = 54%, A 100–200M = 57%, S 200M+ = 60%.
+- Active publisher weekly bonus: the 18 supplied thresholds from 5,000 through 50,000,000 eligible diamonds; the bonus is 80% of the eligible weekly diamonds once the minimum threshold is reached.
+
+Endpoints:
+- `GET /api/v1/agency/policies` — public commission and weekly bonus rules.
+- `GET /api/v1/agency/me` — current membership, recorded agency periods and weekly bonus statements.
+- `POST /api/v1/agency` — create an agency and owner membership.
+- `POST /api/v1/agency/:agencyId/members` — owner/admin adds a publisher or admin.
+
+The source images do not define a calendar period for agency targets, an operational definition of an “active publisher”, or the gift-to-diamond settlement rules. Therefore agency periods and publisher weekly bonus statements are persisted as auditable records but are not fabricated from client input. The 80% calculation applies only when the platform's trusted gift/ledger pipeline records an active publisher's eligible weekly diamond total. Gift settlement, bonus approval/payment, fraud controls and admin review must be connected before real balances or payouts are enabled.
