@@ -11,6 +11,7 @@ import com.example.data.remote.KarsimaApiClient
 import com.example.data.remote.KarsimaApiService
 import com.example.data.remote.CreateVoiceRoomRequestDto
 import com.example.data.remote.JoinVoiceRoomRequestDto
+import com.example.data.remote.VoiceRoomDto
 import com.example.data.remote.AuthResponseDto
 import com.example.domain.model.SessionTokens
 import io.livekit.android.LiveKit
@@ -73,6 +74,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -138,6 +140,9 @@ class JoyoViewModel(
     private var liveKitRoom: Room? = null
     private var liveKitLocalRoomId: String? = null
     private val remoteRoomIds = mutableMapOf<String, String>()
+    private val remoteRoomPins = mutableMapOf<String, String?>()
+    private val remoteRoomOwners = mutableSetOf<String>()
+    private val remoteVoiceRooms = MutableStateFlow<List<VoiceRoomDto>>(emptyList())
     val uiState: StateFlow<JoyoFeatureUiState> = _uiState.asStateFlow()
 
     val settings: StateFlow<UserSettingsPreferences> = repository.settingsFlow
@@ -165,8 +170,49 @@ class JoyoViewModel(
     val transactions: StateFlow<List<WalletTransaction>> = repository.observeTransactions(currentUserId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
 
-    val voiceRooms: StateFlow<List<VoiceRoomSummary>> = voiceAgencyRepository.observeVoiceRooms()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+    val voiceRooms: StateFlow<List<VoiceRoomSummary>> = combine(
+        voiceAgencyRepository.observeVoiceRooms(), remoteVoiceRooms
+    ) { localRooms, remoteRooms ->
+        val linkedRemoteIds = remoteRoomIds.values.toSet()
+        val local = localRooms.filterNot { it.id in remoteRoomIds.keys }
+        val remote = remoteRooms.filterNot { it.id in linkedRemoteIds }.map { room ->
+            VoiceRoomSummary(
+                id = room.id,
+                title = room.title,
+                topic = room.topic,
+                category = when (room.category) {
+                    "TANISMA" -> VoiceRoomCategory.TANISMA
+                    "MUZIK" -> VoiceRoomCategory.MUZIK
+                    "GAMING" -> VoiceRoomCategory.OYUN
+                    "GURBET" -> VoiceRoomCategory.GURBET
+                    else -> VoiceRoomCategory.SOHBET
+                },
+                hostId = room.hostId,
+                hostUsername = if (room.hostId == currentUserId) "Sen" else "Joyo yayıncısı",
+                agencyName = null,
+                roomLevel = 1,
+                seatCapacity = room.capacity,
+                isPasswordLocked = room.isLocked,
+                listenerCount = room.memberCount,
+                occupiedSeatsCount = 0,
+                isSimulatedRoom = false,
+                isActive = true
+            )
+        }
+        (local + remote).sortedByDescending { it.isActive }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+
+    fun refreshRemoteVoiceRooms() {
+        viewModelScope.launch {
+            runCatching {
+                val api = remoteApi ?: return@runCatching
+                val response = api.listVoiceRooms(authorizationHeader())
+                if (response.isSuccessful) {
+                    remoteVoiceRooms.value = response.body()?.rooms.orEmpty()
+                }
+            }
+        }
+    }
 
     val followedRoomIds: StateFlow<List<String>> = voiceAgencyRepository.observeFollowedRoomIds(currentUserId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
@@ -556,6 +602,21 @@ class JoyoViewModel(
 
     fun enterVoiceRoom(roomId: String, enteredPin: String? = null) {
         viewModelScope.launch {
+            if (remoteVoiceRooms.value.any { it.id == roomId }) {
+                remoteRoomIds[roomId] = roomId
+                remoteRoomPins[roomId] = enteredPin
+                remoteRoomOwners.remove(roomId)
+                soMatchRepository.advanceRoomOrMicMission(currentUserId, "daily_room5")
+                _uiState.update {
+                    it.copy(
+                        activeVoiceRoomId = roomId,
+                        minimizedVoiceRoomId = null,
+                        bannerMessage = "Odaya katılıyorsun. Canlı ses bağlantısı kuruluyor…",
+                        bannerIsError = false
+                    )
+                }
+                return@launch
+            }
             voiceAgencyRepository.verifyRoomEntry(roomId, enteredPin)
                 .onSuccess {
                     soMatchRepository.advanceRoomOrMicMission(currentUserId, "daily_room5")
@@ -603,6 +664,8 @@ class JoyoViewModel(
     fun leaveVoiceRoom() {
         val localRoomId = _uiState.value.activeVoiceRoomId
         val remoteRoomId = localRoomId?.let { remoteRoomIds.remove(it) }
+        val shouldCloseRemote = localRoomId != null && remoteRoomOwners.remove(localRoomId)
+        localRoomId?.let { remoteRoomPins.remove(it) }
         val room = liveKitRoom
         liveKitRoom = null
         liveKitLocalRoomId = null
@@ -613,8 +676,9 @@ class JoyoViewModel(
                 runCatching {
                     val api = remoteApi ?: return@runCatching
                     val auth = authorizationHeader()
-                    api.closeVoiceRoom(auth, remoteRoomId)
+                    if (shouldCloseRemote) api.closeVoiceRoom(auth, remoteRoomId)
                     api.leaveVoiceRoom(auth, remoteRoomId)
+                    refreshRemoteVoiceRooms()
                 }
             }
         }
@@ -654,6 +718,7 @@ class JoyoViewModel(
     ) {
         viewModelScope.launch {
             var remoteRoomId: String? = null
+            var remoteRoomDto: VoiceRoomDto? = null
             try {
                 val api = remoteApi
                 if (api != null) {
@@ -677,8 +742,9 @@ class JoyoViewModel(
                     if (!response.isSuccessful) {
                         throw IllegalStateException("Sunucu oda oluşturamadı (${response.code()}).")
                     }
-                    remoteRoomId = response.body()?.id
+                    remoteRoomDto = response.body()
                         ?: throw IllegalStateException("Sunucu oda kimliği döndürmedi.")
+                    remoteRoomId = remoteRoomDto.id
                 }
                 val localRoomId = voiceAgencyRepository.createVoiceRoom(
                     hostId = currentUserId,
@@ -688,7 +754,11 @@ class JoyoViewModel(
                     seatMode = seatMode,
                     rawPasswordPin = passwordPin
                 ).getOrThrow()
-                if (remoteRoomId != null) remoteRoomIds[localRoomId] = remoteRoomId
+                if (remoteRoomId != null) {
+                    remoteRoomIds[localRoomId] = remoteRoomId
+                    remoteRoomOwners.add(localRoomId)
+                    remoteRoomDto?.let { dto -> remoteVoiceRooms.update { listOf(dto) + it.filterNot { old -> old.id == dto.id } } }
+                }
                 _uiState.update {
                     it.copy(
                         activeVoiceRoomId = localRoomId,
@@ -749,7 +819,7 @@ class JoyoViewModel(
                 val response = api.joinVoiceRoom(
                     authorizationHeader(),
                     remoteRoomId,
-                    JoinVoiceRoomRequestDto()
+                    JoinVoiceRoomRequestDto(pin = remoteRoomPins[localRoomId])
                 )
                 if (!response.isSuccessful) {
                     val reason = runCatching { response.errorBody()?.string() }.getOrNull().orEmpty()
