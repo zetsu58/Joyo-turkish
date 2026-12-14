@@ -37,3 +37,25 @@ This API is the account foundation, not the entire Joyo social platform. Voice-r
 ## Safety
 
 Never commit real secrets. Use reviewed Prisma migrations for production; do not run destructive schema changes against a live database.
+
+
+## Live voice rooms (LiveKit)
+
+The API now persists room metadata and memberships in PostgreSQL and issues short-lived LiveKit access tokens only to authenticated, email-verified users.
+
+Configure all three values together in the backend environment:
+
+- `LIVEKIT_URL`: your LiveKit server URL (for example, `wss://your-project.livekit.cloud`)
+- `LIVEKIT_API_KEY`
+- `LIVEKIT_API_SECRET`
+
+If the values are absent, room discovery and room creation remain available but joining a room returns `503 VOICE_MEDIA_NOT_CONFIGURED`. The backend never fabricates a media token.
+
+Endpoints:
+
+- `GET /api/v1/rooms` — list active rooms and member counts.
+- `POST /api/v1/rooms` — create a room; capacities are restricted to the supported Joyo tiers (8–48 seats); optional 4–8 digit PIN is stored as an Argon2 hash.
+- `POST /api/v1/rooms/:roomId/join` — validates room access/capacity and returns a 10-minute LiveKit token.
+- `POST /api/v1/rooms/:roomId/leave` — removes the current user's membership.
+
+Apply the new migration with `npm run db:migrate:deploy`. The Android Retrofit contract is present; the LiveKit Android SDK, audio-device lifecycle, reconnect handling, seat/host controls and end-to-end device verification are still separate integration work. Do not enable production traffic until those are tested against a real LiveKit project.
