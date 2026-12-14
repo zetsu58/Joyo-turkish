@@ -255,10 +255,11 @@ class JoyoFeatureRepository(
                         updatedAtMillis = now
                     )
                 )
-                featureDao.clearTransactions(userId)
-                runCatching { service.fetchWalletTransactions(limit = 50) }
+                val transactionResponse = runCatching { service.fetchWalletTransactions(limit = 50) }
                     .getOrNull()?.takeIf { it.isSuccessful }?.body()
-                    ?.forEach { row ->
+                if (transactionResponse != null) {
+                    featureDao.clearTransactions(userId)
+                    transactionResponse.forEach { row ->
                         featureDao.insertTransaction(
                             TransactionEntity(
                                 id = row.id,
@@ -272,6 +273,7 @@ class JoyoFeatureRepository(
                             )
                         )
                     }
+                }
                 return
             }
             // Never replace an unknown server balance with a fabricated local balance.
