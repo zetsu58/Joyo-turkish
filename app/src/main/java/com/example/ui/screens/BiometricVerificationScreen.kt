@@ -166,7 +166,7 @@ fun BiometricVerificationScreen(
                                 text = if (status.isFullyVerified) {
                                     "Biyometrik Doğrulama Tamamlandı"
                                 } else {
-                                    "3 Adımlı Biyometrik Güvenlik"
+                                    "3 Adımlı Güvenlik Kaydı"
                                 },
                                 style = MaterialTheme.typography.titleMedium
                             )
@@ -174,7 +174,7 @@ fun BiometricVerificationScreen(
                                 text = if (status.isFullyVerified) {
                                     "Artık Ajanslara yayıncı başvurusu yapabilir, yeni ajans kurabilir ve sesli odalarda doğrulanmış rozet taşıyabilirsin."
                                 } else {
-                                    "Ajans kaydı, Elmas çekim güvenliği ve Mavi Ses Rozeti için 3 adımı tamamla."
+                                    "Cihaz kilidi, ses örneği ve selfie kayıtlarını tamamlayabilirsin. Bunlar kimlik veya yaş doğrulaması değildir; güvenilir sunucu doğrulaması henüz bağlı değil."
                                 },
                                 style = MaterialTheme.typography.bodySmall
                             )
@@ -208,7 +208,7 @@ fun BiometricVerificationScreen(
                                 BiometricAuthHelper.authenticate(
                                     activity = activity,
                                     title = "Joyo Biyometrik Onay",
-                                    subtitle = "Kimliğini cihaz parmak izi, yüz veya ekran kilidiyle doğrula",
+                                    subtitle = "Bu cihazı kullandığını parmak izi, yüz veya ekran kilidiyle onayla",
                                     onSuccess = {
                                         localError = null
                                         onDeviceBiometricPassed()
