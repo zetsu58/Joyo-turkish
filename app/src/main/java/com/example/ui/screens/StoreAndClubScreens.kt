@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -47,6 +48,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.domain.model.InventoryItemSummary
@@ -307,16 +310,40 @@ fun RichClubAndLevelsScreen(
             // Üçlü Seviye Özeti
             item {
                 Surface(
-                    color = MaterialTheme.colorScheme.surface,
-                    shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    modifier = Modifier.fillMaxWidth()
+                    color = Color(0xFF21172F),
+                    contentColor = Color(0xFFF8F1FF),
+                    shape = RoundedCornerShape(20.dp),
+                    border = BorderStroke(1.dp, Color(0xFF8B6AA8)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("rich_club_summary_card")
                 ) {
                     Column(
-                        modifier = Modifier.padding(16.dp),
+                        modifier = Modifier
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(Color(0xFF21172F), Color(0xFF49305F), Color(0xFF24172F))
+                                )
+                            )
+                            .padding(18.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text("Üçlü Seviye Statün", style = MaterialTheme.typography.titleLarge)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.WorkspacePremium,
+                                contentDescription = null,
+                                tint = Color(0xFFFFD479),
+                                modifier = Modifier.size(24.dp)
+                            )
+                            Text(
+                                "Üçlü Seviye Statün",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = Color.White
+                            )
+                        }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(10.dp)) {
                                 Text(
@@ -397,16 +424,23 @@ fun RichClubAndLevelsScreen(
                 val progress = (economy.wealthXp.toFloat() / tier.requiredWealthXp.toFloat()).coerceIn(0f, 1f)
                 Surface(
                     color = when {
-                        currentTier?.level == tier.level -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
-                        tier.isSuperRich -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.35f)
-                        else -> MaterialTheme.colorScheme.surface
+                        currentTier?.level == tier.level -> Color(0xFF49305F)
+                        tier.isSuperRich -> Color(0xFF30213F)
+                        else -> Color(0xFF211A2C)
                     },
+                    contentColor = Color(0xFFF8F1FF),
                     shape = RoundedCornerShape(16.dp),
                     border = BorderStroke(
-                        1.dp,
-                        if (unlocked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                        if (currentTier?.level == tier.level) 2.dp else 1.dp,
+                        when {
+                            currentTier?.level == tier.level -> Color(0xFFFFD479)
+                            unlocked -> Color(0xFF9B72C8)
+                            else -> Color(0xFF574A63)
+                        }
                     ),
-                    modifier = Modifier.fillMaxWidth()
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("rich_club_tier_${tier.level}")
                 ) {
                     Column(
                         modifier = Modifier.padding(14.dp),
@@ -419,9 +453,9 @@ fun RichClubAndLevelsScreen(
                         ) {
                             Text("${tier.code} • ${tier.labelTr}", style = MaterialTheme.typography.titleMedium)
                             Text(
-                                text = if (unlocked) "Açık ✓" else "${tier.requiredWealthXp} XP",
+                                text = if (unlocked) "AÇIK ✓" else "${tier.requiredWealthXp} XP",
                                 style = MaterialTheme.typography.labelLarge,
-                                color = if (unlocked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                color = if (unlocked) Color(0xFFFFD479) else Color(0xFFC8BBD3)
                             )
                         }
                         Text(
