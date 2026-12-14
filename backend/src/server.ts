@@ -67,10 +67,11 @@ app.post("/api/v1/auth/register",async(req,reply)=>{
 
 app.post("/api/v1/auth/login",async(req,reply)=>{
   const p=login.safeParse(req.body); if(!p.success) return reply.code(400).send({error:"INVALID_INPUT"});
-  const b=p.data,u=await prisma.user.findUnique({where:{email:b.email.toLowerCase()}});
+  let u=await prisma.user.findUnique({where:{email:p.data.email.toLowerCase()}}); const b=p.data;
   if(!u?.passwordHash || !(await argon2.verify(u.passwordHash,b.password))) return reply.code(401).send({error:"INVALID_CREDENTIALS"});
-  if(u.status!=="ACTIVE") return reply.code(403).send({error:"ACCOUNT_UNAVAILABLE"});
-  await prisma.user.update({where:{id:u.id},data:{lastSeenAt:new Date()}});
+  if(u.status==="BANNED" || u.status==="PENDING_DELETION") return reply.code(403).send({error:"ACCOUNT_UNAVAILABLE"});
+  if(u.status==="FROZEN") u=await prisma.user.update({where:{id:u.id},data:{status:"ACTIVE",deletionRequestedAt:null,lastSeenAt:new Date()}});
+  else await prisma.user.update({where:{id:u.id},data:{lastSeenAt:new Date()}});
   return {...await session(u.id,b.deviceId),emailVerified:Boolean(u.emailVerifiedAt),profileComplete:await complete(u.id)};
 });
 
@@ -89,7 +90,8 @@ app.post("/api/v1/auth/google",async(req,reply)=>{
     if(!adult(birth)) return reply.code(403).send({error:"AGE_RESTRICTED"});
     user=await prisma.user.create({data:{email:claims.email.toLowerCase(),googleSubject:claims.sub,birthDate:birth,kvkkAcceptedAt:new Date(),emailVerifiedAt:new Date(),profile:{create:{country:"TR"}}}});
   } else if(!user.googleSubject) user=await prisma.user.update({where:{id:user.id},data:{googleSubject:claims.sub,emailVerifiedAt:user.emailVerifiedAt??new Date()}});
-  if(user.status!=="ACTIVE") return reply.code(403).send({error:"ACCOUNT_UNAVAILABLE"});
+  if(user.status==="BANNED" || user.status==="PENDING_DELETION") return reply.code(403).send({error:"ACCOUNT_UNAVAILABLE"});
+  if(user.status==="FROZEN") user=await prisma.user.update({where:{id:user.id},data:{status:"ACTIVE",deletionRequestedAt:null,lastSeenAt:new Date()}});
   return {...await session(user.id,p.data.deviceId),emailVerified:Boolean(user.emailVerifiedAt),profileComplete:await complete(user.id)};
 });
 
@@ -246,10 +248,26 @@ app.post("/api/v1/users/me/freeze",async(req,reply)=>{
 
 app.delete("/api/v1/users/me",async(req,reply)=>{
   const userId=await authenticatedUser(req,reply); if(!userId) return;
-  await prisma.user.update({where:{id:userId},data:{status:"PENDING_DELETION"}});
+  await prisma.user.update({where:{id:userId},data:{status:"PENDING_DELETION",deletionRequestedAt:new Date()}});
   await prisma.refreshSession.updateMany({where:{userId,revokedAt:null},data:{revokedAt:new Date()}});
   return reply.code(204).send();
 });
+
+
+async function purgeExpiredAccounts() {
+  const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+  try {
+    const result = await prisma.user.deleteMany({
+      where: { status: "PENDING_DELETION", deletionRequestedAt: { lte: cutoff } }
+    });
+    if (result.count > 0) app.log.info({ count: result.count }, "expired accounts purged");
+  } catch (error) {
+    app.log.error({ err: error }, "account purge failed");
+  }
+}
+void purgeExpiredAccounts();
+const purgeTimer = setInterval(purgeExpiredAccounts, 24 * 60 * 60 * 1000);
+purgeTimer.unref();
 
 app.setErrorHandler((error,req,reply)=>{
   req.log.error({err:error},"request failed");
