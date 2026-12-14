@@ -605,7 +605,11 @@ class JoyoViewModel(
             if (remoteVoiceRooms.value.any { it.id == roomId }) {
                 remoteRoomIds[roomId] = roomId
                 remoteRoomPins[roomId] = enteredPin
-                remoteRoomOwners.remove(roomId)
+                if (remoteVoiceRooms.value.firstOrNull { it.id == roomId }?.hostId == currentUserId) {
+                    remoteRoomOwners.add(roomId)
+                } else {
+                    remoteRoomOwners.remove(roomId)
+                }
                 soMatchRepository.advanceRoomOrMicMission(currentUserId, "daily_room5")
                 _uiState.update {
                     it.copy(
@@ -1548,6 +1552,14 @@ class JoyoViewModel(
             }
             _uiState.update { it.copy(rateLimitSecondsLeft = 0L, bannerMessage = null) }
         }
+    }
+
+    override fun onCleared() {
+        liveKitRoom?.disconnect()
+        liveKitRoom?.release()
+        liveKitRoom = null
+        liveKitLocalRoomId = null
+        super.onCleared()
     }
 
     class Factory(
