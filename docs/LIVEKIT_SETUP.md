@@ -37,4 +37,6 @@ The app asks for microphone permission when a voice room opens. It obtains a sho
 
 ## Current integration boundary
 
-The Android SDK connection, token exchange, server room listing, room creation, listener join, audio subscription, host microphone publication and disconnect cleanup are wired. Multi-speaker seat promotion/permission synchronization, remote seat roster, foreground audio service, real-time room chat and two-device QA are still pending. Do not treat the feature as production-verified until these tests pass.
+The Android LiveKit SDK connection, token exchange, room listing/creation, listener join, audio subscription, host microphone publication, disconnect cleanup, and foreground microphone service are present in the codebase. These are implementation facts, not proof of end-to-end operation.
+
+The server-side seat promote/demote routes currently persist membership changes but do not yet synchronize permissions for already-connected LiveKit participants. Remote seat roster synchronization, real-time room chat, and two-device QA remain open. Do not treat voice-room moderation as production-verified until the server permission synchronization and physical-device tests pass.
