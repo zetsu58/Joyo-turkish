@@ -216,29 +216,49 @@ fun StoreAndBagScreen(
                         economy.gamePoints >= item.price
                     }
                     Surface(
-                        color = MaterialTheme.colorScheme.surface,
-                        shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        color = Color(0xFF21172F),
+                        contentColor = Color(0xFFF8F1FF),
+                        shape = RoundedCornerShape(18.dp),
+                        border = BorderStroke(
+                            if (owned) 1.dp else 1.5.dp,
+                            when {
+                                owned -> Color(0xFF756783)
+                                canAfford -> Color(0xFFFFD479)
+                                else -> Color(0xFF574A63)
+                            }
+                        ),
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("store_item_${item.id}")
                     ) {
                         Row(
-                            modifier = Modifier.padding(14.dp),
+                            modifier = Modifier
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(Color(0xFF21172F), Color(0xFF352344), Color(0xFF24182F))
+                                    )
+                                )
+                                .padding(14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text("${item.emoji} ${item.title}", style = MaterialTheme.typography.titleMedium)
-                                Text(
-                                    text = "${item.category.labelTr} • ${if (item.durationDays == null) "Kalıcı" else "${item.durationDays} Gün"}",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
+                                Surface(
+                                    color = Color(0xFF49305F),
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    Text(
+                                        text = "${item.category.labelTr} • ${if (item.durationDays == null) "Kalıcı" else "${item.durationDays} Gün"}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color(0xFFFFDFA0),
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                }
                                 Text(
                                     text = item.subtitle,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = Color(0xFFD0C4DA)
                                 )
                             }
                             Button(
