@@ -21,12 +21,18 @@ Optional integrations:
 - `GOOGLE_WEB_CLIENT_ID`
 - `APP_ORIGINS` (comma-separated trusted origins)
 - `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` (all three must be set together)
+- For real Google Play verification: `GOOGLE_PLAY_PACKAGE_NAME` and `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` (service account with Android Publisher access)
+- For encrypted payout destination storage: `WALLET_PAYOUT_ENCRYPTION_KEY` (base64-encoded 32-byte key)
 
 Never commit real credentials to GitHub. Set them in the hosting provider's secret/environment settings.
 
 ## Current integration gaps found during repository review
 
-The Android Retrofit contract declares wallet, Play purchase verification, diamond withdrawal, room seat authority, room gifts, weekly bonus claims and mini-game/mission claims. The current backend Prisma schema does not yet contain wallet ledger, purchase receipt, withdrawal, mission or idempotency persistence models, and the backend route modules do not implement the full set of those operations. These must remain unavailable rather than returning fake success.
+The backend now has a server-owned wallet account, append-only ledger, Google Play purchase-token hash/idempotency records, Play purchase verification route, and encrypted withdrawal-request storage. Wallet reads and transaction history are served from PostgreSQL. Coin packs are credited only after Google Play Publisher API confirms a completed purchase; subscription receipts are checked through subscriptionsv2. Purchases are consumed/acknowledged after the ledger transaction. Configure the Google Play service account and exact package name before enabling real billing.
+
+Withdrawal requests are disabled for users until `User.payoutVerifiedAt` is set by a separately controlled identity/KYC process. They also require `WALLET_PAYOUT_ENCRYPTION_KEY`. Accepted requests reserve diamonds and remain PENDING for manual review; there is no bank-transfer provider or settlement/reversal admin workflow yet. Do not mark withdrawals paid automatically.
+
+Important remaining economy integration: Android wallet screens and most gift/VIP flows still use local Room state in the current app architecture. They must be switched to these server-authoritative endpoints before production balances can be trusted. Server-side room gifts, commission distribution, refunds, dispute handling, Play Real-time Developer Notifications and automated payout settlement are not complete. Weekly bonus/mission claims remain unavailable.
 
 The backend now exposes the Android room-token route `/api/v1/rooms/{roomId}/token` and returns the expected token DTO. It also exposes host-only promote/demote endpoints that update persisted room membership. They do not yet call LiveKit's server-side participant permission update API for users already connected; active-session role changes must be completed and integration-tested before production rooms are enabled.
 
@@ -38,4 +44,7 @@ Android-compatible read endpoints `/api/v1/agencies/tier-policy` and `/api/v1/ag
 - Deploy to a fresh disposable PostgreSQL database and confirm `/health` returns HTTP 200 with `database: connected`.
 - Build the Android debug APK and run JVM/Robolectric tests in Android Studio or AI Studio.
 - Exercise registration, email verification, login, refresh, profile update, room create/join/leave and social routes against the deployed API.
-- Do not call the app production-ready until the financial ledger, receipt verification, moderation administration, storage/media upload and real-time voice authority flows have server-side implementations and tests.
+- Run `npm run db:validate` and `npm run build` after installing backend dependencies; this environment has not run those checks.
+- Apply migration `202612140006_wallet_payments` to a disposable database and verify wallet creation, purchase-token replay rejection, balance/ledger atomicity, withdrawal reservation, and concurrent idempotency.
+- Test Google Play receipts using license-test purchases and a real configured Android Publisher service account.
+- Do not call the app production-ready until Android wallet/gift flows use the server ledger, payout review/settlement and refund paths exist, and the remaining moderation, storage/media upload and real-time voice authority flows are tested.
