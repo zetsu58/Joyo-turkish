@@ -1119,19 +1119,21 @@ class JoyoViewModel(
 
     // --- Momentler (Sosyal Akış) ---
 
-    fun publishMoment(body: String, photoUri: String?) {
-        viewModelScope.launch {
-            val activeRoom = _uiState.value.activeVoiceRoomId ?: _uiState.value.minimizedVoiceRoomId
-            soMatchRepository.createMomentPost(currentUserId, body, photoUri, activeRoom)
-                .onSuccess {
-                    _uiState.update {
-                        it.copy(bannerMessage = "Moment paylaşımın akışa eklendi!", bannerIsError = false)
-                    }
+    suspend fun publishMoment(body: String, photoUri: String?): Boolean {
+        val activeRoom = _uiState.value.activeVoiceRoomId ?: _uiState.value.minimizedVoiceRoomId
+        val result = soMatchRepository.createMomentPost(currentUserId, body, photoUri, activeRoom)
+        return result.fold(
+            onSuccess = {
+                _uiState.update {
+                    it.copy(bannerMessage = "Moment paylaşımın akışa eklendi!", bannerIsError = false)
                 }
-                .onFailure { err ->
-                    _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) }
-                }
-        }
+                true
+            },
+            onFailure = { err ->
+                _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) }
+                false
+            }
+        )
     }
 
     fun toggleLikeMoment(postId: String) {
