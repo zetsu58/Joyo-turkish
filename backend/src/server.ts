@@ -105,7 +105,7 @@ app.post("/api/v1/auth/refresh",async(req,reply)=>{
 });
 
 app.post("/api/v1/auth/verify-email",async(req,reply)=>{
-  const p=z.object({email:z.string().email(),code:z.string().regex(/^\\d{6}$/)}).safeParse(req.body);
+  const p=z.object({email:z.string().email(),code:z.string().regex(/^\d{6}$/)}).safeParse(req.body);
   if(!p.success) return reply.code(400).send({error:"INVALID_INPUT"});
   const u=await prisma.user.findUnique({where:{email:p.data.email.toLowerCase()}});
   if(!u) return reply.code(400).send({error:"INVALID_OR_EXPIRED_CODE"});
