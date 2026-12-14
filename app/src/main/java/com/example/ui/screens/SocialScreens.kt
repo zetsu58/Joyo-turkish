@@ -290,6 +290,7 @@ fun MessagesTab(
                 androidx.compose.material3.FilterChip(
                     selected = true,
                     onClick = {},
+                    enabled = false,
                     label = { Text("Kişiler (${accepted.size + pendingIncomingCount})") }
                 )
             }
@@ -335,6 +336,7 @@ fun MessagesTab(
                 androidx.compose.material3.FilterChip(
                     selected = true,
                     onClick = {},
+                    enabled = false,
                     label = { Text("Mesajlar") }
                 )
                 androidx.compose.material3.FilterChip(
