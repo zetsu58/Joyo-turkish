@@ -24,6 +24,7 @@ import com.example.data.local.WalletEntity
 import com.example.data.remote.BackendUnavailableException
 import com.example.data.remote.ClaimNonceRequestDto
 import com.example.data.remote.KarsimaApiService
+import com.example.data.remote.RoomGiftRequestDto
 import com.example.data.remote.RoomLiveKitTokenRequestDto
 import com.example.data.remote.RoomLiveKitTokenResponseDto
 import com.example.data.remote.SeatAuthorityActionRequestDto
@@ -1096,112 +1097,93 @@ class VoiceAgencyRepository(
         gift: GiftType,
         idempotencyKey: String = UUID.randomUUID().toString()
     ): Result<Long> = runCatching {
+        val service = apiService ?: throw BackendUnavailableException(
+            "Oda hediyesi için sunucu bağlantısı gerekli. Yerel bakiye üzerinden hediye gönderimi kapalı."
+        )
+        val response = service.sendRoomGift(
+            roomId = roomId,
+            idempotencyKey = idempotencyKey,
+            body = RoomGiftRequestDto(recipientId = recipientId, giftType = gift.name)
+        )
+        if (!response.isSuccessful || response.body() == null) {
+            val detail = response.errorBody()?.string().orEmpty()
+            throw IllegalStateException(
+                when (response.code()) {
+                    409 -> "Hediye işlemi reddedildi: $detail"
+                    404 -> "Oda artık aktif değil."
+                    else -> "Hediye sunucuda tamamlanamadı (HTTP ${response.code()})."
+                }
+            )
+        }
+        val settled = response.body()!!
+        val remainingCoins = settled.senderCoinBalance.toLongOrNull()
+            ?: throw IllegalStateException("Sunucu bakiye yanıtı geçersiz.")
+        val recipientDiamonds = settled.recipientDiamondBalance.toLongOrNull()
+            ?: throw IllegalStateException("Sunucu elmas yanıtı geçersiz.")
+        val coinCost = settled.coinCost.toLongOrNull()
+            ?: throw IllegalStateException("Sunucu hediye fiyatı geçersiz.")
+        val diamondReward = settled.diamondReward.toLongOrNull()
+            ?: throw IllegalStateException("Sunucu hediye ödülü geçersiz.")
+        val now = clock()
         runInTx {
-            val nonceKey = "gift_room:$idempotencyKey"
-            if (featureDao.getClaimedNonce(nonceKey) != null) {
-                throw IllegalStateException("Bu oda hediyesi zaten gönderildi (yinelenen işlem engellendi).")
+            featureDao.getWallet(senderId)?.let { sender ->
+                featureDao.upsertWallet(sender.copy(coinBalance = remainingCoins, updatedAtMillis = now))
             }
-            val senderWallet = featureDao.getWallet(senderId)
-                ?: WalletEntity(userId = senderId, coinBalance = 100L, updatedAtMillis = clock()).also {
-                    featureDao.upsertWallet(it)
-                }
-            if (senderWallet.coinBalance < gift.coinCost) {
-                throw IllegalStateException("Yetersiz jeton bakiyesi. ${gift.coinCost} jeton gerekli.")
+            featureDao.getWallet(recipientId)?.let { recipient ->
+                featureDao.upsertWallet(recipient.copy(diamondBalance = recipientDiamonds, updatedAtMillis = now))
             }
-            val recipientWallet = featureDao.getWallet(recipientId)
-                ?: WalletEntity(userId = recipientId, coinBalance = 100L, updatedAtMillis = clock()).also {
-                    featureDao.upsertWallet(it)
-                }
-            val now = clock()
-            val updatedSenderCoins = senderWallet.coinBalance - gift.coinCost
-            val updatedRecipientDiamonds = recipientWallet.diamondBalance + gift.diamondReward
-            val txRef = "RGFT-${UUID.randomUUID().toString().take(8).uppercase()}"
-
-            featureDao.insertClaimedNonce(
-                ClaimedNonceEntity(nonceKey = nonceKey, userId = senderId, purpose = "GIFT_ROOM", createdAtMillis = now)
-            )
-            featureDao.upsertWallet(senderWallet.copy(coinBalance = updatedSenderCoins, updatedAtMillis = now))
-            featureDao.upsertWallet(
-                recipientWallet.copy(
-                    diamondBalance = updatedRecipientDiamonds,
-                    updatedAtMillis = now
-                )
-            )
-            featureDao.getUserById(recipientId)?.agencyId?.let { agencyId ->
-                featureDao.getAgencyById(agencyId)?.let { agency ->
-                    featureDao.upsertAgency(
-                        agency.copy(totalDiamondsEarned = agency.totalDiamondsEarned + gift.diamondReward)
-                    )
-                }
-            }
-
-            // Aktif PK varsa hedef koltuğa göre takım puanını artır
-            featureDao.getRoomPk(roomId)?.let { pk ->
-                if (pk.isActive) {
-                    val seats = featureDao.getRoomSeats(roomId)
-                    val targetSeat = seats.firstOrNull { it.occupantId == recipientId }
-                    val addToRed = targetSeat == null || (targetSeat.seatIndex % 2 == 0)
-                    featureDao.upsertRoomPk(
-                        pk.copy(
-                            redScore = if (addToRed) pk.redScore + gift.coinCost else pk.redScore,
-                            blueScore = if (!addToRed) pk.blueScore + gift.coinCost else pk.blueScore
-                        )
-                    )
-                }
-            }
-
             featureDao.insertTransaction(
                 TransactionEntity(
-                    id = UUID.randomUUID().toString(),
+                    id = "server-gift-sent-${settled.giftId}",
                     userId = senderId,
                     peerId = recipientId,
-                    type = "ROOM_GIFT_SENT",
-                    amount = -gift.coinCost,
+                    type = "GIFT_SENT",
+                    amount = -coinCost,
                     description = "Odada @$recipientUsername yayıncısına ${gift.emoji} ${gift.labelTr}",
                     status = TransactionStatus.COMPLETED.name,
-                    referenceCode = txRef,
+                    referenceCode = settled.giftId,
                     createdAtMillis = now
                 )
             )
             featureDao.insertTransaction(
                 TransactionEntity(
-                    id = UUID.randomUUID().toString(),
+                    id = "server-gift-received-${settled.giftId}",
                     userId = recipientId,
                     peerId = senderId,
-                    type = "ROOM_GIFT_DIAMONDS",
-                    amount = gift.diamondReward,
-                    description = "Odada @$senderUsername hediyesinden +${gift.diamondReward} Elmas",
+                    type = "GIFT_RECEIVED",
+                    amount = diamondReward,
+                    description = "Odada @$senderUsername hediyesinden +${diamondReward} Elmas",
                     status = TransactionStatus.COMPLETED.name,
-                    referenceCode = txRef,
+                    referenceCode = settled.giftId,
                     createdAtMillis = now
                 )
             )
             featureDao.insertGiftHistory(
                 GiftHistoryEntity(
-                    id = UUID.randomUUID().toString(),
+                    id = settled.giftId,
                     roomId = roomId,
                     senderId = senderId,
                     senderUsername = senderUsername,
                     recipientId = recipientId,
                     recipientUsername = recipientUsername,
                     giftName = gift.name,
-                    coinCost = gift.coinCost,
-                    diamondReward = gift.diamondReward,
+                    coinCost = coinCost,
+                    diamondReward = diamondReward,
                     createdAtMillis = now
                 )
             )
             featureDao.insertRoomMessage(
                 VoiceRoomMessageEntity(
-                    id = UUID.randomUUID().toString(),
+                    id = "server-gift-message-${settled.giftId}",
                     roomId = roomId,
                     senderUsername = senderUsername,
-                    text = "@$senderUsername, @$recipientUsername için ${gift.emoji} ${gift.labelTr} gönderdi! (+${gift.diamondReward} Elmas)",
+                    text = "@$senderUsername, @$recipientUsername için ${gift.emoji} ${gift.labelTr} gönderdi! (+${diamondReward} Elmas)",
                     isGiftSystem = true,
                     createdAtMillis = now
                 )
             )
-            updatedSenderCoins
         }
+        remainingCoins
     }
 
     // --- LiveKit Oda Yetkilendirme Sözleşmesi, Konuşmacı İstekleri, Moderatör & PK/Hediye Geçmişi ---
