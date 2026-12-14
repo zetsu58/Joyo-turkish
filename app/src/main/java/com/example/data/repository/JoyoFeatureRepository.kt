@@ -238,26 +238,51 @@ class JoyoFeatureRepository(
     }
 
     suspend fun ensureWalletInitialized(userId: String) {
+        val service = apiService
+        if (service != null) {
+            val response = runCatching { service.fetchWallet() }.getOrNull()
+            val serverWallet = response?.takeIf { it.isSuccessful }?.body()
+            if (serverWallet != null && serverWallet.userId == userId) {
+                val now = clock()
+                featureDao.upsertWallet(
+                    WalletEntity(
+                        userId = userId,
+                        coinBalance = serverWallet.coinBalance.coerceAtLeast(0L),
+                        diamondBalance = serverWallet.diamondBalance.coerceAtLeast(0L),
+                        isVip = serverWallet.vipTier != "STANDARD" &&
+                            (serverWallet.vipExpiresAtMillis ?: 0L) > now,
+                        vipExpiresAtMillis = serverWallet.vipExpiresAtMillis,
+                        updatedAtMillis = now
+                    )
+                )
+                runCatching { service.fetchWalletTransactions(limit = 50) }
+                    .getOrNull()?.takeIf { it.isSuccessful }?.body()
+                    ?.forEach { row ->
+                        featureDao.insertTransaction(
+                            TransactionEntity(
+                                id = row.id,
+                                userId = userId,
+                                type = row.type,
+                                amount = row.amount,
+                                description = row.description,
+                                status = row.status,
+                                referenceCode = row.referenceCode,
+                                createdAtMillis = row.createdAtMillis
+                            )
+                        )
+                    }
+                return
+            }
+            // Never replace an unknown server balance with a fabricated local balance.
+            if (featureDao.getWallet(userId) == null) {
+                featureDao.upsertWallet(WalletEntity(userId = userId, updatedAtMillis = clock()))
+            }
+            return
+        }
+
+        // Offline/debug sessions may display a zero-balance wallet, never a simulated welcome credit.
         if (featureDao.getWallet(userId) == null) {
-            val now = clock()
-            featureDao.upsertWallet(
-                WalletEntity(
-                    userId = userId,
-                    coinBalance = 100L,
-                    isVip = false,
-                    updatedAtMillis = now
-                )
-            )
-            featureDao.insertTransaction(
-                TransactionEntity(
-                    id = UUID.randomUUID().toString(),
-                    userId = userId,
-                    type = "WELCOME_BONUS",
-                    amount = 100L,
-                    description = "Joyo hoş geldin jeton hediyesi",
-                    createdAtMillis = now
-                )
-            )
+            featureDao.upsertWallet(WalletEntity(userId = userId, updatedAtMillis = clock()))
         }
     }
 
