@@ -132,6 +132,12 @@ fun MainShellScreen(
         if (activeTab == MainTab.ROOMS) joyoViewModel.refreshRemoteVoiceRooms()
     }
 
+    LaunchedEffect(activeSubScreen) {
+        if (activeSubScreen == ShellSubScreen.WALLET) {
+            joyoViewModel.refreshBillingAvailability()
+        }
+    }
+
     val unreadNotificationsCount = remember(notifications) { notifications.count { !it.isRead } }
     val acceptedFriendsCount = remember(friends) {
         friends.count { it.status == FriendshipStatus.ACCEPTED }
