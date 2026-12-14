@@ -46,7 +46,7 @@ function liveKitReady() {
   return Boolean(config.LIVEKIT_URL && config.LIVEKIT_API_KEY && config.LIVEKIT_API_SECRET);
 }
 
-async function createLiveKitToken(userId: string, roomId: string, displayName: string) {
+async function createLiveKitToken(userId: string, roomId: string, displayName: string, canPublish: boolean) {
   if (!config.LIVEKIT_API_KEY || !config.LIVEKIT_API_SECRET || !config.LIVEKIT_URL) {
     throw new Error("LIVEKIT_NOT_CONFIGURED");
   }
@@ -56,7 +56,7 @@ async function createLiveKitToken(userId: string, roomId: string, displayName: s
     video: {
       roomJoin: true,
       room: roomName,
-      canPublish: true,
+      canPublish,
       canSubscribe: true,
       canPublishData: true
     }
@@ -159,9 +159,18 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
       }
       return reply.code(409).send({ error: "ROOM_JOIN_CONFLICT" });
     }
-    const profile = await prisma.profile.findUnique({ where: { userId }, select: { username: true } });
-    const memberCount = await prisma.voiceRoomMember.count({ where: { roomId: room.id } });
-    const liveKit = await createLiveKitToken(userId, room.id, profile?.username ?? "Joyo user");
+    const [profile, member, memberCount] = await Promise.all([
+      prisma.profile.findUnique({ where: { userId }, select: { username: true } }),
+      prisma.voiceRoomMember.findUnique({
+        where: { roomId_userId: { roomId: room.id, userId } },
+        select: { role: true, seatIndex: true }
+      }),
+      prisma.voiceRoomMember.count({ where: { roomId: room.id } })
+    ]);
+    const canPublish = member?.role === "HOST" || member?.seatIndex !== null;
+    const liveKit = await createLiveKitToken(
+      userId, room.id, profile?.username ?? "Joyo user", canPublish
+    );
     return { room: toRoomDto(room, memberCount), liveKit };
   });
 
