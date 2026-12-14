@@ -2,6 +2,9 @@
     <string name="app_name">Joyo</string>
     <string name="welcome_tagline">Sadece sesinle bağlan, kafede yan masadaki biriyle sohbet eder gibi.</string>
     <string name="welcome_subtitle">Tek dokunuşla sesli eşleş, canlı sesli odalara katıl, biyometrik rozetle güvenle tanış.</string>
+    <string name="welcome_safety_note">18 yaş ve üzeri topluluk. Saygılı sohbet, tek dokunuşla şikayet ve engelleme.</string>
+    <string name="welcome_logo_description">Joyo logosu</string>
+    <string name="welcome_hero_description">Kafede iki kişinin samimi sohbetini gösteren görsel</string>
     <string name="action_start">Başla</string>
     <string name="action_continue">Devam et</string>
     <string name="action_register">Kaydol</string>
