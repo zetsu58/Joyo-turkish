@@ -119,6 +119,10 @@ fun MainShellScreen(
     val diamondPayouts by joyoViewModel.diamondPayouts.collectAsStateWithLifecycle()
     val biometricStatus by joyoViewModel.biometricStatus.collectAsStateWithLifecycle()
 
+    LaunchedEffect(activeTab) {
+        if (activeTab == MainTab.ROOMS) joyoViewModel.refreshRemoteVoiceRooms()
+    }
+
     val unreadNotificationsCount = remember(notifications) { notifications.count { !it.isRead } }
     val pendingFriendRequests = remember(friends) {
         friends.count { it.status == FriendshipStatus.PENDING_INCOMING }
