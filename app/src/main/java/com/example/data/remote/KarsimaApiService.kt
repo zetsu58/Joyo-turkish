@@ -8,6 +8,7 @@ import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.POST
 import retrofit2.http.PUT
+import retrofit2.http.Path
 
 @JsonClass(generateAdapter = true)
 data class RegisterRequestDto(
@@ -93,6 +94,48 @@ data class UserProfileDto(
     val interests: List<String>
 )
 
+@JsonClass(generateAdapter = true)
+data class CreateVoiceRoomRequestDto(
+    val title: String,
+    val topic: String = "",
+    val category: String = "GENERAL",
+    val capacity: Int,
+    val pin: String? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class JoinVoiceRoomRequestDto(val pin: String? = null)
+
+@JsonClass(generateAdapter = true)
+data class VoiceRoomDto(
+    val id: String,
+    val title: String,
+    val topic: String,
+    val category: String,
+    val hostId: String,
+    val capacity: Int,
+    val memberCount: Int,
+    val isLocked: Boolean,
+    val createdAt: String
+)
+
+@JsonClass(generateAdapter = true)
+data class VoiceRoomListResponseDto(val rooms: List<VoiceRoomDto>)
+
+@JsonClass(generateAdapter = true)
+data class LiveKitJoinDto(
+    val url: String,
+    val roomName: String,
+    val token: String,
+    val expiresAtMillis: Long
+)
+
+@JsonClass(generateAdapter = true)
+data class VoiceRoomJoinResponseDto(
+    val room: VoiceRoomDto,
+    val liveKit: LiveKitJoinDto
+)
+
 /**
  * Node.js + PostgreSQL backend REST API sözleşmesi (Section 4.1 & 6).
  * Harici sunucu URL'si (KARSIMA_API_BASE_URL) tanımlandığında uzak API ile senkronize çalışır.
@@ -100,6 +143,28 @@ data class UserProfileDto(
 interface KarsimaApiService {
     @GET("api/v1/users/me")
     suspend fun getCurrentUser(@retrofit2.http.Header("Authorization") bearerToken: String): Response<UserProfileDto>
+
+    @GET("api/v1/rooms")
+    suspend fun listVoiceRooms(@Header("Authorization") bearerToken: String): Response<VoiceRoomListResponseDto>
+
+    @POST("api/v1/rooms")
+    suspend fun createVoiceRoom(
+        @Header("Authorization") bearerToken: String,
+        @Body body: CreateVoiceRoomRequestDto
+    ): Response<VoiceRoomDto>
+
+    @POST("api/v1/rooms/{roomId}/join")
+    suspend fun joinVoiceRoom(
+        @Header("Authorization") bearerToken: String,
+        @Path("roomId") roomId: String,
+        @Body body: JoinVoiceRoomRequestDto
+    ): Response<VoiceRoomJoinResponseDto>
+
+    @POST("api/v1/rooms/{roomId}/leave")
+    suspend fun leaveVoiceRoom(
+        @Header("Authorization") bearerToken: String,
+        @Path("roomId") roomId: String
+    ): Response<Unit>
 
     @POST("api/v1/auth/verify-email")
     suspend fun verifyEmail(@Body body: VerifyEmailRequestDto): Response<ActionResponseDto>
