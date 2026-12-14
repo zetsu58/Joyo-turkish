@@ -1,0 +1,379 @@
+package com.example.ui.screens
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.Favorite
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.MeetingRoom
+import androidx.compose.material.icons.outlined.ModeComment
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import com.example.domain.model.FriendItem
+import com.example.domain.model.FriendshipStatus
+import com.example.domain.model.MomentFilter
+import com.example.domain.model.MomentPostItem
+import com.example.domain.model.UserProfile
+import com.example.ui.components.KarsimaInfoCallout
+import com.example.ui.theme.KarsimaCoral
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun MomentsTab(
+    currentUser: UserProfile,
+    posts: List<MomentPostItem>,
+    friends: List<FriendItem>,
+    selectedFilter: MomentFilter,
+    onSelectFilter: (MomentFilter) -> Unit,
+    onPublishMoment: (String, String?) -> Unit,
+    onToggleLike: (String) -> Unit,
+    onAddComment: (String) -> Unit,
+    onOpenChatWithAuthor: (String) -> Unit,
+    onEnterRoom: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var showComposeDialog by remember { mutableStateOf(false) }
+
+    val friendIds = remember(friends) {
+        friends.filter { it.status == FriendshipStatus.ACCEPTED }.map { it.peer.id }.toSet() + currentUser.id
+    }
+
+    val filteredPosts = remember(posts, selectedFilter, friendIds) {
+        when (selectedFilter) {
+            MomentFilter.POPULER -> posts.sortedByDescending { it.likesCount + it.commentsCount }
+            MomentFilter.YENI -> posts.sortedByDescending { it.createdAtMillis }
+            MomentFilter.TAKIP -> posts.filter { it.authorId in friendIds || it.authorId.startsWith("demo_") }
+        }
+    }
+
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.background,
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = { showComposeDialog = true },
+                containerColor = MaterialTheme.colorScheme.secondary,
+                contentColor = MaterialTheme.colorScheme.onSecondary,
+                modifier = Modifier.testTag("moments_compose_fab")
+            ) {
+                Icon(Icons.Outlined.Add, contentDescription = "Yeni Moment paylaş")
+            }
+        }
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .widthIn(max = 680.dp),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item {
+                Text(
+                    text = "Momentler",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Text(
+                    text = "Sesli topluluk akışı — paylaş, beğen ve tek dokunuşla sohbete bağlan.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            item {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    MomentFilter.entries.forEach { filter ->
+                        FilterChip(
+                            selected = selectedFilter == filter,
+                            onClick = { onSelectFilter(filter) },
+                            label = { Text(filter.labelTr) },
+                            modifier = Modifier.testTag("moments_filter_${filter.name.lowercase()}")
+                        )
+                    }
+                }
+            }
+
+            if (filteredPosts.isEmpty()) {
+                item {
+                    KarsimaInfoCallout(
+                        title = "Henüz gönderi yok",
+                        body = "Sağ alttaki + butonuna dokunarak ilk fotoğraf veya metin momentini paylaşabilirsin."
+                    )
+                }
+            } else {
+                items(filteredPosts, key = { it.id }) { post ->
+                    MomentPostCard(
+                        post = post,
+                        isMine = post.authorId == currentUser.id,
+                        onToggleLike = { onToggleLike(post.id) },
+                        onComment = { onAddComment(post.id) },
+                        onOpenChat = { onOpenChatWithAuthor(post.authorId) },
+                        onEnterRoom = { post.activeRoomId?.let(onEnterRoom) }
+                    )
+                }
+            }
+        }
+    }
+
+    if (showComposeDialog) {
+        ComposeMomentDialog(
+            onDismiss = { showComposeDialog = false },
+            onPublish = { text, photoUri ->
+                showComposeDialog = false
+                onPublishMoment(text, photoUri)
+            }
+        )
+    }
+}
+
+@Composable
+private fun MomentPostCard(
+    post: MomentPostItem,
+    isMine: Boolean,
+    onToggleLike: () -> Unit,
+    onComment: () -> Unit,
+    onOpenChat: () -> Unit,
+    onEnterRoom: () -> Unit
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("moment_card_${post.id}")
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text("@${post.authorUsername}", style = MaterialTheme.typography.titleMedium)
+                        Surface(
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text(
+                                text = "R${post.authorVipLevel}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                    Text(
+                        text = post.authorCity,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                if (!isMine) {
+                    OutlinedButton(
+                        onClick = onOpenChat,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier
+                            .heightIn(min = 40.dp)
+                            .testTag("moment_chat_${post.id}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.ChatBubbleOutline,
+                            contentDescription = "Sohbet başlat",
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Sohbet")
+                    }
+                }
+            }
+
+            Text(text = post.body, style = MaterialTheme.typography.bodyLarge)
+
+            if (!post.photoUri.isNullOrBlank()) {
+                AsyncImage(
+                    model = post.photoUri,
+                    contentDescription = "@${post.authorUsername} paylaşım fotoğrafı",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(200.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(
+                        onClick = onToggleLike,
+                        modifier = Modifier.testTag("moment_like_${post.id}")
+                    ) {
+                        Icon(
+                            imageVector = if (post.isLikedByMe) Icons.Outlined.Favorite else Icons.Outlined.FavoriteBorder,
+                            contentDescription = "Beğen",
+                            tint = if (post.isLikedByMe) KarsimaCoral else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("${post.likesCount}")
+                    }
+                    TextButton(
+                        onClick = onComment,
+                        modifier = Modifier.testTag("moment_comment_${post.id}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.ModeComment,
+                            contentDescription = "Yorumlar",
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("${post.commentsCount}")
+                    }
+                }
+
+                if (!post.activeRoomId.isNullOrBlank()) {
+                    Surface(
+                        onClick = onEnterRoom,
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.testTag("moment_join_room_${post.id}")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.MeetingRoom,
+                                contentDescription = "Aktif odasına katıl",
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text("Odaya Katıl", style = MaterialTheme.typography.labelMedium)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ComposeMomentDialog(
+    onDismiss: () -> Unit,
+    onPublish: (String, String?) -> Unit
+) {
+    var body by remember { mutableStateOf("") }
+    var photoUri by remember { mutableStateOf<String?>(null) }
+
+    val pickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        photoUri = uri?.toString()
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surface,
+        title = { Text("Yeni Moment Paylaş") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = body,
+                    onValueChange = { if (it.length <= 400) body = it },
+                    label = { Text("Neler oluyor?") },
+                    placeholder = { Text("Şu an hangi sesli odadasın veya ne dinliyorsun?") },
+                    minLines = 3,
+                    maxLines = 5,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("moment_compose_input")
+                )
+                OutlinedButton(
+                    onClick = {
+                        pickerLauncher.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Outlined.Image, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(if (photoUri == null) "Fotoğraf Ekle (İsteğe Bağlı)" else "Fotoğraf Seçildi ✓")
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onPublish(body, photoUri) },
+                enabled = body.trim().length >= 3 || photoUri != null,
+                modifier = Modifier.testTag("moment_publish_button")
+            ) {
+                Text("Paylaş")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Vazgeç") }
+        }
+    )
+}

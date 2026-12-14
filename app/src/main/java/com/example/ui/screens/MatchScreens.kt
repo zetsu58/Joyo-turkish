@@ -32,6 +32,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.BusinessCenter
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.Fingerprint
@@ -41,6 +42,7 @@ import androidx.compose.material.icons.outlined.MeetingRoom
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.PersonAdd
+import androidx.compose.material.icons.outlined.PhoneInTalk
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Verified
@@ -74,8 +76,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.domain.model.GenderFilter
 import com.example.domain.model.LocationCatalog
+import com.example.domain.model.MatchEntryMode
 import com.example.domain.model.MatchFilter
 import com.example.domain.model.ReportReason
+import com.example.domain.model.UserEconomyProgress
 import com.example.domain.model.UserProfile
 import com.example.domain.model.VoiceVibe
 import com.example.domain.model.WalletSummary
@@ -92,10 +96,12 @@ import com.example.ui.theme.KarsimaSuccessContainer
 fun HomeMatchTab(
     profile: UserProfile,
     joyoState: JoyoFeatureUiState,
+    economy: UserEconomyProgress,
     onlineCount: Int,
     liveRoomsCount: Int,
     unreadNotificationsCount: Int,
     wallet: WalletSummary,
+    onSelectEntryMode: (MatchEntryMode) -> Unit,
     onSelectVibe: (VoiceVibe) -> Unit,
     onUpdateFilter: (MatchFilter) -> Unit,
     onStartMatch: () -> Unit,
@@ -207,11 +213,105 @@ fun HomeMatchTab(
             )
         }
 
+        if (joyoState.showInsufficientCoinPrompt) {
+            Surface(
+                color = MaterialTheme.colorScheme.errorContainer,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = "1v1 Sesli Arama için Jeton gerekli.",
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = onOpenWallet) { Text("Jeton Yükle") }
+                }
+            }
+        }
+
         if (joyoState.rateLimitSecondsLeft > 0) {
             KarsimaInfoCallout(
                 title = "Kısa mola (${joyoState.rateLimitSecondsLeft} sn)",
                 body = "Dakikada en fazla 20 geçiş yapılabilir. Kısa bekleme süresi bitince yeniden eşleşebilirsin."
             )
+        }
+
+        // SoMatch 3 Eşleşme Modu Kartları: Rastgele Sesli / 1v1 Sesli Arama / Yazılı Sohbet
+        Surface(
+            color = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Eşleşme Modu Seç", style = MaterialTheme.typography.titleMedium)
+                MatchEntryMode.entries.forEach { mode ->
+                    val selected = joyoState.matchEntryMode == mode
+                    val badgeText = when (mode) {
+                        MatchEntryMode.RASTGELE_SESLI -> "Ücretsiz"
+                        MatchEntryMode.SESLI_ARAMA -> "20 Jeton/dk"
+                        MatchEntryMode.YAZILI -> "Kalan: ${economy.dailyFreeTextMatchesLeft}/5"
+                    }
+                    Surface(
+                        onClick = { onSelectEntryMode(mode) },
+                        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("match_mode_${mode.name.lowercase()}")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    imageVector = when (mode) {
+                                        MatchEntryMode.RASTGELE_SESLI -> Icons.Outlined.GraphicEq
+                                        MatchEntryMode.SESLI_ARAMA -> Icons.Outlined.PhoneInTalk
+                                        MatchEntryMode.YAZILI -> Icons.Outlined.ChatBubbleOutline
+                                    },
+                                    contentDescription = mode.labelTr,
+                                    tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Column {
+                                    Text(mode.labelTr, style = MaterialTheme.typography.titleSmall)
+                                    Text(
+                                        text = mode.subtitleTr,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            Surface(
+                                color = MaterialTheme.colorScheme.surface,
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Text(
+                                    text = badgeText,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         // Biyometrik Rozet & Ajans Kayıt Hızlı Kartları
@@ -320,7 +420,7 @@ fun HomeMatchTab(
                             style = MaterialTheme.typography.titleMedium
                         )
                         Text(
-                            text = "8 kişilik mikrofon koltuklarına otur, canlı sohbet et ve yayıncılara hediye gönder.",
+                            text = "8–48 kişilik mikrofon koltuklarına otur, PK kapışmalarına katıl ve hediye gönder.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -392,17 +492,7 @@ fun HomeMatchTab(
             }
         }
 
-        KarsimaInfoCallout(
-            title = "Yalnızca sesli, güvenli topluluk",
-            body = buildString {
-                if (profile.biometricVerified) {
-                    append("Biyometrik rozetinle eşleşme önceliğin aktif. ")
-                }
-                append("Kamera açılmaz; tüm eşleşmeler 1-1 sesli veya çoklu sesli odalarda gerçekleşir. Şu an yerel test kuyruğu etkin (canlı WebRTC/TURN sunucusu bağlı değil).")
-            }
-        )
-
-        // Büyük "Sesli Eşleş" CTA butonu
+        // Büyük CTA butonu
         Button(
             onClick = onStartMatch,
             enabled = joyoState.rateLimitSecondsLeft == 0L,
@@ -417,14 +507,22 @@ fun HomeMatchTab(
                 .testTag("home_match_button")
         ) {
             Icon(
-                imageVector = Icons.Outlined.Mic,
+                imageVector = when (joyoState.matchEntryMode) {
+                    MatchEntryMode.YAZILI -> Icons.Outlined.ChatBubbleOutline
+                    MatchEntryMode.SESLI_ARAMA -> Icons.Outlined.PhoneInTalk
+                    MatchEntryMode.RASTGELE_SESLI -> Icons.Outlined.Mic
+                },
                 contentDescription = null,
                 modifier = Modifier.size(26.dp)
             )
             Spacer(modifier = Modifier.width(10.dp))
             Text(
-                text = "Sesli eşleş",
-                style = MaterialTheme.typography.titleLarge
+                text = when (joyoState.matchEntryMode) {
+                    MatchEntryMode.RASTGELE_SESLI -> "Rastgele sesli eşleş"
+                    MatchEntryMode.SESLI_ARAMA -> "1v1 Sesli Arama başlat (20 Jeton)"
+                    MatchEntryMode.YAZILI -> "Yazılı sohbet eşleş"
+                },
+                style = MaterialTheme.typography.titleMedium
             )
         }
     }

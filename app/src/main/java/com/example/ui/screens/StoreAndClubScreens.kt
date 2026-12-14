@@ -1,0 +1,418 @@
+package com.example.ui.screens
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.Backpack
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Storefront
+import androidx.compose.material.icons.outlined.WorkspacePremium
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import com.example.domain.model.InventoryItemSummary
+import com.example.domain.model.LevelCatalog
+import com.example.domain.model.SoMatchStoreCatalog
+import com.example.domain.model.StoreCatalogItem
+import com.example.domain.model.StoreCurrency
+import com.example.domain.model.UserEconomyProgress
+import com.example.domain.model.WalletSummary
+import com.example.ui.components.KarsimaInfoCallout
+import com.example.ui.components.KarsimaMessageBanner
+
+private enum class StoreTabMode(val labelTr: String) {
+    ALTIN("Altın Alanı"),
+    PUAN("Puan Alanı"),
+    CANTAM("Çantam")
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun StoreAndBagScreen(
+    wallet: WalletSummary,
+    economy: UserEconomyProgress,
+    inventory: List<InventoryItemSummary>,
+    bannerMessage: String?,
+    bannerIsError: Boolean,
+    onPurchaseItem: (StoreCatalogItem) -> Unit,
+    onEquipItem: (String) -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    BackHandler(onBack = onBack)
+    var activeMode by remember { mutableStateOf(StoreTabMode.ALTIN) }
+
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        topBar = {
+            TopAppBar(
+                title = { Text("Market, Şanslı ID & Çantam") },
+                navigationIcon = {
+                    IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Geri")
+                    }
+                }
+            )
+        }
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .widthIn(max = 680.dp),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            if (bannerMessage != null) {
+                item {
+                    KarsimaMessageBanner(message = bannerMessage, isError = bannerIsError)
+                }
+            }
+
+            item {
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text("Altın (Jeton)", style = MaterialTheme.typography.labelMedium)
+                            Text("${wallet.coinBalance} Jeton", style = MaterialTheme.typography.titleLarge)
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text("Sanal Oyun Puanı", style = MaterialTheme.typography.labelMedium)
+                            Text("${economy.gamePoints} Puan", style = MaterialTheme.typography.titleLarge)
+                        }
+                    }
+                }
+            }
+
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StoreTabMode.entries.forEach { tab ->
+                        FilterChip(
+                            selected = activeMode == tab,
+                            onClick = { activeMode = tab },
+                            label = { Text(tab.labelTr) },
+                            modifier = Modifier.testTag("store_tab_${tab.name.lowercase()}")
+                        )
+                    }
+                }
+            }
+
+            if (activeMode == StoreTabMode.CANTAM) {
+                if (inventory.isEmpty()) {
+                    item {
+                        KarsimaInfoCallout(
+                            title = "Çantan boş",
+                            body = "Altın Alanı veya Puan Alanı'ndan avatar çerçevesi, taşıt, yüzük veya Şanslı ID edinebilirsin."
+                        )
+                    }
+                } else {
+                    items(inventory, key = { it.id }) { item ->
+                        Surface(
+                            color = MaterialTheme.colorScheme.surface,
+                            shape = RoundedCornerShape(16.dp),
+                            border = BorderStroke(
+                                1.dp,
+                                if (item.isEquipped) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("${item.emoji} ${item.title}", style = MaterialTheme.typography.titleMedium)
+                                    Text(
+                                        text = buildString {
+                                            append(item.category.labelTr)
+                                            append(if (item.expiresAtMillis == null) " • Kalıcı (Daimi)" else " • 7 Günlük")
+                                            if (item.luckyIdValue != null) append(" • ID: ${item.luckyIdValue}")
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                if (item.isEquipped) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.CheckCircle,
+                                            contentDescription = "Kuşanıldı",
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
+                                        Text("Takılı", style = MaterialTheme.typography.labelLarge)
+                                    }
+                                } else {
+                                    OutlinedButton(onClick = { onEquipItem(item.id) }) {
+                                        Text("Kuşan")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            } else {
+                val targetCurrency = if (activeMode == StoreTabMode.ALTIN) StoreCurrency.ALTIN else StoreCurrency.PUAN
+                val catalog = SoMatchStoreCatalog.items.filter { it.currency == targetCurrency }
+                items(catalog, key = { it.id }) { item ->
+                    val owned = inventory.any { it.itemId == item.id }
+                    val canAfford = if (item.currency == StoreCurrency.ALTIN) {
+                        wallet.coinBalance >= item.price
+                    } else {
+                        economy.gamePoints >= item.price
+                    }
+                    Surface(
+                        color = MaterialTheme.colorScheme.surface,
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("store_item_${item.id}")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                                Text("${item.emoji} ${item.title}", style = MaterialTheme.typography.titleMedium)
+                                Text(
+                                    text = "${item.category.labelTr} • ${if (item.durationDays == null) "Kalıcı" else "${item.durationDays} Gün"}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = item.subtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Button(
+                                onClick = { onPurchaseItem(item) },
+                                enabled = canAfford && !owned,
+                                modifier = Modifier.heightIn(min = 44.dp)
+                            ) {
+                                Text(
+                                    text = when {
+                                        owned -> "Çantada"
+                                        item.currency == StoreCurrency.ALTIN -> "${item.price} Jeton"
+                                        else -> "${item.price} Puan"
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun RichClubAndLevelsScreen(
+    economy: UserEconomyProgress,
+    bannerMessage: String?,
+    bannerIsError: Boolean,
+    onToggleInvisibleEntry: () -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    BackHandler(onBack = onBack)
+    val currentTier = economy.richClubTier
+
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        topBar = {
+            TopAppBar(
+                title = { Text("Seviye Merkezi & Zengin Club") },
+                navigationIcon = {
+                    IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Geri")
+                    }
+                }
+            )
+        }
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .widthIn(max = 680.dp),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            if (bannerMessage != null) {
+                item {
+                    KarsimaMessageBanner(message = bannerMessage, isError = bannerIsError)
+                }
+            }
+
+            // Üçlü Seviye Özeti
+            item {
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text("Üçlü Seviye Statün", style = MaterialTheme.typography.titleLarge)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = RoundedCornerShape(10.dp)) {
+                                Text(
+                                    text = "Zenginlik Lv.${economy.wealthLevel} (${economy.wealthXp} XP)",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
+                            Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = RoundedCornerShape(10.dp)) {
+                                Text(
+                                    text = "Karizma Lv.${economy.charmLevel} (${economy.charmXp} XP)",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
+                            if (economy.luckyId != null) {
+                                Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = RoundedCornerShape(10.dp)) {
+                                    Text(
+                                        text = "🍀 Şanslı ID: ${economy.luckyId}",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Görünmez Oda Girişi (Hayalet Mod)", style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    text = "Zengin Club R5+ üyeleri sesli odalara bildirim düşmeden girebilir",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = economy.invisibleRoomEntry,
+                                onCheckedChange = { onToggleInvisibleEntry() }
+                            )
+                        }
+                    }
+                }
+            }
+
+            item {
+                Text(
+                    text = "Zengin Club (R1–R6) & Süper Zengin Kulübü (R7–R10)",
+                    style = MaterialTheme.typography.titleMedium
+                )
+            }
+
+            items(LevelCatalog.richClubTiers, key = { it.level }) { tier ->
+                val unlocked = economy.wealthXp >= tier.requiredWealthXp
+                val progress = (economy.wealthXp.toFloat() / tier.requiredWealthXp.toFloat()).coerceIn(0f, 1f)
+                Surface(
+                    color = when {
+                        currentTier?.level == tier.level -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+                        tier.isSuperRich -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.35f)
+                        else -> MaterialTheme.colorScheme.surface
+                    },
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(
+                        1.dp,
+                        if (unlocked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("${tier.code} • ${tier.labelTr}", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                text = if (unlocked) "Açık ✓" else "${tier.requiredWealthXp} XP",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (unlocked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Text(
+                            text = tier.perksTr,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        LinearProgressIndicator(
+                            progress = { progress },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

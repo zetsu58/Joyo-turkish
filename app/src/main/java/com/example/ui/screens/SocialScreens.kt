@@ -61,8 +61,8 @@ import com.example.domain.model.FriendItem
 import com.example.domain.model.FriendshipStatus
 import com.example.domain.model.NotificationItem
 import com.example.domain.model.UserProfile
+import com.example.domain.model.VoiceRoomSummary
 import com.example.ui.components.KarsimaInfoCallout
-import com.example.ui.components.KarsimaPrimaryButton
 import com.example.ui.theme.KarsimaSuccess
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -91,7 +91,7 @@ fun FriendsTab(
     ) {
         item {
             Text(
-                text = "Arkadaşlar",
+                text = "Kişiler & Arkadaşlar",
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onBackground
             )
@@ -259,10 +259,50 @@ fun FriendsTab(
 @Composable
 fun MessagesTab(
     friends: List<FriendItem>,
+    liveRooms: List<VoiceRoomSummary>,
+    notificationsCount: Int,
+    onEnterRoom: (String) -> Unit,
+    onOpenNotifications: () -> Unit,
+    onRespondRequest: (String, Boolean) -> Unit,
+    onCallFriend: (UserProfile) -> Unit,
     onOpenConversation: (UserProfile) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    var showContactsView by remember { mutableStateOf(false) }
     val accepted = remember(friends) { friends.filter { it.status == FriendshipStatus.ACCEPTED } }
+    val pendingIncomingCount = remember(friends) {
+        friends.count { it.status == FriendshipStatus.PENDING_INCOMING }
+    }
+
+    if (showContactsView) {
+        Column(modifier = modifier.fillMaxSize()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                androidx.compose.material3.FilterChip(
+                    selected = false,
+                    onClick = { showContactsView = false },
+                    label = { Text("Mesajlar & Partiler") }
+                )
+                androidx.compose.material3.FilterChip(
+                    selected = true,
+                    onClick = {},
+                    label = { Text("Kişiler (${accepted.size + pendingIncomingCount})") }
+                )
+            }
+            FriendsTab(
+                friends = friends,
+                onRespondRequest = onRespondRequest,
+                onStartChat = onOpenConversation,
+                onCallFriend = onCallFriend,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        return
+    }
 
     LazyColumn(
         modifier = modifier
@@ -272,23 +312,92 @@ fun MessagesTab(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Text(
-                text = "Mesajlar",
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-            Text(
-                text = "İlk sürümde arkadaşlar arası güvenli metin ve emoji mesajlaşma sunulur.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Mesajlar & Kişiler",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                TextButton(
+                    onClick = onOpenNotifications,
+                    modifier = Modifier.testTag("messages_notifications_button")
+                ) {
+                    Icon(Icons.Outlined.Notifications, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Sistem ($notificationsCount)")
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.material3.FilterChip(
+                    selected = true,
+                    onClick = {},
+                    label = { Text("Mesajlar") }
+                )
+                androidx.compose.material3.FilterChip(
+                    selected = false,
+                    onClick = { showContactsView = true },
+                    label = {
+                        Text(
+                            if (pendingIncomingCount > 0) "Kişiler ($pendingIncomingCount istek)"
+                            else "Kişiler & Arkadaşlar"
+                        )
+                    },
+                    modifier = Modifier.testTag("messages_switch_contacts")
+                )
+            }
+        }
+
+        // Üstte Somatch "Partiye Katıl" Canlı Sesli Odalar Karuseli
+        if (liveRooms.isNotEmpty()) {
+            item {
+                Text(
+                    text = "Partiye Katıl (Canlı Odalar)",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.padding(top = 8.dp)
+                ) {
+                    items(liveRooms, key = { it.id }) { room ->
+                        Surface(
+                            onClick = { onEnterRoom(room.id) },
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            modifier = Modifier
+                                .widthIn(min = 170.dp, max = 220.dp)
+                                .testTag("party_carousel_${room.id}")
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Text(
+                                    text = room.title,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "@${room.hostUsername} • ${room.listenerCount} dinleyici",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         if (accepted.isEmpty()) {
             item {
                 KarsimaInfoCallout(
                     title = "Aktif sohbet yok",
-                    body = "Karşılıklı arkadaş olduğun kişilerle burada birebir yazışabilirsin."
+                    body = "Momentler akışındaki 'Sohbet' butonuna basabilir veya arkadaşlarınla buradan yazışabilirsin."
                 )
             }
         } else {

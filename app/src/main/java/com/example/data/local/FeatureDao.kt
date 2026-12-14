@@ -103,6 +103,84 @@ interface FeatureDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertRoomMessage(message: VoiceRoomMessageEntity)
 
+    @Query("DELETE FROM voice_room_seats WHERE roomId = :roomId AND seatIndex >= :seatCapacity")
+    suspend fun trimRoomSeatsAbove(roomId: String, seatCapacity: Int)
+
+    @Query("DELETE FROM voice_room_messages WHERE roomId = :roomId")
+    suspend fun clearRoomMessages(roomId: String)
+
+    // --- SoMatch Takip Edilen Odalar, PK & Operasyon Günlüğü ---
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun followRoom(follow: RoomFollowEntity)
+
+    @Query("DELETE FROM room_follows WHERE userId = :userId AND roomId = :roomId")
+    suspend fun unfollowRoom(userId: String, roomId: String)
+
+    @Query("SELECT roomId FROM room_follows WHERE userId = :userId")
+    fun observeFollowedRoomIds(userId: String): Flow<List<String>>
+
+    @Query("SELECT * FROM room_pk_battles WHERE roomId = :roomId LIMIT 1")
+    fun observeRoomPk(roomId: String): Flow<RoomPkEntity?>
+
+    @Query("SELECT * FROM room_pk_battles WHERE roomId = :roomId LIMIT 1")
+    suspend fun getRoomPk(roomId: String): RoomPkEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertRoomPk(pk: RoomPkEntity)
+
+    @Query("SELECT * FROM room_audit_logs WHERE roomId = :roomId ORDER BY createdAtMillis DESC LIMIT 50")
+    fun observeRoomAuditLogs(roomId: String): Flow<List<RoomAuditLogEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertRoomAuditLog(log: RoomAuditLogEntity)
+
+    // --- Ekonomi (Wealth/Charm/R1-R10), Çantam & Görevler ---
+    @Query("SELECT * FROM user_economy_progress WHERE userId = :userId LIMIT 1")
+    fun observeEconomyProgress(userId: String): Flow<UserEconomyEntity?>
+
+    @Query("SELECT * FROM user_economy_progress WHERE userId = :userId LIMIT 1")
+    suspend fun getEconomyProgress(userId: String): UserEconomyEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertEconomyProgress(economy: UserEconomyEntity)
+
+    @Query("SELECT * FROM user_inventory_items WHERE userId = :userId ORDER BY acquiredAtMillis DESC")
+    fun observeInventory(userId: String): Flow<List<InventoryItemEntity>>
+
+    @Query("SELECT * FROM user_inventory_items WHERE userId = :userId")
+    suspend fun getInventory(userId: String): List<InventoryItemEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertInventoryItem(item: InventoryItemEntity)
+
+    @Query("UPDATE user_inventory_items SET isEquipped = 0 WHERE userId = :userId AND category = :category")
+    suspend fun unequipCategory(userId: String, category: String)
+
+    @Query("SELECT * FROM user_missions WHERE userId = :userId")
+    fun observeMissions(userId: String): Flow<List<MissionTaskEntity>>
+
+    @Query("SELECT * FROM user_missions WHERE userId = :userId")
+    suspend fun getMissions(userId: String): List<MissionTaskEntity>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertMissions(missions: List<MissionTaskEntity>)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertMission(mission: MissionTaskEntity)
+
+    // --- Momentler / Sosyal Akış ---
+    @Query("SELECT * FROM moment_posts ORDER BY createdAtMillis DESC")
+    fun observeMomentPosts(): Flow<List<MomentPostEntity>>
+
+    @Query("SELECT * FROM moment_posts WHERE id = :postId LIMIT 1")
+    suspend fun getMomentPost(postId: String): MomentPostEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertMomentPost(post: MomentPostEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertMomentPosts(posts: List<MomentPostEntity>)
+
     // --- Engellemeler ---
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertBlock(block: BlockEntity)

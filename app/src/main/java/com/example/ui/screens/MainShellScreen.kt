@@ -1,27 +1,37 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.DynamicFeed
 import androidx.compose.material.icons.outlined.GraphicEq
-import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.MeetingRoom
+import androidx.compose.material.icons.outlined.OpenInFull
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -44,7 +54,7 @@ import com.example.ui.state.MatchFlowStage
 private enum class MainTab(val label: String) {
     MATCH("Eşleş"),
     ROOMS("Odalar"),
-    FRIENDS("Arkadaşlar"),
+    MOMENTS("Momentler"),
     MESSAGES("Mesajlar"),
     PROFILE("Profil")
 }
@@ -52,6 +62,10 @@ private enum class MainTab(val label: String) {
 private enum class ShellSubScreen {
     NONE,
     WALLET,
+    STORE,
+    RICH_CLUB,
+    MISSIONS,
+    MINI_GAMES,
     MODERATOR,
     BLOCKED_USERS,
     BIOMETRIC,
@@ -88,6 +102,11 @@ fun MainShellScreen(
     val moderationAudit by joyoViewModel.moderationAudit.collectAsStateWithLifecycle()
 
     val voiceRooms by joyoViewModel.voiceRooms.collectAsStateWithLifecycle()
+    val followedRoomIds by joyoViewModel.followedRoomIds.collectAsStateWithLifecycle()
+    val economy by joyoViewModel.economyProgress.collectAsStateWithLifecycle()
+    val inventory by joyoViewModel.inventory.collectAsStateWithLifecycle()
+    val missions by joyoViewModel.missions.collectAsStateWithLifecycle()
+    val momentPosts by joyoViewModel.momentPosts.collectAsStateWithLifecycle()
     val agencies by joyoViewModel.agencies.collectAsStateWithLifecycle()
     val hostApplications by joyoViewModel.hostApplications.collectAsStateWithLifecycle()
     val diamondPayouts by joyoViewModel.diamondPayouts.collectAsStateWithLifecycle()
@@ -99,7 +118,7 @@ fun MainShellScreen(
     }
     val unreadMessagesCount = remember(friends) { friends.sumOf { it.unreadCount } }
 
-    // 1) Tam ekran sesli eşleşme arama / görüşme / görüşme sonu akışı
+    // 1) Tam ekran eşleşme arama / görüşme / görüşme sonu akışı
     when (joyoState.stage) {
         MatchFlowStage.SEARCHING -> {
             SearchingOverlayScreen(
@@ -172,11 +191,21 @@ fun MainShellScreen(
                 .collectAsStateWithLifecycle(initialValue = emptyList())
             val messages by joyoViewModel.observeRoomMessages(activeRoomId)
                 .collectAsStateWithLifecycle(initialValue = emptyList())
+            val pkState by joyoViewModel.observeRoomPk(activeRoomId)
+                .collectAsStateWithLifecycle(
+                    initialValue = com.example.domain.model.RoomPkState(roomId = activeRoomId)
+                )
+            val auditLogs by joyoViewModel.observeRoomAuditLogs(activeRoomId)
+                .collectAsStateWithLifecycle(initialValue = emptyList())
             ActiveVoiceRoomScreen(
                 room = activeRoom,
                 currentUser = profile,
+                economy = economy,
                 seats = seats,
                 messages = messages,
+                pkState = pkState,
+                auditLogs = auditLogs,
+                effects = joyoState.roomEffects,
                 wallet = wallet,
                 onTakeOrLeaveSeat = { seatIdx ->
                     joyoViewModel.takeOrLeaveRoomSeat(activeRoomId, seatIdx)
@@ -199,6 +228,21 @@ fun MainShellScreen(
                         gift = gift
                     )
                 },
+                onChangeSeatMode = { mode ->
+                    joyoViewModel.changeRoomSeatMode(activeRoomId, mode)
+                },
+                onStartPk = { mode, duration ->
+                    joyoViewModel.startRoomPk(activeRoomId, mode, duration)
+                },
+                onStopPk = {
+                    joyoViewModel.stopRoomPk(activeRoomId)
+                },
+                onToggleMusicTrack = joyoViewModel::toggleMusicTrack,
+                onUpdateEffects = joyoViewModel::updateRoomEffects,
+                onClearChat = { joyoViewModel.clearRoomChat(activeRoomId) },
+                onInviteMembersDaily = { joyoViewModel.inviteRoomMembersDaily(activeRoomId) },
+                onPlayMiniGame = joyoViewModel::playMiniGame,
+                onMinimizeRoom = joyoViewModel::minimizeVoiceRoom,
                 onLeaveRoom = joyoViewModel::leaveVoiceRoom,
                 modifier = modifier
             )
@@ -206,7 +250,7 @@ fun MainShellScreen(
         }
     }
 
-    // 3) Tam ekran birebir arkadaş sohbeti ekranı
+    // 3) Tam ekran birebir sohbet ekranı
     val chatPeer = joyoState.activeChatPeer
     if (chatPeer != null) {
         val conversation by joyoViewModel.observeConversation(chatPeer.id)
@@ -223,8 +267,55 @@ fun MainShellScreen(
         return
     }
 
-    // 4) Alt modül ekranları (Biyometrik Merkez, Ajans & Yayıncı, Cüzdan/VIP, Moderatör, Engellenenler)
+    // 4) Alt modül ekranları (Market/Çantam, Zengin Club, Görevler, Mini Oyunlar, Biyometri, Ajans, Cüzdan, Moderatör)
     when (activeSubScreen) {
+        ShellSubScreen.STORE -> {
+            StoreAndBagScreen(
+                wallet = wallet,
+                economy = economy,
+                inventory = inventory,
+                bannerMessage = joyoState.bannerMessage,
+                bannerIsError = joyoState.bannerIsError,
+                onPurchaseItem = joyoViewModel::purchaseStoreItem,
+                onEquipItem = joyoViewModel::equipInventoryItem,
+                onBack = { activeSubScreen = ShellSubScreen.NONE },
+                modifier = modifier
+            )
+            return
+        }
+        ShellSubScreen.RICH_CLUB -> {
+            RichClubAndLevelsScreen(
+                economy = economy,
+                bannerMessage = joyoState.bannerMessage,
+                bannerIsError = joyoState.bannerIsError,
+                onToggleInvisibleEntry = joyoViewModel::toggleInvisibleRoomEntry,
+                onBack = { activeSubScreen = ShellSubScreen.NONE },
+                modifier = modifier
+            )
+            return
+        }
+        ShellSubScreen.MISSIONS -> {
+            MissionCenterScreen(
+                missions = missions,
+                bannerMessage = joyoState.bannerMessage,
+                bannerIsError = joyoState.bannerIsError,
+                onClaimMission = joyoViewModel::claimMission,
+                onBack = { activeSubScreen = ShellSubScreen.NONE },
+                modifier = modifier
+            )
+            return
+        }
+        ShellSubScreen.MINI_GAMES -> {
+            MiniGamesHubScreen(
+                economy = economy,
+                lastResult = joyoState.lastMiniGameResult,
+                onPlayGame = joyoViewModel::playMiniGame,
+                onOpenPointStore = { activeSubScreen = ShellSubScreen.STORE },
+                onBack = { activeSubScreen = ShellSubScreen.NONE },
+                modifier = modifier
+            )
+            return
+        }
         ShellSubScreen.BIOMETRIC -> {
             BiometricVerificationScreen(
                 status = biometricStatus,
@@ -296,7 +387,9 @@ fun MainShellScreen(
         ShellSubScreen.NONE -> Unit
     }
 
-    // 5) Ana 5 sekmeli kabuk (uyarlanabilir NavigationBar / NavigationRail)
+    // 5) Ana 5 sekmeli kabuk (Eşleş / Odalar / Momentler / Mesajlar / Profil) + Floating Mini-Player
+    val minimizedRoom = voiceRooms.firstOrNull { it.id == joyoState.minimizedVoiceRoomId }
+
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val useRail = maxWidth >= 600.dp
 
@@ -309,10 +402,12 @@ fun MainShellScreen(
                     MainTab.MATCH -> HomeMatchTab(
                         profile = profile,
                         joyoState = joyoState,
+                        economy = economy,
                         onlineCount = onlineCount,
                         liveRoomsCount = voiceRooms.size,
                         unreadNotificationsCount = unreadNotificationsCount,
                         wallet = wallet,
+                        onSelectEntryMode = joyoViewModel::setMatchEntryMode,
                         onSelectVibe = joyoViewModel::setVoiceVibe,
                         onUpdateFilter = joyoViewModel::updateFilter,
                         onStartMatch = { joyoViewModel.startSearch(profile) },
@@ -323,18 +418,35 @@ fun MainShellScreen(
                         onOpenNotifications = { showNotificationsDialog = true }
                     )
                     MainTab.ROOMS -> VoiceRoomsLobbyTab(
+                        currentUserId = profile.id,
                         rooms = voiceRooms,
-                        onEnterRoom = joyoViewModel::enterVoiceRoom,
-                        onCreateRoom = joyoViewModel::createVoiceRoom
+                        followedRoomIds = followedRoomIds,
+                        onEnterRoom = { roomId, pin -> joyoViewModel.enterVoiceRoom(roomId, pin) },
+                        onToggleFollowRoom = joyoViewModel::toggleFollowRoom,
+                        onCreateRoom = { title, topic, cat, mode, pin ->
+                            joyoViewModel.createVoiceRoom(title, topic, cat, mode, pin)
+                        }
                     )
-                    MainTab.FRIENDS -> FriendsTab(
+                    MainTab.MOMENTS -> MomentsTab(
+                        currentUser = profile,
+                        posts = momentPosts,
                         friends = friends,
-                        onRespondRequest = joyoViewModel::respondToFriendRequest,
-                        onStartChat = joyoViewModel::openChatWith,
-                        onCallFriend = joyoViewModel::startDirectAudioCallWithFriend
+                        selectedFilter = joyoState.momentFilter,
+                        onSelectFilter = joyoViewModel::setMomentFilter,
+                        onPublishMoment = joyoViewModel::publishMoment,
+                        onToggleLike = joyoViewModel::toggleLikeMoment,
+                        onAddComment = joyoViewModel::addMomentComment,
+                        onOpenChatWithAuthor = joyoViewModel::openChatByAuthorId,
+                        onEnterRoom = { roomId -> joyoViewModel.enterVoiceRoom(roomId) }
                     )
                     MainTab.MESSAGES -> MessagesTab(
                         friends = friends,
+                        liveRooms = voiceRooms,
+                        notificationsCount = unreadNotificationsCount,
+                        onEnterRoom = { roomId -> joyoViewModel.enterVoiceRoom(roomId) },
+                        onOpenNotifications = { showNotificationsDialog = true },
+                        onRespondRequest = joyoViewModel::respondToFriendRequest,
+                        onCallFriend = joyoViewModel::startDirectAudioCallWithFriend,
                         onOpenConversation = joyoViewModel::openChatWith
                     )
                     MainTab.PROFILE -> ProfileAndSettingsTab(
@@ -343,6 +455,7 @@ fun MainShellScreen(
                         uiState = uiState,
                         settings = settings,
                         wallet = wallet,
+                        economy = economy,
                         blockedCount = blockedUsers.size,
                         onEditProfile = onEditProfile,
                         onOpenEmailVerification = onOpenEmailVerification,
@@ -351,6 +464,10 @@ fun MainShellScreen(
                         onOpenAgencyHub = { activeSubScreen = ShellSubScreen.AGENCY },
                         onOpenVoiceRooms = { activeTab = MainTab.ROOMS },
                         onOpenWallet = { activeSubScreen = ShellSubScreen.WALLET },
+                        onOpenStore = { activeSubScreen = ShellSubScreen.STORE },
+                        onOpenRichClub = { activeSubScreen = ShellSubScreen.RICH_CLUB },
+                        onOpenMissions = { activeSubScreen = ShellSubScreen.MISSIONS },
+                        onOpenMiniGames = { activeSubScreen = ShellSubScreen.MINI_GAMES },
                         onOpenBlockedUsers = { activeSubScreen = ShellSubScreen.BLOCKED_USERS },
                         onOpenModeratorPanel = { activeSubScreen = ShellSubScreen.MODERATOR },
                         onOpenNotifications = { showNotificationsDialog = true },
@@ -359,6 +476,52 @@ fun MainShellScreen(
                         onDeleteAccount = onDeleteAccount,
                         onLogout = onLogout
                     )
+                }
+
+                // Floating Mini-Player (Küçültülmüş Sesli Oda Çubuğu)
+                if (minimizedRoom != null) {
+                    Surface(
+                        onClick = joyoViewModel::restoreMinimizedVoiceRoom,
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        shape = RoundedCornerShape(18.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+                        shadowElevation = 6.dp,
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                            .testTag("floating_room_mini_player")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(Icons.Outlined.GraphicEq, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                Column {
+                                    Text(minimizedRoom.title, style = MaterialTheme.typography.titleSmall)
+                                    Text(
+                                        text = "Canlı oda devam ediyor • Dokunarak dön",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            Row {
+                                IconButton(onClick = joyoViewModel::restoreMinimizedVoiceRoom) {
+                                    Icon(Icons.Outlined.OpenInFull, contentDescription = "Odayı büyüt")
+                                }
+                                IconButton(onClick = joyoViewModel::leaveVoiceRoom) {
+                                    Icon(Icons.Outlined.Close, contentDescription = "Odadan çık")
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -445,14 +608,13 @@ private fun TabIconWithBadge(
     val icon = when (tab) {
         MainTab.MATCH -> Icons.Outlined.GraphicEq
         MainTab.ROOMS -> Icons.Outlined.MeetingRoom
-        MainTab.FRIENDS -> Icons.Outlined.Group
+        MainTab.MOMENTS -> Icons.Outlined.DynamicFeed
         MainTab.MESSAGES -> Icons.Outlined.ChatBubbleOutline
         MainTab.PROFILE -> Icons.Outlined.Person
     }
     val badgeCount = when (tab) {
         MainTab.ROOMS -> liveRoomsCount
-        MainTab.FRIENDS -> pendingFriendRequests
-        MainTab.MESSAGES -> unreadMessagesCount
+        MainTab.MESSAGES -> unreadMessagesCount + pendingFriendRequests
         else -> 0
     }
     BadgedBox(

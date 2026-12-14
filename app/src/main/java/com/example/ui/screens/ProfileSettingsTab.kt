@@ -28,6 +28,7 @@ import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.AcUnit
 import androidx.compose.material.icons.outlined.AdminPanelSettings
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.BusinessCenter
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -40,6 +41,9 @@ import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Policy
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.SportsEsports
+import androidx.compose.material.icons.outlined.Storefront
+import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material.icons.outlined.WorkspacePremium
@@ -71,6 +75,7 @@ import coil.compose.AsyncImage
 import com.example.data.local.StoredSessionState
 import com.example.domain.model.HostStatus
 import com.example.domain.model.MatchFilter
+import com.example.domain.model.UserEconomyProgress
 import com.example.domain.model.UserProfile
 import com.example.domain.model.UserSettingsPreferences
 import com.example.domain.model.WalletSummary
@@ -91,6 +96,7 @@ fun ProfileAndSettingsTab(
     uiState: AccountUiState,
     settings: UserSettingsPreferences,
     wallet: WalletSummary,
+    economy: UserEconomyProgress,
     blockedCount: Int,
     onEditProfile: () -> Unit,
     onOpenEmailVerification: () -> Unit,
@@ -99,6 +105,10 @@ fun ProfileAndSettingsTab(
     onOpenAgencyHub: () -> Unit,
     onOpenVoiceRooms: () -> Unit,
     onOpenWallet: () -> Unit,
+    onOpenStore: () -> Unit,
+    onOpenRichClub: () -> Unit,
+    onOpenMissions: () -> Unit,
+    onOpenMiniGames: () -> Unit,
     onOpenBlockedUsers: () -> Unit,
     onOpenModeratorPanel: () -> Unit,
     onOpenNotifications: () -> Unit,
@@ -243,6 +253,14 @@ fun ProfileAndSettingsTab(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
+                    ProfileStatusBadge(text = "Zenginlik Lv.${economy.wealthLevel}", verified = true)
+                    ProfileStatusBadge(text = "Karizma Lv.${economy.charmLevel}", verified = true)
+                    economy.richClubTier?.let { tier ->
+                        ProfileStatusBadge(text = tier.labelTr, verified = true)
+                    }
+                    economy.luckyId?.let { id ->
+                        ProfileStatusBadge(text = "Şanslı ID: $id", verified = true)
+                    }
                     ProfileStatusBadge(
                         text = if (profile.emailVerified) "E-posta doğrulandı" else "E-posta doğrulanmadı",
                         verified = profile.emailVerified
@@ -280,6 +298,45 @@ fun ProfileAndSettingsTab(
                         testTag = "settings_verify_email_button"
                     )
                 }
+            }
+        }
+
+        // SoMatch Araçları: Görevler, Market & Çantam, Zengin Club, Mini Oyunlar
+        Surface(
+            color = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("SoMatch Ekonomi & Araçlar", style = MaterialTheme.typography.titleMedium)
+                KarsimaSecondaryButton(
+                    text = "Market, Şanslı ID & Çantam (${economy.gamePoints} Puan)",
+                    leadingIcon = Icons.Outlined.Storefront,
+                    onClick = onOpenStore,
+                    testTag = "settings_store_button"
+                )
+                KarsimaSecondaryButton(
+                    text = "Seviye Merkezi & Zengin Club (R1–R10)",
+                    leadingIcon = Icons.Outlined.AutoAwesome,
+                    onClick = onOpenRichClub,
+                    testTag = "settings_rich_club_button"
+                )
+                KarsimaSecondaryButton(
+                    text = "Görev Merkezi (Günlük Jeton & Haftalık Elmas)",
+                    leadingIcon = Icons.Outlined.TaskAlt,
+                    onClick = onOpenMissions,
+                    testTag = "settings_missions_button"
+                )
+                KarsimaSecondaryButton(
+                    text = "Oda Mini Oyunları (${economy.gamePoints} Puan)",
+                    leadingIcon = Icons.Outlined.SportsEsports,
+                    onClick = onOpenMiniGames,
+                    testTag = "settings_minigames_button"
+                )
             }
         }
 

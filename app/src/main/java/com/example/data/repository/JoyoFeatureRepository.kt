@@ -705,17 +705,24 @@ class JoyoFeatureRepository(
     suspend fun sendDirectMessage(
         fromId: String,
         toId: String,
-        rawBody: String
+        rawBody: String,
+        allowOpenDm: Boolean = true
     ): Result<DirectMessage> = runCatching {
         messageRateLimiter.checkAndRecord("msg:$fromId")
         val cleanBody = SafetyModerator.sanitizePlainText(rawBody, SafetyModerator.MAX_DIRECT_MESSAGE_LENGTH)
         if (cleanBody.isEmpty()) {
             throw IllegalArgumentException("Boş mesaj gönderilemez.")
         }
-        val (a, b) = orderedPair(fromId, toId)
-        val fs = featureDao.getFriendshipBetween(a, b)
-        if (fs?.status != "ACCEPTED") {
-            throw IllegalStateException("Mesajlaşmak için karşılıklı arkadaş olmalısınız.")
+        val blocked = featureDao.getMutuallyBlockedUserIds(fromId)
+        if (toId in blocked) {
+            throw IllegalStateException("Bu kullanıcı ile mesajlaşma engellenmiş.")
+        }
+        if (!allowOpenDm) {
+            val (a, b) = orderedPair(fromId, toId)
+            val fs = featureDao.getFriendshipBetween(a, b)
+            if (fs?.status != "ACCEPTED") {
+                throw IllegalStateException("Mesajlaşmak için karşılıklı arkadaş olmalısınız.")
+            }
         }
 
         val now = clock()

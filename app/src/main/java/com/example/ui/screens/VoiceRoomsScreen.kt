@@ -23,22 +23,35 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Bookmark
+import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.BusinessCenter
 import androidx.compose.material.icons.outlined.CardGiftcard
 import androidx.compose.material.icons.outlined.Chair
+import androidx.compose.material.icons.outlined.CleaningServices
+import androidx.compose.material.icons.outlined.CloseFullscreen
 import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.Headphones
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.MicOff
+import androidx.compose.material.icons.outlined.MusicNote
+import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.Pause
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.SportsEsports
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Verified
+import androidx.compose.material.icons.outlined.Whatshot
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -47,14 +60,19 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -67,6 +85,15 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.domain.model.GiftType
+import com.example.domain.model.MiniGameType
+import com.example.domain.model.PkBattleMode
+import com.example.domain.model.PkDurationOption
+import com.example.domain.model.RoomAuditLogItem
+import com.example.domain.model.RoomEffectsSettings
+import com.example.domain.model.RoomMusicCatalog
+import com.example.domain.model.RoomPkState
+import com.example.domain.model.RoomSeatMode
+import com.example.domain.model.UserEconomyProgress
 import com.example.domain.model.UserProfile
 import com.example.domain.model.VoiceRoomCategory
 import com.example.domain.model.VoiceRoomMessage
@@ -79,20 +106,34 @@ import com.example.ui.theme.KarsimaCoral
 import com.example.ui.theme.KarsimaError
 import com.example.ui.theme.KarsimaSuccess
 
+private enum class RoomLobbyFilter(val labelTr: String) {
+    POPULER("Popüler"),
+    BENIM("Benim (Takip & Sahip)")
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun VoiceRoomsLobbyTab(
+    currentUserId: String,
     rooms: List<VoiceRoomSummary>,
-    onEnterRoom: (String) -> Unit,
-    onCreateRoom: (String, String, VoiceRoomCategory) -> Unit,
+    followedRoomIds: List<String>,
+    onEnterRoom: (String, String?) -> Unit,
+    onToggleFollowRoom: (String) -> Unit,
+    onCreateRoom: (String, String, VoiceRoomCategory, RoomSeatMode, String) -> Unit,
     onBack: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
+    var selectedLobbyFilter by remember { mutableStateOf(RoomLobbyFilter.POPULER) }
     var selectedCategory by remember { mutableStateOf<VoiceRoomCategory?>(null) }
     var showCreateDialog by remember { mutableStateOf(false) }
+    var passwordPromptRoom by remember { mutableStateOf<VoiceRoomSummary?>(null) }
 
-    val filteredRooms = remember(rooms, selectedCategory) {
-        if (selectedCategory == null) rooms else rooms.filter { it.category == selectedCategory }
+    val filteredRooms = remember(rooms, selectedCategory, selectedLobbyFilter, followedRoomIds, currentUserId) {
+        val base = when (selectedLobbyFilter) {
+            RoomLobbyFilter.POPULER -> rooms
+            RoomLobbyFilter.BENIM -> rooms.filter { it.hostId == currentUserId || it.id in followedRoomIds }
+        }
+        if (selectedCategory == null) base else base.filter { it.category == selectedCategory }
     }
 
     if (onBack != null) {
@@ -143,10 +184,23 @@ fun VoiceRoomsLobbyTab(
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                        text = "Xena ve Somatch tarzı canlı mikrofon odaları — otur, konuş veya dinle.",
+                        text = "8–48 koltuklu dinamik sesli odalar, PK kapışmaları ve canlı müzik yayını.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
+            }
+
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    RoomLobbyFilter.entries.forEach { tab ->
+                        FilterChip(
+                            selected = selectedLobbyFilter == tab,
+                            onClick = { selectedLobbyFilter = tab },
+                            label = { Text(tab.labelTr) },
+                            modifier = Modifier.testTag("room_lobby_tab_${tab.name.lowercase()}")
+                        )
+                    }
                 }
             }
 
@@ -174,14 +228,21 @@ fun VoiceRoomsLobbyTab(
             if (filteredRooms.isEmpty()) {
                 item {
                     KarsimaInfoCallout(
-                        title = "Bu kategoride aktif oda yok",
-                        body = "Sağ alttaki + butonuna basarak kendi sesli odanı hemen açabilirsin."
+                        title = "Bu görünümde aktif oda yok",
+                        body = "Sağ alttaki + butonuna basarak kendi 8–48 koltuklu sesli odanı açabilir veya Popüler odaları takip edebilirsin."
                     )
                 }
             } else {
                 items(filteredRooms, key = { it.id }) { room ->
+                    val isFollowed = room.id in followedRoomIds
                     Surface(
-                        onClick = { onEnterRoom(room.id) },
+                        onClick = {
+                            if (room.isPasswordLocked && room.hostId != currentUserId) {
+                                passwordPromptRoom = room
+                            } else {
+                                onEnterRoom(room.id, null)
+                            }
+                        },
                         color = MaterialTheme.colorScheme.surface,
                         shape = RoundedCornerShape(16.dp),
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
@@ -198,16 +259,29 @@ fun VoiceRoomsLobbyTab(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Surface(
-                                    color = MaterialTheme.colorScheme.primaryContainer,
-                                    shape = RoundedCornerShape(8.dp)
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    Text(
-                                        text = room.category.labelTr,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                                    )
+                                    Surface(
+                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                        shape = RoundedCornerShape(8.dp)
+                                    ) {
+                                        Text(
+                                            text = "${room.category.labelTr} • Lv.${room.roomLevel}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                    if (room.isPasswordLocked) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Lock,
+                                            contentDescription = "Şifreli oda",
+                                            tint = KarsimaCoral,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
                                 }
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -220,7 +294,7 @@ fun VoiceRoomsLobbyTab(
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Text(
-                                        text = "${room.listenerCount} dinleyici • ${room.occupiedSeatsCount}/8 koltuk",
+                                        text = "${room.listenerCount} • ${room.occupiedSeatsCount}/${room.seatCapacity} koltuk",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -239,27 +313,39 @@ fun VoiceRoomsLobbyTab(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = "Host: @${room.hostUsername}",
-                                    style = MaterialTheme.typography.labelMedium
-                                )
-                                if (!room.agencyName.isNullOrBlank()) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.BusinessCenter,
-                                            contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.secondary,
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                        Text(
-                                            text = room.agencyName,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.secondary
-                                        )
+                                Column {
+                                    Text(
+                                        text = "Host: @${room.hostUsername}",
+                                        style = MaterialTheme.typography.labelMedium
+                                    )
+                                    if (!room.agencyName.isNullOrBlank()) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.BusinessCenter,
+                                                contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.secondary,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                            Text(
+                                                text = room.agencyName,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.secondary
+                                            )
+                                        }
                                     }
+                                }
+                                IconButton(
+                                    onClick = { onToggleFollowRoom(room.id) },
+                                    modifier = Modifier.size(40.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = if (isFollowed) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder,
+                                        contentDescription = if (isFollowed) "Takibi bırak" else "Odayı takip et",
+                                        tint = if (isFollowed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
                                 }
                             }
                         }
@@ -272,36 +358,88 @@ fun VoiceRoomsLobbyTab(
     if (showCreateDialog) {
         CreateVoiceRoomDialog(
             onDismiss = { showCreateDialog = false },
-            onCreate = { title, topic, cat ->
+            onCreate = { title, topic, cat, seatMode, pin ->
                 showCreateDialog = false
-                onCreateRoom(title, topic, cat)
+                onCreateRoom(title, topic, cat, seatMode, pin)
+            }
+        )
+    }
+
+    val lockedRoom = passwordPromptRoom
+    if (lockedRoom != null) {
+        var pinInput by remember(lockedRoom.id) { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { passwordPromptRoom = null },
+            title = { Text("Şifreli Oda: ${lockedRoom.title}") },
+            text = {
+                OutlinedTextField(
+                    value = pinInput,
+                    onValueChange = { if (it.length <= 6) pinInput = it },
+                    label = { Text("Oda Şifresi") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        passwordPromptRoom = null
+                        onEnterRoom(lockedRoom.id, pinInput)
+                    }
+                ) {
+                    Text("Giriş Yap")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { passwordPromptRoom = null }) { Text("Vazgeç") }
             }
         )
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ActiveVoiceRoomScreen(
     room: VoiceRoomSummary,
     currentUser: UserProfile,
+    economy: UserEconomyProgress,
     seats: List<VoiceRoomSeat>,
     messages: List<VoiceRoomMessage>,
+    pkState: RoomPkState,
+    auditLogs: List<RoomAuditLogItem>,
+    effects: RoomEffectsSettings,
     wallet: WalletSummary,
     onTakeOrLeaveSeat: (Int) -> Unit,
     onToggleSeatMute: (Int) -> Unit,
     onToggleSeatLock: (Int) -> Unit,
     onSendMessage: (String) -> Unit,
     onSendGiftToSpeaker: (String, String, GiftType) -> Unit,
+    onChangeSeatMode: (RoomSeatMode) -> Unit,
+    onStartPk: (PkBattleMode, PkDurationOption) -> Unit,
+    onStopPk: () -> Unit,
+    onToggleMusicTrack: (String?) -> Unit,
+    onUpdateEffects: (Boolean?, Boolean?, Boolean?) -> Unit,
+    onClearChat: () -> Unit,
+    onInviteMembersDaily: () -> Unit,
+    onPlayMiniGame: (MiniGameType, String) -> Unit,
+    onMinimizeRoom: () -> Unit,
     onLeaveRoom: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    BackHandler(onBack = onLeaveRoom)
+    BackHandler(onBack = onMinimizeRoom)
 
     var chatInput by remember { mutableStateOf("") }
     var giftTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var showPluginsSheet by remember { mutableStateOf(false) }
+    var showPkDialog by remember { mutableStateOf(false) }
+    var activeMiniGameDialog by remember { mutableStateOf<MiniGameType?>(null) }
+
     val isCurrentUserHost = room.hostId == currentUser.id
     val currentUserSeat = remember(seats, currentUser.id) {
         seats.firstOrNull { it.occupantId == currentUser.id }
+    }
+    val playingTrack = remember(effects.playingTrackId) {
+        RoomMusicCatalog.tracks.firstOrNull { it.id == effects.playingTrackId }
     }
 
     Box(
@@ -314,10 +452,10 @@ fun ActiveVoiceRoomScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Üst oda başlığı
+            // Üst oda başlığı + küçült (Floating Mini-Player) & Eklentiler
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -330,7 +468,7 @@ fun ActiveVoiceRoomScreen(
                     IconButton(
                         onClick = onLeaveRoom,
                         modifier = Modifier
-                            .size(48.dp)
+                            .size(44.dp)
                             .testTag("voice_room_leave_button")
                     ) {
                         Icon(
@@ -339,61 +477,183 @@ fun ActiveVoiceRoomScreen(
                             tint = Color.White
                         )
                     }
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = room.title,
-                            style = MaterialTheme.typography.titleLarge,
+                            style = MaterialTheme.typography.titleMedium,
                             color = Color.White,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = buildString {
-                                append(room.category.labelTr)
-                                if (!room.agencyName.isNullOrBlank()) append(" • ${room.agencyName}")
-                                if (room.isSimulatedRoom) append(" • Yerel Test Odası")
-                            },
+                            text = "${room.category.labelTr} • Lv.${room.roomLevel} • ${room.seatCapacity} koltuk",
                             style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFF9EDAE6)
+                            color = Color(0xFF9EDAE6),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
 
-                Surface(
-                    color = Color.White.copy(alpha = 0.14f),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text(
-                        text = "${room.listenerCount} Dinleyici",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = Color.White,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                    )
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    IconButton(
+                        onClick = { showPkDialog = true },
+                        modifier = Modifier
+                            .size(40.dp)
+                            .background(Color.White.copy(alpha = 0.14f), CircleShape)
+                            .testTag("voice_room_pk_button")
+                    ) {
+                        Icon(Icons.Outlined.Whatshot, contentDescription = "Oda PK", tint = Color(0xFFFFD166))
+                    }
+                    IconButton(
+                        onClick = { showPluginsSheet = true },
+                        modifier = Modifier
+                            .size(40.dp)
+                            .background(Color.White.copy(alpha = 0.14f), CircleShape)
+                            .testTag("voice_room_plugins_button")
+                    ) {
+                        Icon(Icons.Outlined.Tune, contentDescription = "Oda eklentileri", tint = Color.White)
+                    }
+                    IconButton(
+                        onClick = onMinimizeRoom,
+                        modifier = Modifier
+                            .size(40.dp)
+                            .background(Color.White.copy(alpha = 0.14f), CircleShape)
+                            .testTag("voice_room_minimize_button")
+                    ) {
+                        Icon(Icons.Outlined.CloseFullscreen, contentDescription = "Odayı küçült", tint = Color.White)
+                    }
                 }
             }
 
-            // 8 Mikrofon Koltuğu (4x2 Izgara)
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                val rows = seats.chunked(4)
-                rows.forEach { rowSeats ->
+            // Aktif Müzik veya PK Barı
+            if (effects.isMusicPlaying && playingTrack != null) {
+                Surface(
+                    color = Color.White.copy(alpha = 0.12f),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        rowSeats.forEach { seat ->
-                            VoiceSeatTile(
-                                seat = seat,
-                                isMe = seat.occupantId == currentUser.id,
-                                canHostManage = isCurrentUserHost && !seat.isHostSeat,
-                                onClick = { onTakeOrLeaveSeat(seat.seatIndex) },
-                                onToggleLock = { onToggleSeatLock(seat.seatIndex) },
-                                onGiftClick = {
-                                    if (seat.occupantId != null && seat.occupantUsername != null) {
-                                        giftTarget = seat.occupantId to seat.occupantUsername
-                                    }
-                                },
-                                modifier = Modifier.weight(1f)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(Icons.Outlined.MusicNote, contentDescription = null, tint = Color(0xFF7AD7F0), modifier = Modifier.size(16.dp))
+                            Text(
+                                text = "Çalıyor: ${playingTrack.title} (${playingTrack.artist})",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White
                             )
+                        }
+                        IconButton(
+                            onClick = { onToggleMusicTrack(playingTrack.id) },
+                            modifier = Modifier.size(28.dp)
+                        ) {
+                            Icon(Icons.Outlined.Pause, contentDescription = "Müziği durdur", tint = Color.White, modifier = Modifier.size(16.dp))
+                        }
+                    }
+                }
+            }
+
+            if (pkState.isActive) {
+                val total = (pkState.redScore + pkState.blueScore).coerceAtLeast(1L)
+                val redRatio = if (pkState.redScore == 0L && pkState.blueScore == 0L) 0.5f else pkState.redScore.toFloat() / total.toFloat()
+                Surface(
+                    color = Color(0xCC22152E),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, Color(0xFFFFD166)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("voice_room_pk_bar")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "🔴 ${pkState.redScore}",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = Color(0xFFFF758F)
+                            )
+                            Text(
+                                text = "⚔️ ${pkState.mode.labelTr} • ${pkState.durationLabel}",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Color(0xFFFFD166)
+                            )
+                            Text(
+                                text = "${pkState.blueScore} 🔵",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = Color(0xFF7AD7F0)
+                            )
+                        }
+                        LinearProgressIndicator(
+                            progress = { redRatio },
+                            color = Color(0xFFFF4D6D),
+                            trackColor = Color(0xFF3A86FF),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(8.dp)
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End
+                        ) {
+                            TextButton(
+                                onClick = onStopPk,
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                modifier = Modifier.height(26.dp)
+                            ) {
+                                Text("PK Bitir", color = Color(0xFFFFD166), style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Dinamik 8–48 Mikrofon Koltuk Izgarası (4 sütunlu kaydırılabilir alan)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 180.dp, max = 260.dp)
+            ) {
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    val rows = seats.chunked(4)
+                    items(rows) { rowSeats ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            rowSeats.forEach { seat ->
+                                VoiceSeatTile(
+                                    seat = seat,
+                                    isMe = seat.occupantId == currentUser.id,
+                                    canHostManage = isCurrentUserHost && !seat.isHostSeat,
+                                    isCompact = seats.size > 12,
+                                    onClick = { onTakeOrLeaveSeat(seat.seatIndex) },
+                                    onToggleLock = { onToggleSeatLock(seat.seatIndex) },
+                                    onGiftClick = {
+                                        if (seat.occupantId != null && seat.occupantUsername != null) {
+                                            giftTarget = seat.occupantId to seat.occupantUsername
+                                        }
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            repeat(4 - rowSeats.size) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
                         }
                     }
                 }
@@ -432,15 +692,15 @@ fun ActiveVoiceRoomScreen(
                     IconButton(
                         onClick = { onToggleSeatMute(currentUserSeat.seatIndex) },
                         modifier = Modifier
-                            .size(48.dp)
+                            .size(46.dp)
                             .background(
-                                if (currentUserSeat.isMuted) KarsimaError else KarsimaSuccess,
+                                if (currentUserSeat.isMuted || effects.isRoomGloballyMuted) KarsimaError else KarsimaSuccess,
                                 CircleShape
                             )
                             .testTag("room_self_mute_button")
                     ) {
                         Icon(
-                            imageVector = if (currentUserSeat.isMuted) Icons.Outlined.MicOff else Icons.Outlined.Mic,
+                            imageVector = if (currentUserSeat.isMuted || effects.isRoomGloballyMuted) Icons.Outlined.MicOff else Icons.Outlined.Mic,
                             contentDescription = "Kendi mikrofonumu aç/kapat",
                             tint = Color.White
                         )
@@ -471,11 +731,21 @@ fun ActiveVoiceRoomScreen(
                         }
                     },
                     modifier = Modifier
-                        .size(48.dp)
+                        .size(46.dp)
                         .background(MaterialTheme.colorScheme.primary, CircleShape)
                         .testTag("room_chat_send_button")
                 ) {
                     Icon(Icons.AutoMirrored.Outlined.Send, contentDescription = "Gönder", tint = Color.White)
+                }
+
+                IconButton(
+                    onClick = { activeMiniGameDialog = MiniGameType.GREEDY_CAT },
+                    modifier = Modifier
+                        .size(46.dp)
+                        .background(Color(0xFF4A3267), CircleShape)
+                        .testTag("room_minigame_button")
+                ) {
+                    Icon(Icons.Outlined.SportsEsports, contentDescription = "Oda içi mini oyun", tint = Color.White)
                 }
 
                 val hostSeat = seats.firstOrNull { it.isHostSeat && it.occupantId != null }
@@ -483,7 +753,7 @@ fun ActiveVoiceRoomScreen(
                     IconButton(
                         onClick = { giftTarget = hostSeat.occupantId to hostSeat.occupantUsername },
                         modifier = Modifier
-                            .size(48.dp)
+                            .size(46.dp)
                             .background(KarsimaCoral, CircleShape)
                             .testTag("room_gift_host_button")
                     ) {
@@ -505,6 +775,48 @@ fun ActiveVoiceRoomScreen(
             }
         )
     }
+
+    if (showPkDialog) {
+        StartPkDialog(
+            onDismiss = { showPkDialog = false },
+            onStart = { mode, duration ->
+                showPkDialog = false
+                onStartPk(mode, duration)
+            }
+        )
+    }
+
+    if (showPluginsSheet) {
+        RoomPluginsBottomSheet(
+            room = room,
+            isHost = isCurrentUserHost,
+            effects = effects,
+            auditLogs = auditLogs,
+            onChangeSeatMode = onChangeSeatMode,
+            onToggleMusicTrack = onToggleMusicTrack,
+            onUpdateEffects = onUpdateEffects,
+            onClearChat = onClearChat,
+            onInviteMembersDaily = onInviteMembersDaily,
+            onLaunchMiniGame = { game ->
+                showPluginsSheet = false
+                activeMiniGameDialog = game
+            },
+            onDismiss = { showPluginsSheet = false }
+        )
+    }
+
+    val miniGame = activeMiniGameDialog
+    if (miniGame != null) {
+        PlayMiniGameDialog(
+            game = miniGame,
+            availablePoints = economy.gamePoints,
+            onDismiss = { activeMiniGameDialog = null },
+            onPlayChoice = { choice ->
+                activeMiniGameDialog = null
+                onPlayMiniGame(miniGame, choice)
+            }
+        )
+    }
 }
 
 @Composable
@@ -512,6 +824,7 @@ private fun VoiceSeatTile(
     seat: VoiceRoomSeat,
     isMe: Boolean,
     canHostManage: Boolean,
+    isCompact: Boolean,
     onClick: () -> Unit,
     onToggleLock: () -> Unit,
     onGiftClick: () -> Unit,
@@ -530,20 +843,20 @@ private fun VoiceSeatTile(
             if (seat.isHostSeat) Color(0xFFFFD166) else Color.White.copy(alpha = 0.16f)
         ),
         modifier = modifier
-            .height(96.dp)
+            .height(if (isCompact) 76.dp else 94.dp)
             .testTag("voice_seat_${seat.seatIndex}")
     ) {
-        Box(modifier = Modifier.fillMaxSize().padding(6.dp)) {
+        Box(modifier = Modifier.fillMaxSize().padding(4.dp)) {
             Column(
                 modifier = Modifier.align(Alignment.Center),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 if (seat.occupantId != null) {
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(38.dp)
+                            .size(if (isCompact) 28.dp else 36.dp)
                             .background(
                                 if (seat.isMuted) Color(0xFF3E2626) else Color(0xFF0F5C6E),
                                 CircleShape
@@ -553,7 +866,7 @@ private fun VoiceSeatTile(
                             imageVector = if (seat.isMuted) Icons.Outlined.MicOff else Icons.Outlined.GraphicEq,
                             contentDescription = null,
                             tint = Color.White,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(if (isCompact) 16.dp else 20.dp)
                         )
                     }
                     Row(
@@ -572,19 +885,21 @@ private fun VoiceSeatTile(
                                 imageVector = Icons.Outlined.Verified,
                                 contentDescription = "Biyometrik onaylı",
                                 tint = Color(0xFF7AD7F0),
-                                modifier = Modifier.size(12.dp)
+                                modifier = Modifier.size(11.dp)
                             )
                         }
                     }
-                    if (seat.isHostSeat) {
-                        Text("Oda Sahibi", style = MaterialTheme.typography.labelSmall, color = Color(0xFFFFD166))
-                    } else if (!isMe) {
-                        TextButton(
-                            onClick = onGiftClick,
-                            contentPadding = PaddingValues(0.dp),
-                            modifier = Modifier.height(20.dp)
-                        ) {
-                            Text("Hediye", style = MaterialTheme.typography.labelSmall, color = Color(0xFFFFD166))
+                    if (!isCompact) {
+                        if (seat.isHostSeat) {
+                            Text("Oda Sahibi", style = MaterialTheme.typography.labelSmall, color = Color(0xFFFFD166))
+                        } else if (!isMe) {
+                            TextButton(
+                                onClick = onGiftClick,
+                                contentPadding = PaddingValues(0.dp),
+                                modifier = Modifier.height(18.dp)
+                            ) {
+                                Text("Hediye", style = MaterialTheme.typography.labelSmall, color = Color(0xFFFFD166))
+                            }
                         }
                     }
                 } else {
@@ -592,10 +907,10 @@ private fun VoiceSeatTile(
                         imageVector = if (seat.isLocked) Icons.Outlined.Lock else Icons.Outlined.Chair,
                         contentDescription = if (seat.isLocked) "Kilitli koltuk" else "Boş koltuk",
                         tint = Color.White.copy(alpha = 0.55f),
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(if (isCompact) 18.dp else 22.dp)
                     )
                     Text(
-                        text = if (seat.isLocked) "Kilitli" else "Koltuk ${seat.seatIndex + 1}",
+                        text = if (seat.isLocked) "Kilitli" else "${seat.seatIndex + 1}",
                         style = MaterialTheme.typography.labelSmall,
                         color = Color.White.copy(alpha = 0.65f)
                     )
@@ -607,13 +922,13 @@ private fun VoiceSeatTile(
                     onClick = onToggleLock,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .size(24.dp)
+                        .size(22.dp)
                 ) {
                     Icon(
                         imageVector = if (seat.isLocked) Icons.Outlined.LockOpen else Icons.Outlined.Lock,
                         contentDescription = "Koltuğu kilitle/aç",
                         tint = Color.White.copy(alpha = 0.7f),
-                        modifier = Modifier.size(14.dp)
+                        modifier = Modifier.size(13.dp)
                     )
                 }
             }
@@ -623,20 +938,235 @@ private fun VoiceSeatTile(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
+private fun StartPkDialog(
+    onDismiss: () -> Unit,
+    onStart: (PkBattleMode, PkDurationOption) -> Unit
+) {
+    var mode by remember { mutableStateOf(PkBattleMode.TEAM_PK) }
+    var duration by remember { mutableStateOf(PkDurationOption.MIN_5) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Oda İçi PK Başlat") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("PK Modu", style = MaterialTheme.typography.labelLarge)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PkBattleMode.entries.forEach { m ->
+                        FilterChip(
+                            selected = mode == m,
+                            onClick = { mode = m },
+                            label = { Text(m.labelTr) }
+                        )
+                    }
+                }
+                Text("Süre Seçimi", style = MaterialTheme.typography.labelLarge)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    PkDurationOption.entries.forEach { d ->
+                        FilterChip(
+                            selected = duration == d,
+                            onClick = { duration = d },
+                            label = { Text(d.labelTr) }
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = { onStart(mode, duration) }) {
+                Text("PK Başlat")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Kapat") }
+        }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun RoomPluginsBottomSheet(
+    room: VoiceRoomSummary,
+    isHost: Boolean,
+    effects: RoomEffectsSettings,
+    auditLogs: List<RoomAuditLogItem>,
+    onChangeSeatMode: (RoomSeatMode) -> Unit,
+    onToggleMusicTrack: (String?) -> Unit,
+    onUpdateEffects: (Boolean?, Boolean?, Boolean?) -> Unit,
+    onClearChat: () -> Unit,
+    onInviteMembersDaily: () -> Unit,
+    onLaunchMiniGame: (MiniGameType) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Text("Oda Eklentileri & Yönetim", style = MaterialTheme.typography.titleLarge)
+
+            // 1. Dinamik Koltuk Modları (8–48)
+            Text("Koltuk Modu (Oda Seviyesi: Lv.${room.roomLevel})", style = MaterialTheme.typography.titleSmall)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                RoomSeatMode.entries.forEach { mode ->
+                    val unlocked = room.roomLevel >= mode.requiredRoomLevel
+                    FilterChip(
+                        selected = room.seatCapacity == mode.seatCount,
+                        enabled = isHost && unlocked,
+                        onClick = { onChangeSeatMode(mode) },
+                        label = { Text(mode.labelTr) }
+                    )
+                }
+            }
+
+            // 2. Yerel Müzik Çalar / Çalma Listesi
+            Text("Oda İçi Müzik Yayını", style = MaterialTheme.typography.titleSmall)
+            RoomMusicCatalog.tracks.forEach { track ->
+                val isPlayingThis = effects.isMusicPlaying && effects.playingTrackId == track.id
+                Surface(
+                    onClick = { onToggleMusicTrack(track.id) },
+                    shape = RoundedCornerShape(10.dp),
+                    color = if (isPlayingThis) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(track.title, style = MaterialTheme.typography.labelLarge)
+                            Text("${track.artist} • ${track.durationLabel}", style = MaterialTheme.typography.bodySmall)
+                        }
+                        Icon(
+                            imageVector = if (isPlayingThis) Icons.Outlined.Pause else Icons.Outlined.PlayArrow,
+                            contentDescription = "Çal/Durdur"
+                        )
+                    }
+                }
+            }
+
+            // 3. Efekt Kapatma & Oda Sessizliği
+            Text("Ses & Efekt Ayarları", style = MaterialTheme.typography.titleSmall)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Giriş efektlerini sustur", style = MaterialTheme.typography.bodyMedium)
+                Switch(
+                    checked = effects.muteEntranceEffects,
+                    onCheckedChange = { onUpdateEffects(it, null, null) }
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Zil & Coin yağmuru efektini kapat", style = MaterialTheme.typography.bodyMedium)
+                Switch(
+                    checked = effects.muteBellAndGiftRain,
+                    onCheckedChange = { onUpdateEffects(null, it, null) }
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Oda sessizliği (Tüm sesleri kıs)", style = MaterialTheme.typography.bodyMedium)
+                Switch(
+                    checked = effects.isRoomGloballyMuted,
+                    onCheckedChange = { onUpdateEffects(null, null, it) }
+                )
+            }
+
+            // 4. Oda İşlemleri: Sohbeti sil & Oda üyelerini çağır
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(
+                    onClick = onClearChat,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Outlined.CleaningServices, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Sohbeti Sil")
+                }
+                Button(
+                    onClick = onInviteMembersDaily,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Icon(Icons.Outlined.NotificationsActive, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("Üyeleri Çağır")
+                }
+            }
+
+            // 5. Oda İçi Mini Oyun Kısayolları
+            Text("Oda İçi Mini Oyunlar (Sanal Puan)", style = MaterialTheme.typography.titleSmall)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                MiniGameType.entries.take(6).forEach { g ->
+                    FilterChip(
+                        selected = false,
+                        onClick = { onLaunchMiniGame(g) },
+                        label = { Text("${g.emoji} ${g.labelTr}") }
+                    )
+                }
+            }
+
+            // 6. Operasyon Günlüğü (Audit Log)
+            Text("Operasyon Günlüğü (${auditLogs.size})", style = MaterialTheme.typography.titleSmall)
+            if (auditLogs.isEmpty()) {
+                Text("Henüz oda moderasyon kaydı yok.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                auditLogs.take(6).forEach { log ->
+                    Text(
+                        text = "• @${log.actorUsername}: ${log.actionSummary}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(16.dp))
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
 private fun CreateVoiceRoomDialog(
     onDismiss: () -> Unit,
-    onCreate: (String, String, VoiceRoomCategory) -> Unit
+    onCreate: (String, String, VoiceRoomCategory, RoomSeatMode, String) -> Unit
 ) {
     var title by remember { mutableStateOf("") }
     var topic by remember { mutableStateOf("") }
+    var passwordPin by remember { mutableStateOf("") }
     var category by remember { mutableStateOf(VoiceRoomCategory.SOHBET) }
+    var seatMode by remember { mutableStateOf(RoomSeatMode.SEAT_8) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = MaterialTheme.colorScheme.surface,
         title = { Text("Yeni sesli oda aç") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 OutlinedTextField(
                     value = title,
                     onValueChange = { if (it.length <= 45) title = it },
@@ -655,6 +1185,14 @@ private fun CreateVoiceRoomDialog(
                     maxLines = 2,
                     modifier = Modifier.fillMaxWidth()
                 )
+                OutlinedTextField(
+                    value = passwordPin,
+                    onValueChange = { if (it.length <= 6) passwordPin = it },
+                    label = { Text("Oda Şifresi (İsteğe Bağlı)") },
+                    placeholder = { Text("Şifresiz için boş bırak") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
                 Text("Kategori", style = MaterialTheme.typography.labelLarge)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -668,11 +1206,24 @@ private fun CreateVoiceRoomDialog(
                         )
                     }
                 }
+                Text("Koltuk Düzeni", style = MaterialTheme.typography.labelLarge)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf(RoomSeatMode.SEAT_8, RoomSeatMode.SEAT_12, RoomSeatMode.SEAT_16, RoomSeatMode.SEAT_24, RoomSeatMode.SEAT_48).forEach { mode ->
+                        FilterChip(
+                            selected = seatMode == mode,
+                            onClick = { seatMode = mode },
+                            label = { Text("${mode.seatCount} Koltuk") }
+                        )
+                    }
+                }
             }
         },
         confirmButton = {
             Button(
-                onClick = { onCreate(title, topic, category) },
+                onClick = { onCreate(title, topic, category, seatMode, passwordPin) },
                 enabled = title.trim().length >= 3,
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                 modifier = Modifier.testTag("confirm_create_room_button")

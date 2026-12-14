@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.local.KarsimaDatabase
 import com.example.data.local.SessionDataStore
 import com.example.data.repository.JoyoFeatureRepository
+import com.example.data.repository.SoMatchRepository
 import com.example.data.repository.VoiceAgencyRepository
 import com.example.domain.matching.NextSwipeDecision
 import com.example.domain.model.ActiveCallSession
@@ -24,13 +25,29 @@ import com.example.domain.model.GiftType
 import com.example.domain.model.HostApplicationItem
 import com.example.domain.model.HostSpecialty
 import com.example.domain.model.InCallMessage
+import com.example.domain.model.InventoryItemSummary
+import com.example.domain.model.MatchEntryMode
 import com.example.domain.model.MatchFilter
+import com.example.domain.model.MiniGameSpinResult
+import com.example.domain.model.MiniGameType
+import com.example.domain.model.MissionTaskItem
 import com.example.domain.model.ModerationActionType
 import com.example.domain.model.ModerationAuditEntry
 import com.example.domain.model.ModerationStats
+import com.example.domain.model.MomentFilter
+import com.example.domain.model.MomentPostItem
 import com.example.domain.model.NotificationItem
+import com.example.domain.model.PkBattleMode
+import com.example.domain.model.PkDurationOption
 import com.example.domain.model.ReportItem
 import com.example.domain.model.ReportReason
+import com.example.domain.model.RoomAuditLogItem
+import com.example.domain.model.RoomEffectsSettings
+import com.example.domain.model.RoomMusicCatalog
+import com.example.domain.model.RoomPkState
+import com.example.domain.model.RoomSeatMode
+import com.example.domain.model.StoreCatalogItem
+import com.example.domain.model.UserEconomyProgress
 import com.example.domain.model.UserProfile
 import com.example.domain.model.UserSettingsPreferences
 import com.example.domain.model.VoiceRoomCategory
@@ -65,6 +82,8 @@ enum class MatchFlowStage {
 
 data class JoyoFeatureUiState(
     val stage: MatchFlowStage = MatchFlowStage.IDLE,
+    val matchEntryMode: MatchEntryMode = MatchEntryMode.RASTGELE_SESLI,
+    val momentFilter: MomentFilter = MomentFilter.POPULER,
     val activeFilter: MatchFilter = MatchFilter(),
     val searchElapsedSeconds: Int = 0,
     val relaxLevel: FilterRelaxLevel = FilterRelaxLevel.NONE,
@@ -82,6 +101,10 @@ data class JoyoFeatureUiState(
     val safetyWarningBanner: String? = null,
     val activeChatPeer: UserProfile? = null,
     val activeVoiceRoomId: String? = null,
+    val minimizedVoiceRoomId: String? = null,
+    val roomEffects: RoomEffectsSettings = RoomEffectsSettings(),
+    val lastMiniGameResult: MiniGameSpinResult? = null,
+    val showInsufficientCoinPrompt: Boolean = false,
     val isRecordingVoiceprint: Boolean = false,
     val lastVoiceRmsPeak: Float? = null,
     val moderationStats: ModerationStats? = null,
@@ -93,6 +116,7 @@ data class JoyoFeatureUiState(
 class JoyoViewModel(
     private val repository: JoyoFeatureRepository,
     private val voiceAgencyRepository: VoiceAgencyRepository,
+    private val soMatchRepository: SoMatchRepository,
     private val currentUserId: String,
     private val appContext: Context? = null
 ) : ViewModel() {
@@ -126,6 +150,21 @@ class JoyoViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
 
     val voiceRooms: StateFlow<List<VoiceRoomSummary>> = voiceAgencyRepository.observeVoiceRooms()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+
+    val followedRoomIds: StateFlow<List<String>> = voiceAgencyRepository.observeFollowedRoomIds(currentUserId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+
+    val economyProgress: StateFlow<UserEconomyProgress> = soMatchRepository.observeEconomyProgress(currentUserId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), UserEconomyProgress(currentUserId))
+
+    val inventory: StateFlow<List<InventoryItemSummary>> = soMatchRepository.observeInventory(currentUserId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+
+    val missions: StateFlow<List<MissionTaskItem>> = soMatchRepository.observeMissions(currentUserId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+
+    val momentPosts: StateFlow<List<MomentPostItem>> = soMatchRepository.observeMomentPosts()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
 
     val agencies: StateFlow<List<AgencySummary>> = voiceAgencyRepository.observeAgencies()
@@ -165,6 +204,7 @@ class JoyoViewModel(
             repository.ensureWalletInitialized(currentUserId)
             repository.ensureLocalTestQueueSeeded()
             voiceAgencyRepository.ensureVoiceAndAgencySeeded()
+            soMatchRepository.ensureSoMatchSeeded(currentUserId)
             settings.collect { prefs ->
                 _uiState.update { state ->
                     if (state.stage == MatchFlowStage.IDLE) {
@@ -176,7 +216,21 @@ class JoyoViewModel(
     }
 
     fun clearBanner() {
-        _uiState.update { it.copy(bannerMessage = null, safetyWarningBanner = null) }
+        _uiState.update {
+            it.copy(
+                bannerMessage = null,
+                safetyWarningBanner = null,
+                showInsufficientCoinPrompt = false
+            )
+        }
+    }
+
+    fun setMatchEntryMode(mode: MatchEntryMode) {
+        _uiState.update { it.copy(matchEntryMode = mode, showInsufficientCoinPrompt = false) }
+    }
+
+    fun setMomentFilter(filter: MomentFilter) {
+        _uiState.update { it.copy(momentFilter = filter) }
     }
 
     fun updateFilter(filter: MatchFilter) {
@@ -191,7 +245,7 @@ class JoyoViewModel(
         updateFilter(_uiState.value.activeFilter.copy(vibe = vibe))
     }
 
-    // --- 1-1 Sesli Eşleşme ---
+    // --- 1-1 Sesli & Yazılı Eşleşme ---
 
     fun startSearch(requester: UserProfile) {
         if (requester.id != currentUserId) return
@@ -203,19 +257,35 @@ class JoyoViewModel(
             NextSwipeDecision.Allowed -> Unit
         }
 
+        val entryMode = _uiState.value.matchEntryMode
         searchJob?.cancel()
-        _uiState.update {
-            it.copy(
-                stage = MatchFlowStage.SEARCHING,
-                searchElapsedSeconds = 0,
-                relaxLevel = FilterRelaxLevel.NONE,
-                showRelaxSuggestion = false,
-                bannerMessage = null,
-                safetyWarningBanner = null
-            )
-        }
-
         searchJob = viewModelScope.launch {
+            val feeResult = soMatchRepository.checkOrConsumeMatchEntryFee(currentUserId, entryMode)
+            if (feeResult.isFailure) {
+                val msg = feeResult.exceptionOrNull()?.message ?: "Eşleşme başlatılamadı."
+                _uiState.update {
+                    it.copy(
+                        bannerMessage = msg,
+                        bannerIsError = true,
+                        showInsufficientCoinPrompt = entryMode == MatchEntryMode.SESLI_ARAMA
+                    )
+                }
+                return@launch
+            }
+
+            _uiState.update {
+                it.copy(
+                    stage = MatchFlowStage.SEARCHING,
+                    searchElapsedSeconds = 0,
+                    relaxLevel = FilterRelaxLevel.NONE,
+                    showRelaxSuggestion = false,
+                    bannerMessage = feeResult.getOrNull(),
+                    bannerIsError = false,
+                    showInsufficientCoinPrompt = false,
+                    safetyWarningBanner = null
+                )
+            }
+
             val startMillis = System.currentTimeMillis()
             for (sec in 0..60) {
                 if (sec == 30) {
@@ -248,10 +318,20 @@ class JoyoViewModel(
                             it.copy(
                                 stage = MatchFlowStage.IN_CALL,
                                 activeCall = session,
-                                isMicMuted = false,
+                                isMicMuted = entryMode == MatchEntryMode.YAZILI,
                                 connectionQuality = ConnectionQuality.EXCELLENT,
                                 reconnectSecondsLeft = null,
-                                inCallMessages = emptyList()
+                                inCallMessages = if (entryMode == MatchEntryMode.YAZILI) {
+                                    listOf(
+                                        InCallMessage(
+                                            id = UUID.randomUUID().toString(),
+                                            senderId = "SYSTEM",
+                                            senderLabel = "Yazılı Sohbet",
+                                            text = "Ücretsiz yazılı sohbet eşleşmesi kuruldu! Sohbet kutusundan yazışabilirsin.",
+                                            sentAtMillis = System.currentTimeMillis()
+                                        )
+                                    )
+                                } else emptyList()
                             )
                         }
                         return@launch
@@ -456,30 +536,24 @@ class JoyoViewModel(
         }
     }
 
-    // --- Xena / Somatch Tarzı Sesli Odalar ---
+    // --- Xena / Somatch Tarzı Dinamik Sesli Odalar, PK & Oda Eklentileri ---
 
-    fun enterVoiceRoom(roomId: String) {
-        _uiState.update { it.copy(activeVoiceRoomId = roomId) }
-    }
-
-    fun leaveVoiceRoom() {
-        _uiState.update { it.copy(activeVoiceRoomId = null) }
-    }
-
-    fun observeRoomSeats(roomId: String): Flow<List<VoiceRoomSeat>> =
-        voiceAgencyRepository.observeRoomSeats(roomId)
-
-    fun observeRoomMessages(roomId: String): Flow<List<VoiceRoomMessage>> =
-        voiceAgencyRepository.observeRoomMessages(roomId)
-
-    fun createVoiceRoom(title: String, topic: String, category: VoiceRoomCategory) {
+    fun enterVoiceRoom(roomId: String, enteredPin: String? = null) {
         viewModelScope.launch {
-            voiceAgencyRepository.createVoiceRoom(currentUserId, title, topic, category)
-                .onSuccess { roomId ->
+            voiceAgencyRepository.verifyRoomEntry(roomId, enteredPin)
+                .onSuccess {
+                    soMatchRepository.advanceRoomOrMicMission(currentUserId, "daily_room5")
+                    val econ = economyProgress.value
+                    val ghostNotice = if (econ.invisibleRoomEntry) {
+                        "👻 Hayalet Modu (R5+) ile odaya sessiz giriş yaptın."
+                    } else if (!econ.equippedVehicleTitle.isNullOrBlank()) {
+                        "${econ.equippedVehicleTitle} ile odaya giriş yaptın!"
+                    } else null
                     _uiState.update {
                         it.copy(
                             activeVoiceRoomId = roomId,
-                            bannerMessage = "Sesli odan açıldı! Mikrofona oturup sohbete başlayabilirsin.",
+                            minimizedVoiceRoomId = null,
+                            bannerMessage = ghostNotice,
                             bannerIsError = false
                         )
                     }
@@ -490,9 +564,187 @@ class JoyoViewModel(
         }
     }
 
+    fun minimizeVoiceRoom() {
+        val active = _uiState.value.activeVoiceRoomId ?: return
+        _uiState.update {
+            it.copy(
+                activeVoiceRoomId = null,
+                minimizedVoiceRoomId = active
+            )
+        }
+    }
+
+    fun restoreMinimizedVoiceRoom() {
+        val minId = _uiState.value.minimizedVoiceRoomId ?: return
+        _uiState.update {
+            it.copy(
+                activeVoiceRoomId = minId,
+                minimizedVoiceRoomId = null
+            )
+        }
+    }
+
+    fun leaveVoiceRoom() {
+        _uiState.update { it.copy(activeVoiceRoomId = null, minimizedVoiceRoomId = null) }
+    }
+
+    fun toggleFollowRoom(roomId: String) {
+        viewModelScope.launch {
+            val isFollowed = roomId in followedRoomIds.value
+            voiceAgencyRepository.toggleFollowRoom(currentUserId, roomId, isFollowed)
+        }
+    }
+
+    fun observeRoomSeats(roomId: String): Flow<List<VoiceRoomSeat>> =
+        voiceAgencyRepository.observeRoomSeats(roomId)
+
+    fun observeRoomMessages(roomId: String): Flow<List<VoiceRoomMessage>> =
+        voiceAgencyRepository.observeRoomMessages(roomId)
+
+    fun observeRoomPk(roomId: String): Flow<RoomPkState> =
+        voiceAgencyRepository.observeRoomPk(roomId)
+
+    fun observeRoomAuditLogs(roomId: String): Flow<List<RoomAuditLogItem>> =
+        voiceAgencyRepository.observeRoomAuditLogs(roomId)
+
+    fun createVoiceRoom(
+        title: String,
+        topic: String,
+        category: VoiceRoomCategory,
+        seatMode: RoomSeatMode = RoomSeatMode.SEAT_8,
+        passwordPin: String = ""
+    ) {
+        viewModelScope.launch {
+            voiceAgencyRepository.createVoiceRoom(
+                hostId = currentUserId,
+                rawTitle = title,
+                rawTopic = topic,
+                category = category,
+                seatMode = seatMode,
+                rawPasswordPin = passwordPin
+            )
+                .onSuccess { roomId ->
+                    _uiState.update {
+                        it.copy(
+                            activeVoiceRoomId = roomId,
+                            minimizedVoiceRoomId = null,
+                            bannerMessage = "Sesli odan açıldı (${seatMode.seatCount} koltuk)! Sohbete başlayabilirsin.",
+                            bannerIsError = false
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) }
+                }
+        }
+    }
+
+    fun changeRoomSeatMode(roomId: String, targetMode: RoomSeatMode) {
+        viewModelScope.launch {
+            voiceAgencyRepository.changeRoomSeatMode(roomId, currentUserId, targetMode)
+                .onSuccess {
+                    _uiState.update {
+                        it.copy(
+                            bannerMessage = "Oda koltuk düzeni ${targetMode.seatCount} koltuk olarak güncellendi.",
+                            bannerIsError = false
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) }
+                }
+        }
+    }
+
+    fun startRoomPk(roomId: String, mode: PkBattleMode, duration: PkDurationOption) {
+        viewModelScope.launch {
+            voiceAgencyRepository.startRoomPk(roomId, currentUserId, mode, duration)
+                .onSuccess {
+                    _uiState.update {
+                        it.copy(
+                            bannerMessage = "${mode.labelTr} başlatıldı (${duration.labelTr})!",
+                            bannerIsError = false
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) }
+                }
+        }
+    }
+
+    fun stopRoomPk(roomId: String) {
+        viewModelScope.launch {
+            voiceAgencyRepository.stopRoomPk(roomId, currentUserId)
+                .onSuccess { winner ->
+                    _uiState.update { it.copy(bannerMessage = winner, bannerIsError = false) }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) }
+                }
+        }
+    }
+
+    fun clearRoomChat(roomId: String) {
+        viewModelScope.launch {
+            voiceAgencyRepository.clearRoomChat(roomId, currentUserId)
+                .onSuccess {
+                    _uiState.update { it.copy(bannerMessage = "Oda sohbeti temizlendi.", bannerIsError = false) }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) }
+                }
+        }
+    }
+
+    fun inviteRoomMembersDaily(roomId: String) {
+        viewModelScope.launch {
+            voiceAgencyRepository.inviteRoomMembersDaily(roomId, currentUserId)
+                .onSuccess {
+                    _uiState.update {
+                        it.copy(bannerMessage = "Oda üyelerine çağrı bildirimi gönderildi!", bannerIsError = false)
+                    }
+                }
+        }
+    }
+
+    fun toggleMusicTrack(trackId: String?) {
+        _uiState.update { state ->
+            val current = state.roomEffects
+            val nextTrack = trackId ?: current.playingTrackId ?: RoomMusicCatalog.tracks.first().id
+            val nextPlaying = if (trackId != null && trackId != current.playingTrackId) true else !current.isMusicPlaying
+            state.copy(
+                roomEffects = current.copy(
+                    playingTrackId = nextTrack,
+                    isMusicPlaying = nextPlaying
+                )
+            )
+        }
+    }
+
+    fun updateRoomEffects(
+        muteEntrance: Boolean? = null,
+        muteBellAndGiftRain: Boolean? = null,
+        roomGloballyMuted: Boolean? = null
+    ) {
+        _uiState.update { state ->
+            val cur = state.roomEffects
+            state.copy(
+                roomEffects = cur.copy(
+                    muteEntranceEffects = muteEntrance ?: cur.muteEntranceEffects,
+                    muteBellAndGiftRain = muteBellAndGiftRain ?: cur.muteBellAndGiftRain,
+                    isRoomGloballyMuted = roomGloballyMuted ?: cur.isRoomGloballyMuted
+                )
+            )
+        }
+    }
+
     fun takeOrLeaveRoomSeat(roomId: String, seatIndex: Int) {
         viewModelScope.launch {
             voiceAgencyRepository.takeOrLeaveSeat(roomId, seatIndex, currentUserId)
+                .onSuccess {
+                    soMatchRepository.advanceRoomOrMicMission(currentUserId, "daily_mic")
+                }
                 .onFailure { err ->
                     _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) }
                 }
@@ -533,15 +785,136 @@ class JoyoViewModel(
                 recipientUsername = recipientUsername,
                 gift = gift
             ).onSuccess { remaining ->
+                val bonus = soMatchRepository.recordGiftProgressAndLevels(currentUserId, recipientId, gift)
+                val bonusText = if (bonus > 15L) " • 🍀 Şanslı İade: +$bonus Puan!" else ""
                 _uiState.update {
                     it.copy(
-                        bannerMessage = "@$recipientUsername yayıncısına ${gift.emoji} ${gift.labelTr} gönderildi. Kalan: $remaining jeton.",
+                        bannerMessage = "@$recipientUsername yayıncısına ${gift.emoji} ${gift.labelTr} gönderildi. Kalan: $remaining jeton$bonusText",
                         bannerIsError = false
                     )
                 }
             }.onFailure { err ->
                 _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) }
             }
+        }
+    }
+
+    // --- Momentler (Sosyal Akış) ---
+
+    fun publishMoment(body: String, photoUri: String?) {
+        viewModelScope.launch {
+            val activeRoom = _uiState.value.activeVoiceRoomId ?: _uiState.value.minimizedVoiceRoomId
+            soMatchRepository.createMomentPost(currentUserId, body, photoUri, activeRoom)
+                .onSuccess {
+                    _uiState.update {
+                        it.copy(bannerMessage = "Moment paylaşımın akışa eklendi!", bannerIsError = false)
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) }
+                }
+        }
+    }
+
+    fun toggleLikeMoment(postId: String) {
+        viewModelScope.launch {
+            soMatchRepository.toggleLikeMoment(postId)
+        }
+    }
+
+    fun addMomentComment(postId: String) {
+        viewModelScope.launch {
+            soMatchRepository.addMomentComment(postId)
+            _uiState.update {
+                it.copy(bannerMessage = "Yorumun paylaşıma eklendi.", bannerIsError = false)
+            }
+        }
+    }
+
+    fun openChatByAuthorId(authorId: String) {
+        if (authorId == currentUserId) return
+        viewModelScope.launch {
+            val peer = soMatchRepository.lookupPeerProfile(authorId)
+            if (peer != null) {
+                openChatWith(peer)
+            } else {
+                _uiState.update {
+                    it.copy(bannerMessage = "Kullanıcı profili açılamadı.", bannerIsError = true)
+                }
+            }
+        }
+    }
+
+    // --- Mağaza, Çantam, Zengin Club (R1-R10), Görevler & Mini Oyunlar ---
+
+    fun purchaseStoreItem(item: StoreCatalogItem) {
+        viewModelScope.launch {
+            soMatchRepository.purchaseStoreItem(currentUserId, item)
+                .onSuccess { msg ->
+                    _uiState.update { it.copy(bannerMessage = msg, bannerIsError = false) }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) }
+                }
+        }
+    }
+
+    fun equipInventoryItem(inventoryId: String) {
+        viewModelScope.launch {
+            soMatchRepository.equipInventoryItem(currentUserId, inventoryId)
+                .onSuccess { msg ->
+                    _uiState.update { it.copy(bannerMessage = msg, bannerIsError = false) }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) }
+                }
+        }
+    }
+
+    fun toggleInvisibleRoomEntry() {
+        viewModelScope.launch {
+            soMatchRepository.toggleInvisibleEntry(currentUserId)
+                .onSuccess { enabled ->
+                    _uiState.update {
+                        it.copy(
+                            bannerMessage = if (enabled) "Hayalet oda girişi (R5+) açıldı." else "Hayalet oda girişi kapatıldı.",
+                            bannerIsError = false
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) }
+                }
+        }
+    }
+
+    fun claimMission(missionId: String) {
+        viewModelScope.launch {
+            soMatchRepository.claimMissionReward(currentUserId, missionId)
+                .onSuccess { msg ->
+                    _uiState.update { it.copy(bannerMessage = msg, bannerIsError = false) }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) }
+                }
+        }
+    }
+
+    fun playMiniGame(game: MiniGameType, choiceLabel: String) {
+        viewModelScope.launch {
+            soMatchRepository.playVirtualMiniGame(currentUserId, game, choiceLabel)
+                .onSuccess { result ->
+                    _uiState.update {
+                        it.copy(
+                            lastMiniGameResult = result,
+                            bannerMessage = result.outcomeSummaryTr,
+                            bannerIsError = !result.won
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) }
+                }
         }
     }
 
@@ -799,11 +1172,12 @@ class JoyoViewModel(
         viewModelScope.launch {
             repository.sendGift(currentUserId, call.peer.id, gift)
                 .onSuccess { remaining ->
+                    val bonus = soMatchRepository.recordGiftProgressAndLevels(currentUserId, call.peer.id, gift)
                     val notice = InCallMessage(
                         id = UUID.randomUUID().toString(),
                         senderId = "SYSTEM",
                         senderLabel = "Hediye",
-                        text = "${gift.emoji} ${gift.labelTr} gönderildi (+${gift.diamondReward} Elmas).",
+                        text = "${gift.emoji} ${gift.labelTr} gönderildi (+${gift.diamondReward} Elmas)${if (bonus > 15L) " • 🍀 +$bonus Puan!" else ""}.",
                         sentAtMillis = System.currentTimeMillis()
                     )
                     _uiState.update {
@@ -829,7 +1203,8 @@ class JoyoViewModel(
                     _uiState.update {
                         it.copy(
                             bannerMessage = "${pack.coins} jeton eklendi. Yeni bakiye: $newBalance jeton.",
-                            bannerIsError = false
+                            bannerIsError = false,
+                            showInsufficientCoinPrompt = false
                         )
                     }
                 }
@@ -941,8 +1316,9 @@ class JoyoViewModel(
             val db = KarsimaDatabase.getInstance(appContext)
             val sessionStore = SessionDataStore(appContext)
             val repo = JoyoFeatureRepository(db.accountDao(), db.featureDao(), sessionStore)
-            val voiceAgencyRepo = VoiceAgencyRepository(db.featureDao())
-            return JoyoViewModel(repo, voiceAgencyRepo, currentUserId, appContext) as T
+            val voiceAgencyRepo = VoiceAgencyRepository(db.featureDao(), db)
+            val soMatchRepo = SoMatchRepository(db, db.featureDao(), db.accountDao())
+            return JoyoViewModel(repo, voiceAgencyRepo, soMatchRepo, currentUserId, appContext) as T
         }
     }
 }

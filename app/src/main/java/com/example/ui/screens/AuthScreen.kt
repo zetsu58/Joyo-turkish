@@ -303,36 +303,39 @@ fun AuthScreen(
                     )
                 }
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.padding(vertical = 4.dp)
-                ) {
-                    HorizontalDivider(modifier = Modifier.weight(1f))
-                    Text(
-                        text = "veya",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    HorizontalDivider(modifier = Modifier.weight(1f))
-                }
+                val googleSignInAvailable = remember { GoogleAuthHelper.isConfigured() }
+                if (googleSignInAvailable) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.padding(vertical = 4.dp)
+                    ) {
+                        HorizontalDivider(modifier = Modifier.weight(1f))
+                        Text(
+                            text = "veya",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        HorizontalDivider(modifier = Modifier.weight(1f))
+                    }
 
-                KarsimaSecondaryButton(
-                    text = stringResource(R.string.action_google_signin),
-                    leadingIcon = Icons.Outlined.AccountCircle,
-                    enabled = !uiState.isLoading,
-                    onClick = {
-                        scope.launch {
-                            when (val outcome = GoogleAuthHelper.requestGoogleSignIn(context)) {
-                                is GoogleSignInOutcome.Success -> onGoogleAccountReceived(outcome.account)
-                                GoogleSignInOutcome.Cancelled -> Unit
-                                is GoogleSignInOutcome.NotConfigured -> onAuthError(outcome.message)
-                                is GoogleSignInOutcome.Error -> onAuthError(outcome.message)
+                    KarsimaSecondaryButton(
+                        text = stringResource(R.string.action_google_signin),
+                        leadingIcon = Icons.Outlined.AccountCircle,
+                        enabled = !uiState.isLoading,
+                        onClick = {
+                            scope.launch {
+                                when (val outcome = GoogleAuthHelper.requestGoogleSignIn(context)) {
+                                    is GoogleSignInOutcome.Success -> onGoogleAccountReceived(outcome.account)
+                                    GoogleSignInOutcome.Cancelled -> Unit
+                                    is GoogleSignInOutcome.NotConfigured -> onAuthError(outcome.message)
+                                    is GoogleSignInOutcome.Error -> onAuthError(outcome.message)
+                                }
                             }
-                        }
-                    },
-                    testTag = "google_signin_button"
-                )
+                        },
+                        testTag = "google_signin_button"
+                    )
+                }
             }
         }
     }

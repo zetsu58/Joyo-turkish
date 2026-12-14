@@ -1,8 +1,8 @@
 # Joyo — Sesli Sosyal Eşleşme, Canlı Odalar, Biyometrik Doğrulama ve Ajans Platformu
 
 > **Proje Adı / GitHub Deposu:** [`zetsu58/Joyo-turkish`](https://github.com/zetsu58/Joyo-turkish)  
-> **Platform:** Android (Kotlin, Jetpack Compose, Material Design 3, Room, DataStore, BiometricPrompt, CameraX, AudioRecord)  
-> **Temel Konsept:** **Somatch** (1-1 sesli eşleşme, ses atmosferi & sohbet başlatıcı kartlar) ve **Xena** (8 mikrofon koltuklu canlı sesli odalar, ajans & yayıncı elmas ekonomisi) esintili, **tamamen ses odaklı** güvenli sosyal tanışma uygulaması.
+> **Platform:** Android (Kotlin, Jetpack Compose, Material Design 3, Room v4, DataStore, BiometricPrompt, CameraX, AudioRecord)  
+> **Temel Konsept:** **SoMatch** & **Xena** esintili, tamamen ses odaklı güvenli sosyal tanışma, 8–48 koltuklu canlı sesli odalar, PK kapışmaları, Sosyal Akış (Momentler), Üçlü Seviye / R1–R10 Zengin Club, Çift Mağaza (Altın & Puan), Görev Merkezi, sanal puanlı Mini Oyunlar, Biyometrik Doğrulama ve Ajans/Elmas ekonomisi platformu.
 
 ---
 
@@ -10,10 +10,12 @@
 
 Joyo uygulaması **MVVM + Clean Repository** mimarisi ile geliştirilmiştir:
 
-1. **Tamamen Sesli Deneyim (Voice-Only):**
-   - Görüntülü görüşme modu ve kamera PiP akışları tamamen kaldırılmıştır (`CallMode.AUDIO`).
-   - **1-1 Somatch Tarzı Eşleşme:** Kullanıcı atmosfer seçer (`VoiceVibe`: *Serbest Sohbet*, *Müzik & Akustik*, *Dil & Gurbet*, *Gece Muhabbeti*), 1-1 görüşmede iki tarafın ses dalgası aurası, **Sohbet Başlatıcı (Icebreaker)** kartları, `48 kbps HD / 32 kbps / 16 kbps` ses kalitesi göstergesi, 10 sn yeniden bağlanma mekanizması, 500 karakterlik anlık yazılı sohbet, sesli hediye gönderimi (`+Elmas` kazandırır), şikayet/engelleme ve büyük **"Sonraki"** butonu sunulur.
-   - **Xena Tarzı Çoklu Sesli Odalar:** Kategorili canlı odalarda (*Sohbet*, *Müzik*, *Sesli Tanışma*, *Oyun & Muhabbet*, *Gurbet & Dil*) **8 mikrofon koltuğu** (4x2 ızgara), koltuğa oturma/kalkma, mikrofon aç-kapat, oda sahibine özel koltuk kilitleme/açma, oda sohbeti ve koltuktaki konuşmacılara hediye gönderme bulunur.
+1. **5 Sekmeli SoMatch Ana Gezinme & Sesli Deneyim (Voice-Only):**
+   - **Sekme 1 — Eşleşme:** 3 giriş modu (*Rastgele Sesli*, *1v1 Sesli Arama* — cinsiyet filtreli dakika bazlı Coin kontrolü ve yetersiz bakiye yükleme uyarısı, *Yazılı Sohbet* — günlük ücretsiz hak), `VoiceVibe` atmosfer seçimi, 1-1 görüşmede ses dalgası aurası, **Sohbet Başlatıcı (Icebreaker)** kartları, `48 kbps HD / 32 kbps / 16 kbps` bitrate göstergesi, 10 sn yeniden bağlanma, 500 karakterlik sohbet, `+Elmas` ödüllü hediye çekmecesi ve **"Sonraki"** butonu.
+   - **Sekme 2 — Çoklu Sesli Odalar, PK & Eklentiler:** *Popüler* ve *Benim* (katıldığım / takip ettiğim) sekmeleri, PIN kilitli oda girişi, oda seviyesine göre açılan **8, 10, 12, 14, 16, 17, 20, 24, 30 ve 48 kişilik** dinamik mikrofon koltuğu modları; Normal (1v1) & Grup PK kapışmaları (`5/10/15/30/60 dk` veya `Süresiz`, canlı kırmızı-mavi skor barı); yerel müzik çalar listesi, giriş/zil/coin yağmuru efekt susturma anahtarları, sohbet temizleme, günde 1 kez üye çağırma, **Operasyon Günlüğü (Audit Log)** ve **Floating Mini-Player**.
+   - **Sekme 3 — Sosyal Akış / Momentler:** *Popüler*, *Yeni* ve *Takip Ettiklerin* filtreleri; `PickVisualMedia` ile fotoğraf + metin gönderimi, beğeni, yorum ve doğrudan **"Sohbet"** / **"Odaya Katıl"** butonları.
+   - **Sekme 4 — Mesajlar & Kişiler:** Üstte canlı **"Partiye Katıl"** sesli oda karuseli, sistem bildirimleri butonu, özel sohbetler (DM) ve aynı sekme içinde **"Kişiler & Arkadaşlar"** geçişi.
+   - **Sekme 5 — Profil, Ekonomi & Araçlar:** Üçlü Seviye (**Zenginlik**, **Karizma**, **R1–R10 Zengin Club / Süper Zengin + Hayalet Mod**), **Şanslı ID** (`000077`, `666555`, `001923`), Çift Mağaza (**Altın Alanı**, **Puan Alanı**, **Çantam**), **Görev Merkezi** (Günlük Coin & Haftalık Elmas görevleri) ve sanal **Oyun Puanı** ile çalışan 10 **Mini Oyun** (Google Play uyumlu, gerçek para/nakit çıkışı yok).
 2. **3 Adımlı Biyometrik Doğrulama Merkezi:**
    - **Adım 1 — Cihaz Biyometrisi:** `androidx.biometric.BiometricPrompt` ile parmak izi, yüz tanıma veya cihaz kilidi doğrulaması (uygulama açılışında isteğe bağlı **Biyometrik Kilit** olarak da kullanılabilir).
    - **Adım 2 — Gerçek Ses İmzası (Voiceprint):** `android.media.AudioRecord` ile mikrofondan gerçek PCM örnekleri toplanır, tepe ses seviyesi (RMS) ölçülür ve **SHA-256** ses imzası özeti üretilerek saklanır.
@@ -54,8 +56,9 @@ Joyo uygulaması **MVVM + Clean Repository** mimarisi ile geliştirilmiştir:
 
 | Dosya | Açıklama ve Yapılan İşlemler |
 |---|---|
-| `domain/model/AccountModels.kt` | `Gender`, `AccountStatus`, yeni `HostStatus` (`NONE`, `PENDING`, `APPROVED`, `REJECTED`), `UserProfile` (`biometricVerified`, `voiceVerified`, `agencyId`, `hostStatus` alanları eklendi), `SessionTokens`, `RegistrationResult`, `InterestCatalog` tanımlandı. |
-| `domain/model/FeatureModels.kt` | `CallMode` yalnızca `AUDIO` olacak şekilde dönüştürüldü; `VoiceVibe` (4 sohbet atmosferi), `VoiceIcebreakerCatalog` (sohbet başlatıcı sorular), `VoiceRoomCategory`, `VoiceRoomSeat`, `VoiceRoomSummary`, `VoiceRoomMessage`, `BiometricVerificationStatus`, `AgencySummary`, `HostSpecialty`, `HostApplicationItem`, `DiamondPayoutRequest`, `ReportReason.INAPPROPRIATE_AUDIO`, bitrate etiketli `ConnectionQuality`, `diamondReward` içeren `GiftType`, `diamondBalance` eklenen `WalletSummary` ve `biometricAppLockEnabled` + `voiceNoiseSuppressionEnabled` eklenen `UserSettingsPreferences` yazıldı. |
+| `domain/model/AccountModels.kt` | `Gender`, `AccountStatus`, `HostStatus` (`NONE`, `PENDING`, `APPROVED`, `REJECTED`), `UserProfile` (`biometricVerified`, `voiceVerified`, `agencyId`, `hostStatus`), `SessionTokens`, `RegistrationResult`, `InterestCatalog` tanımlandı. |
+| `domain/model/FeatureModels.kt` | `CallMode.AUDIO`, `VoiceVibe`, `VoiceIcebreakerCatalog`, `VoiceRoomCategory`, `VoiceRoomSeat`, `VoiceRoomSummary` (`roomLevel`, `seatCapacity`, `isPasswordLocked` eklendi), `VoiceRoomMessage`, `BiometricVerificationStatus`, `AgencySummary`, `HostSpecialty`, `HostApplicationItem`, `DiamondPayoutRequest`, `ReportReason.INAPPROPRIATE_AUDIO`, `ConnectionQuality`, `GiftType`, `WalletSummary`, `UserSettingsPreferences`. |
+| `domain/model/SoMatchModels.kt` | **Yeni:** `MatchEntryMode`, `MomentFilter`, `MomentPostItem`, `RichClubTier`, `LevelCatalog` (Zenginlik, Karizma, R1–R10), `StoreCurrency` (`ALTIN`/`PUAN`), `StoreCategory`, `SoMatchStoreCatalog`, `InventoryItemSummary`, `UserEconomyProgress`, `RoomSeatMode` (8–48 koltuk), `PkBattleMode`, `PkDurationOption`, `RoomPkState`, `RoomMusicCatalog`, `RoomEffectsSettings`, `RoomAuditLogItem`, `MissionPeriod`, `MissionTaskItem`, `MiniGameType` (10 sanal puanlı oyun), `MiniGameSpinResult`. |
 | `domain/validation/AccountValidators.kt` | 18+ yaş doğrulaması (`isAdult18Plus`), e-posta/şifre/kullanıcı adı/biyografi (150 karakter) ve ilgi alanı (en fazla 5 etiket) doğrulama kuralları. |
 | `domain/matching/MatchingEngine.kt` | Karşılıklı filtre uyumu, engellenenler/şikayet edilenlerin çift yönlü dışlanması, son 10 eşleşme koruması, 30 sn (şehir) ve 45 sn (ülke) kademeli filtre gevşetme, yeni üyelere güvenilir eşleşme önceliği, **biyometrik (+20) ve ses (+10) doğrulama puanı önceliği** ve dakikada 20 geçiş / 30 sn bekleme sınırlayıcısı (`NextSwipeRateLimiter`). |
 
@@ -78,15 +81,16 @@ Joyo uygulaması **MVVM + Clean Repository** mimarisi ile geliştirilmiştir:
 
 | Dosya | Açıklama ve Yapılan İşlemler |
 |---|---|
-| `data/local/Entities.kt` | Room varlıkları: `UserEntity` (biyometri/ses/ajans/yayıncı sütunları eklendi), `PhoneVerificationEntity`, `CallSessionEntity` (`voiceVibeName`, `icebreakerPrompt`), `MatchHistoryEntity`, `FriendEntity`, `DirectMessageEntity`, `ReportEntity`, `BlockEntity`, `WalletEntity` (`diamondBalance`), `WalletTransactionEntity`, `NotificationEntity`, `ModerationActionEntity`, ve **yeni** `BiometricProfileEntity`, `AgencyEntity`, `HostApplicationEntity`, `DiamondPayoutEntity`, `VoiceRoomEntity`, `VoiceRoomSeatEntity`, `VoiceRoomMessageEntity`. |
+| `data/local/Entities.kt` | Room varlıkları: `VoiceRoomEntity` (`roomLevel`, `seatCapacity`, `pinCode` eklendi) ve **7 yeni SoMatch tablosu** (`UserEconomyEntity`, `InventoryItemEntity`, `MomentPostEntity`, `RoomPkEntity`, `RoomAuditLogEntity`, `MissionTaskEntity`, `RoomFollowEntity`) dahil toplam 30 Room varlığı. |
 | `data/local/AccountDao.kt` | Hesap, oturum, profil tamamlama, telefon doğrulama, dondurma ve 30 gün sonrası hesap temizleme sorguları. |
-| `data/local/FeatureDao.kt` | Eşleşme kuyruğu, görüşme, arkadaşlık, mesajlaşma, cüzdan/elmas, moderasyon ve **yeni** biyometrik profil, ajans, yayıncı başvuru, elmas ödeme, sesli oda/koltuk/oda mesajı DAO yöntemleri. |
-| `data/local/KarsimaDatabase.kt` | Room veritabanı `version = 3` (tüm yeni tablolar ve `TypeConverters` dahil) olarak güncellendi. |
+| `data/local/FeatureDao.kt` | Eşleşme kuyruğu, görüşme, arkadaşlık, mesajlaşma, cüzdan/elmas, moderasyon, biyometri/ajans/yayıncı/elmas DAO'ları ile **yeni** dinamik koltuk, oda sohbeti temizleme, oda takibi, PK, operasyon günlüğü, ekonomi, envanter, görev ve moment akışı sorguları. |
+| `data/local/KarsimaDatabase.kt` | Room veritabanı **`version = 4`** (30 tablo ve `TypeConverters` dahil) olarak güncellendi. |
 | `data/local/SessionDataStore.kt` | Aktif oturum jetonları, cihaz kimliği ve kullanıcı ayarları (`defaultVoiceVibe`, `biometricAppLockEnabled`, `voiceNoiseSuppressionEnabled`, güvenlik/bildirim tercihleri). |
 | `data/remote/KarsimaApiService.kt` & `SignalingContract.kt` | Üretim sunucusu için Retrofit REST API ve WebRTC ses sinyalleşme / TURN / oda mesajlaşma sözleşmeleri. |
 | `data/repository/AccountRepository.kt` | E-posta/Google kayıt-giriş, 18+ kontrolü, profil kaydetme (yeni biyometri/ajans alanlarını koruyarak), telefon doğrulama, token yenileme ve hesap dondurma/silme mantığı. |
-| `data/repository/JoyoFeatureRepository.kt` | 1-1 sesli eşleşme kuyruğu, yerel test adaylarının tohumlanması, sesli sohbet başlatıcı atama, arkadaşlık istekleri, birebir mesajlaşma, hediye gönderiminde alıcıya **Elmas** ve bağlı ajansına toplam kazanç aktarımı, şikayet/moderasyon işlemleri. |
-| `data/repository/VoiceAgencyRepository.kt` | **Yeni:** 3 doğrulanmış örnek ajans (`YILDIZ10`, `ANADOLU`, `GURBET24`) ve 3 canlı 8-koltuklu sesli oda tohumlama; biyometrik adımları kalıcı kaydetme; ajans kurma, davet koduyla başvurma, başvuru onaylama/reddetme; biyometri onaylı **Elmas** çekim talebi; koltuk alma/bırakma, susturma, kilitleme ve oda içi hediye gönderimi. |
+| `data/repository/JoyoFeatureRepository.kt` | 1-1 sesli eşleşme kuyruğu, tohum adaylar, sesli sohbet başlatıcı atama, arkadaşlık istekleri, birebir mesajlaşma (Momentler **"Sohbet"** akışı için `allowOpenDm` + karşılıklı engel denetimi), hediye gönderiminde `+Elmas` ve ajans kazancı aktarımı, şikayet/moderasyon işlemleri. |
+| `data/repository/VoiceAgencyRepository.kt` | Doğrulanmış ajanslar (`YILDIZ10`, `ANADOLU`, `GURBET24`), biyometrik adımlar, elmas çekimi, dinamik 8–48 koltuklu ve PIN kilitli sesli odalar, oda takibi, PK kapışma motoru (`startRoomPk`/`stopRoomPk` + hediye ile PK skoru artışı), sohbet temizleme, günde 1 kez üye çağırma ve **Operasyon Günlüğü (`recordRoomAudit`)**. |
+| `data/repository/SoMatchRepository.kt` | **Yeni:** Üçlü Seviye/R1–R10 ilerlemesi, Hayalet Modu (R5+), Çift Mağaza (Altın/Puan) satın alma & Çantam ekipman kuşanma, Şanslı ID atama, Günlük Coin / Haftalık Elmas görevleri, Moment paylaşımları/beğeni/yorum, eşleşme giriş ücreti kontrolü ve sanal puanlı 10 Mini Oyun motoru. |
 
 ---
 
@@ -97,20 +101,23 @@ Joyo uygulaması **MVVM + Clean Repository** mimarisi ile geliştirilmiştir:
 | `ui/theme/Color.kt`, `Theme.kt`, `Type.kt` | Sıcak mercan / derin gece mavisi / yüksek okunabilirlikli Material 3 renk paleti, `KarsimaCallBackground` ve `Fraunces` + `Inter` tipografi sistemi. |
 | `ui/components/KarsimaComponents.kt` | `KarsimaPrimaryButton`, `KarsimaSecondaryButton`, `KarsimaTextField`, `KarsimaInfoCallout`, `KarsimaMessageBanner`, `KvkkPolicyDialog` gibi erişilebilir (48dp dokunma alanı) ortak bileşenler. |
 | `ui/state/AccountViewModel.kt` | Giriş, kayıt, doğrulama, profil kurulumu, oturum yenileme, dondurma/silme ve navigasyon adımı (`AppStep`) yönetimi. |
-| `ui/state/JoyoViewModel.kt` | 1-1 sesli eşleşme döngüsü, `VoiceVibe` seçimi, 30/45 sn filtre gevşetme, 10 sn yeniden bağlanma sayacı, `AudioRecord` ses imzası kaydı, çoklu sesli oda aksiyonları, biyometri, ajans başvuruları, elmas çekimleri, cüzdan ve moderasyon state yönetimi. |
+| `ui/state/JoyoViewModel.kt` | 1-1 sesli eşleşme döngüsü, `MatchEntryMode` seçimi, Momentler, Çift Mağaza/Çantam, Üçlü Seviye/R1–R10, Görevler, Mini Oyunlar, dinamik koltuk & PK motoru, `Floating Mini-Player` (`minimizedVoiceRoomId`), müzik/efekt ayarları, biyometri ve ajans yönetimi state akışı. |
 | `ui/screens/WelcomeScreen.kt` | Joyo marka açılış ekranı, illüstrasyon, KVKK/18+ vurgusu ve "Başla" CTA butonu. |
-| `ui/screens/AuthScreen.kt` | E-posta/şifre + Google ile giriş/kayıt, doğum tarihi ile 18+ yaş kapısı, KVKK onay kutusu ve şifre sıfırlama akışı. |
+| `ui/screens/AuthScreen.kt` | E-posta/şifre kayıt ve girişi, doğum tarihi ile 18+ yaş kapısı, KVKK onay kutusu ve şifre sıfırlama akışı. `GOOGLE_WEB_CLIENT_ID` tanımlı değilse kırık buton göstermemek için Google ile Giriş gizlenir; anahtar eklendiğinde `CredentialManager` butonu otomatik açılır. |
 | `ui/screens/ProfileSetupScreen.kt` | Kullanıcı adı, cinsiyet, doğum tarihi, ülke/şehir, Photo Picker avatar yükleme, 150 karakterlik bio, max 5 ilgi alanı etiketi ve isteğe bağlı telefon doğrulama. |
 | `ui/screens/PermissionsScreen.kt` | Ses odaklı (`RECORD_AUDIO`) tek izin açıklaması, izin isteme ve reddedilirse ayarlara yönlendirme diyaloğu. |
-| `ui/screens/MatchScreens.kt` | **Somatch tarzı Ana Sesli Eşleşme sekmesi** (`HomeMatchTab`: `VoiceVibe` çipleri, biyometri/ajans/oda özet kartları, filtre alt sayfası, büyük **"Sesli eşleş"** butonu), `SearchingOverlayScreen` (animasyonlu ses dalgası + 30 sn gevşetme önerisi) ve `CallEndedScreen`. |
-| `ui/screens/ActiveCallScreen.kt` | **Somatch tarzı 1-1 Sesli Görüşme Ekranı:** Kamera PiP kaldırıldı; yerine çift taraflı nefes alan ses dalgası aurası, **Sohbet Başlatıcı** kartı, ses bitrate/kalite göstergesi (`48 kbps HD`), mikrofon/hoparlör-kulaklık anahtarları, 500 karakterlik sohbet, `+Elmas` ödüllü hediye çekmecesi, ses güvenliği bildirimi ve **"Sonraki"** butonu. |
-| `ui/screens/VoiceRoomsScreen.kt` | **Yeni (Xena / Somatch):** `VoiceRoomsLobbyTab` (kategori filtreleri, canlı odalar listesi, yeni oda açma diyaloğu) ve `ActiveVoiceRoomScreen` (8 mikrofon koltuğu 4x2 ızgarası, koltuğa oturma/kalkma, mikrofon aç-kapat, host koltuk kilitleme, canlı oda sohbeti, yayıncılara hediye gönderimi). |
-| `ui/screens/BiometricVerificationScreen.kt` | **Yeni:** 3 adımlı Biyometrik Doğrulama Merkezi (`BiometricPrompt`, `AudioRecord` ses imzası ölçümü, CameraX canlı önizleme / Photo Picker selfie). |
-| `ui/screens/AgencyHubScreen.kt` | **Yeni:** 3 sekmeli Ajans & Yayıncı Merkezi (*Ajansa Katıl*, *Ajans Kur*, *Yayıncı & Kazanç*: elmas bakiyesi, IBAN çekim talebi ve ajans sahibi için başvuru onay kuyruğu). |
-| `ui/screens/SocialScreens.kt` | `FriendsTab`, `MessagesTab`, `DirectChatScreen` (yalnızca sesli arama, metin + hızlı emoji barı), `NotificationsDialog`. |
-| `ui/screens/ProfileSettingsTab.kt` | Profil özet kartı, rozetler (`Biyometrik Doğrulandı`, `Ses Doğrulandı`, `Onaylı Yayıncı`, `VIP`), Biyometri/Ajans/Oda geçişleri, `Biyometrik uygulama kilidi`, `Gürültü engelleme (HD Ses)`, `Otomatik ses güvenlik denetimi` ve hesap işlemleri. |
-| `ui/screens/ModerationAndWalletScreens.kt` | `ModeratorPanelScreen` (istatistikler, kritik öncelikli şikayet kuyruğu, kullanıcı arama, ban/uyarı işlemleri), `WalletAndVipScreen` (`Jeton` + `Elmas` bakiyesi, VIP yükseltme), `BlockedUsersScreen`. |
-| `ui/screens/MainShellScreen.kt` | 5 sekmeli uyarlanabilir gezinme kabuğu (`Eşleş`, `Odalar`, `Arkadaşlar`, `Mesajlar`, `Profil`), aktif arama/görüşme, aktif sesli oda, birebir sohbet ve alt modüllerin (`BIOMETRIC`, `AGENCY`, `WALLET`, `MODERATOR`, `BLOCKED_USERS`) yönlendiricisi. |
+| `ui/screens/MatchScreens.kt` | **SoMatch Sekme 1 (`HomeMatchTab`):** *Rastgele Sesli*, *1v1 Sesli Arama* (20 Coin/dk), *Yazılı Sohbet* (günlük ücretsiz hak) kartları, yetersiz bakiye yükleme uyarısı, `VoiceVibe` çipleri, biyometri/ajans/oda kısayolları, filtre alt sayfası, `SearchingOverlayScreen` ve `CallEndedScreen`. |
+| `ui/screens/MomentsScreen.kt` | **Yeni (SoMatch Sekme 3 — `MomentsTab`):** *Popüler*, *Yeni* ve *Takip Ettiklerin* akışı, `PickVisualMedia` ile fotoğraf + metin paylaşımı, beğeni/yorum ve doğrudan **"Sohbet"** / **"Odaya Katıl"** butonları. |
+| `ui/screens/ActiveCallScreen.kt` | **Somatch tarzı 1-1 Sesli Görüşme Ekranı:** Çift taraflı ses dalgası aurası, **Sohbet Başlatıcı** kartı, ses bitrate göstergesi (`48 kbps HD`), mikrofon/hoparlör anahtarları, 500 karakterlik sohbet, `+Elmas` ödüllü hediye çekmecesi, ses güvenliği bildirimi ve **"Sonraki"** butonu. |
+| `ui/screens/VoiceRoomsScreen.kt` | **SoMatch Sekme 2:** `VoiceRoomsLobbyTab` (*Popüler* / *Benim*, takip ikonu, PIN kilitli oda girişi, 8–48 koltuklu oda açma diyaloğu) ve `ActiveVoiceRoomScreen` (48 koltuğa kadar kaydırılabilir 4 sütunlu ızgara, koltuk modu değiştirme, PK skor barı & başlat/bitir, yerel müzik çalar, efekt susturma, sohbet silme, günde 1 kez davet, **Operasyon Günlüğü**, Mini Oyun açma ve **Floating Mini-Player** küçültme). |
+| `ui/screens/StoreAndClubScreens.kt` | **Yeni:** `StoreAndBagScreen` (**Altın Alanı**, **Puan Alanı**, **Çantam** ve **Şanslı ID**) ile `RichClubAndLevelsScreen` (Zenginlik Lv, Karizma Lv, R1–R10 Zengin Club / Süper Zengin ve R5+ **Hayalet Mod** anahtarı). |
+| `ui/screens/MissionsAndMiniGamesScreens.kt` | **Yeni:** `MissionCenterScreen` (Günlük Coin & Haftalık Elmas görevleri) ve `MiniGamesHubScreen` + `PlayMiniGameDialog` (sanal `Oyun Puanı` ile çalışan 10 Mini Oyun). |
+| `ui/screens/BiometricVerificationScreen.kt` | 3 adımlı Biyometrik Doğrulama Merkezi (`BiometricPrompt`, `AudioRecord` ses imzası ölçümü, CameraX canlı önizleme / Photo Picker selfie). |
+| `ui/screens/AgencyHubScreen.kt` | 3 sekmeli Ajans & Yayıncı Merkezi (*Ajansa Katıl*, *Ajans Kur*, *Yayıncı & Kazanç*: elmas bakiyesi, IBAN çekim talebi ve ajans sahibi için başvuru onay kuyruğu). |
+| `ui/screens/SocialScreens.kt` | **SoMatch Sekme 4 (`MessagesTab`):** Üstte canlı **"Partiye Katıl"** sesli oda karuseli, sistem bildirimleri butonu, özel mesajlar (DM), **"Kişiler & Arkadaşlar"** geçişiyle `FriendsTab`, `DirectChatScreen` ve `NotificationsDialog`. |
+| `ui/screens/ProfileSettingsTab.kt` | **SoMatch Sekme 5:** Profil özeti, Üçlü Seviye & Şanslı ID rozetleri, Market/Çantam, Zengin Club, Görev Merkezi, Mini Oyunlar, Biyometri/Ajans kısayolları, `HostStatus.APPROVED` rozeti, güvenlik ayarları ve hesap işlemleri. |
+| `ui/screens/ModerationAndWalletScreens.kt` | `ModeratorPanelScreen`, `WalletAndVipScreen` (`Jeton` + `Elmas` bakiyesi, VIP yükseltme), `BlockedUsersScreen`. |
+| `ui/screens/MainShellScreen.kt` | 5 sekmeli SoMatch alt/yan navigasyonu (`Eşleş`, `Odalar`, `Momentler`, `Mesajlar`, `Profil`), **Floating Mini-Player** çubuğu ve tüm alt ekran rotaları (`STORE`, `RICH_CLUB`, `MISSIONS`, `MINI_GAMES`, `BIOMETRIC`, `AGENCY`, `WALLET`, `MODERATOR`, `BLOCKED_USERS`). |
 | `MainActivity.kt` | `BiometricPrompt` desteği için `FragmentActivity` tabanlı ana aktivite; sesli görüşme/oda sırasında `FLAG_SECURE` ekran kaydı koruması ve isteğe bağlı **Biyometrik Uygulama Kilidi** kapısı. |
 
 ---
@@ -119,11 +126,12 @@ Joyo uygulaması **MVVM + Clean Repository** mimarisi ile geliştirilmiştir:
 
 | Dosya | Kapsam |
 |---|---|
-| `AccountValidationUnitTest.kt` | 18+ yaş hesabı, e-posta, şifre, kullanıcı adı, 150 karakter bio ve 5 etiket sınırlarının birim testleri. |
-| `MatchingAndSafetyUnitTest.kt` | Karşılıklı filtre uyumu, engelli/son 10 kişi hariç tutma, 30/45 sn kademeli filtre gevşetme, yeni üye + **biyometrik/ses doğrulama önceliği**, dakikada 20 "Sonraki" hız limiti, **ses güvenlik moderasyonu** (`INAPPROPRIATE_AUDIO`, `UNDERAGE_SUSPICION`) ve metin XSS temizleme testleri. |
-| `AccountRepositoryRobolectricTest.kt` | Oda (Room) içi kayıt/18+ yaş engeli, giriş hız sınırı, hesap dondurma ve 30 günlük silme döngüsü testi. |
+| `AccountValidationUnitTest.kt` | 18+ yaş hesabı, e-posta, şifre, kullanıcı adı, 150 karakter bio ve 5 etiket sınırlarının birim testleri (doğrulandı). |
+| `MatchingAndSafetyUnitTest.kt` | Karşılıklı filtre uyumu, engelli/son 10 kişi hariç tutma, 30/45 sn kademeli filtre gevşetme, yeni üye + **biyometrik/ses doğrulama önceliği**, dakikada 20 "Sonraki" hız limiti, **ses güvenlik moderasyonu** (`INAPPROPRIATE_AUDIO`, `UNDERAGE_SUSPICION`) ve metin XSS temizleme testleri (doğrulandı). |
+| `SoMatchEconomyUnitTest.kt` | **Yeni:** R1–R10 Zengin Club / Süper Zengin ilerlemesi, 8–48 dinamik koltuk modu kilit açılımları, Çift Mağaza (`ALTIN`/`PUAN`) & Şanslı ID benzersizliği ve Play uyumlu 10 sanal puanlı Mini Oyun testleri (doğrulandı). |
+| `AccountRepositoryRobolectricTest.kt` | Room içi kayıt/18+ yaş engeli, giriş hız sınırı, hesap dondurma ve 30 günlük silme döngüsü testi. |
 | `KarsimaFlowRobolectricTest.kt` | Açılış -> Kayıt (18+ kontrolü) -> Profil kurulumu -> İzin -> Ana ekran uçtan uca Compose akış testi. |
-| `ExampleUnitTest.kt` & `ExampleRobolectricTest.kt` | Temel birim ve Robolectric ortam sağlık testleri. |
+| `ExampleUnitTest.kt` & `ExampleRobolectricTest.kt` | Temel birim ve Robolectric ortam sağlık testleri (`ExampleUnitTest` doğrulandı). |
 
 ---
 

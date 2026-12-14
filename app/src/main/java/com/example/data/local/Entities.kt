@@ -175,6 +175,9 @@ data class VoiceRoomEntity(
     val category: String,
     val hostId: String,
     val agencyName: String? = null,
+    val roomLevel: Int = 3,
+    val seatCapacity: Int = 8,
+    val passwordPin: String? = null,
     val listenerCount: Int = 1,
     val isSimulatedRoom: Boolean = false,
     val isActive: Boolean = true,
@@ -207,6 +210,104 @@ data class VoiceRoomMessageEntity(
     val senderUsername: String,
     val text: String,
     val isGiftSystem: Boolean = false,
+    val createdAtMillis: Long
+)
+
+@Entity(tableName = "user_economy_progress")
+data class UserEconomyEntity(
+    @PrimaryKey val userId: String,
+    val wealthXp: Long = 0L,
+    val charmXp: Long = 0L,
+    val gamePoints: Long = 250L,
+    val dailyFreeTextMatchesLeft: Int = 5,
+    val luckyId: String? = null,
+    val equippedFrameTitle: String? = null,
+    val equippedVehicleTitle: String? = null,
+    val equippedBubbleTitle: String? = null,
+    val ringPartnerUsername: String? = null,
+    val invisibleRoomEntry: Boolean = false
+)
+
+@Entity(
+    tableName = "user_inventory_items",
+    indices = [Index(value = ["userId", "itemId"])]
+)
+data class InventoryItemEntity(
+    @PrimaryKey val id: String,
+    val userId: String,
+    val itemId: String,
+    val title: String,
+    val category: String,
+    val emoji: String,
+    val isEquipped: Boolean = false,
+    val expiresAtMillis: Long? = null,
+    val luckyIdValue: String? = null,
+    val acquiredAtMillis: Long
+)
+
+@Entity(
+    tableName = "moment_posts",
+    indices = [Index(value = ["createdAtMillis"])]
+)
+data class MomentPostEntity(
+    @PrimaryKey val id: String,
+    val authorId: String,
+    val authorUsername: String,
+    val authorCity: String,
+    val authorVipLevel: Int = 1,
+    val body: String,
+    val photoUri: String? = null,
+    val likesCount: Int = 0,
+    val commentsCount: Int = 0,
+    val isLikedByMe: Boolean = false,
+    val activeRoomId: String? = null,
+    val createdAtMillis: Long
+)
+
+@Entity(tableName = "room_pk_battles")
+data class RoomPkEntity(
+    @PrimaryKey val roomId: String,
+    val isActive: Boolean = false,
+    val mode: String = "TEAM_PK",
+    val durationLabel: String = "5 dk",
+    val redScore: Long = 0L,
+    val blueScore: Long = 0L,
+    val endsAtMillis: Long? = null
+)
+
+@Entity(
+    tableName = "room_audit_logs",
+    indices = [Index(value = ["roomId", "createdAtMillis"])]
+)
+data class RoomAuditLogEntity(
+    @PrimaryKey val id: String,
+    val roomId: String,
+    val actorUsername: String,
+    val actionSummary: String,
+    val createdAtMillis: Long
+)
+
+@Entity(tableName = "user_missions")
+data class MissionTaskEntity(
+    @PrimaryKey val id: String,
+    val userId: String,
+    val title: String,
+    val subtitle: String,
+    val period: String,
+    val targetCount: Int,
+    val currentCount: Int = 0,
+    val rewardAmount: Long,
+    val rewardUnitLabel: String,
+    val isClaimed: Boolean = false
+)
+
+@Entity(
+    tableName = "room_follows",
+    primaryKeys = ["userId", "roomId"]
+)
+data class RoomFollowEntity(
+    val userId: String,
+    val roomId: String,
     val createdAtMillis: Long
 )
 
