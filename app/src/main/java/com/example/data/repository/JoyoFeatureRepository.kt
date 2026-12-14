@@ -255,6 +255,7 @@ class JoyoFeatureRepository(
                         updatedAtMillis = now
                     )
                 )
+                featureDao.clearTransactions(userId)
                 runCatching { service.fetchWalletTransactions(limit = 50) }
                     .getOrNull()?.takeIf { it.isSuccessful }?.body()
                     ?.forEach { row ->
@@ -274,9 +275,8 @@ class JoyoFeatureRepository(
                 return
             }
             // Never replace an unknown server balance with a fabricated local balance.
-            if (featureDao.getWallet(userId) == null) {
-                featureDao.upsertWallet(WalletEntity(userId = userId, updatedAtMillis = clock()))
-            }
+            featureDao.upsertWallet(WalletEntity(userId = userId, updatedAtMillis = clock()))
+            featureDao.clearTransactions(userId)
             return
         }
 
