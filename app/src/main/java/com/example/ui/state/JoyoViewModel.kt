@@ -663,8 +663,14 @@ class JoyoViewModel(
                         CreateVoiceRoomRequestDto(
                             title = title.trim(),
                             topic = topic.trim(),
-                            category = category.name,
-                            capacity = seatMode.seatCount,
+                            category = when (category) {
+                                VoiceRoomCategory.SOHBET -> "GENERAL"
+                                VoiceRoomCategory.TANISMA -> "TANISMA"
+                                VoiceRoomCategory.MUZIK -> "MUZIK"
+                                VoiceRoomCategory.OYUN -> "GAMING"
+                                VoiceRoomCategory.GURBET -> "GURBET"
+                            },
+                            capacity = if (biometricStatus.value.isFullyVerified) seatMode.seatCount else minOf(seatMode.seatCount, 12),
                             pin = passwordPin.trim().takeIf { it.isNotEmpty() }
                         )
                     )
