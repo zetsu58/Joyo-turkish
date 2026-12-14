@@ -149,17 +149,19 @@ data class SeatAuthorityActionRequestDto(
 )
 
 @JsonClass(generateAdapter = true)
-data class SendGiftRequestDto(
-    val recipientIds: List<String>,
-    val giftId: String,
-    val idempotencyKey: String
+data class RoomGiftRequestDto(
+    val recipientId: String,
+    val giftType: String
 )
 
 @JsonClass(generateAdapter = true)
-data class SendGiftResponseDto(
-    val transactionId: String,
-    val newCoinBalance: Long,
-    val awardedDiamondsTotal: Long
+data class RoomGiftResponseDto(
+    val duplicate: Boolean,
+    val giftId: String,
+    val coinCost: String,
+    val diamondReward: String,
+    val senderCoinBalance: String,
+    val recipientDiamondBalance: String
 )
 
 @JsonClass(generateAdapter = true)
@@ -273,8 +275,8 @@ interface KarsimaApiService {
     suspend fun sendRoomGift(
         @Path("roomId") roomId: String,
         @Header("X-Idempotency-Key") idempotencyKey: String,
-        @Body body: SendGiftRequestDto
-    ): Response<SendGiftResponseDto>
+        @Body body: RoomGiftRequestDto
+    ): Response<RoomGiftResponseDto>
 
     // --- Ajans Seviye Politikası & Haftalık Bonus ---
     @GET("api/v1/agencies/tier-policy")
