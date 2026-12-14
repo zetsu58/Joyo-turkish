@@ -341,10 +341,12 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
       return reply.code(400).send({ error: "RTDN_PACKAGE_MISMATCH" });
     }
     const subNotice = notification?.subscriptionNotification;
-    const purchaseToken = typeof subNotice?.purchaseToken === "string" ? subNotice.purchaseToken : "";
+    const voidedNotice = notification?.voidedPurchaseNotification;
+    const purchaseToken = typeof subNotice?.purchaseToken === "string" ? subNotice.purchaseToken :
+      typeof voidedNotice?.purchaseToken === "string" ? voidedNotice.purchaseToken : "";
     const productId = typeof subNotice?.subscriptionId === "string" ? subNotice.subscriptionId : "";
     const notificationType = subNotice?.notificationType != null ? String(subNotice.notificationType) :
-      notification?.voidedPurchaseNotification ? "VOIDED_PURCHASE" : "OTHER";
+      voidedNotice ? "VOIDED_PURCHASE" : "OTHER";
     const purchaseTokenHash = purchaseToken ? sha256(purchaseToken) : null;
     let event: any;
     try {
@@ -387,10 +389,21 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
             vipTier: vipProducts[productId], vipExpiresAt: expiry
           } : { vipTier: "STANDARD", vipExpiresAt: null } });
         });
-      } else if (notification?.voidedPurchaseNotification) {
-        // Persist voided-purchase notices for the reconciliation queue; never
-        // silently debit a user's wallet without a reviewed refund policy.
-        req.log.warn({ messageId }, "Google Play voided purchase notice requires manual reconciliation");
+      } else if (voidedNotice) {
+        // Persist the voided notice. Wallet balances are changed only by an
+        // explicitly authorized reconciliation action below.
+        await prisma.playVoidedPurchase.upsert({
+          where: { messageId },
+          create: {
+            messageId,
+            purchaseTokenHash: purchaseToken ? sha256(purchaseToken) : null,
+            orderId: typeof voidedNotice.orderId === "string" ? voidedNotice.orderId : null,
+            productType: Number.isInteger(voidedNotice.productType) ? voidedNotice.productType : null,
+            refundType: Number.isInteger(voidedNotice.refundType) ? voidedNotice.refundType : null
+          },
+          update: {}
+        });
+        req.log.warn({ messageId }, "Google Play voided purchase queued for authorized reconciliation");
       }
       await prisma.playRtdnEvent.update({ where: { messageId }, data: { processedAt: new Date(), lastError: null } });
       return { received: true, processed: true };
@@ -399,6 +412,128 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
       await prisma.playRtdnEvent.update({ where: { messageId }, data: { lastError: message.slice(0, 500) } });
       req.log.error({ err: error, messageId }, "Google Play RTDN processing failed; Pub/Sub should retry");
       return reply.code(503).send({ error: "RTDN_PROCESSING_FAILED" });
+    }
+  });
+
+  // Administrative refund reconciliation is protected by a server-side UUID
+  // allowlist. Never infer administrator rights from client-supplied fields.
+  const reconciliationAdmins = new Set(
+    (process.env.WALLET_RECONCILIATION_ADMIN_USER_IDS ?? "")
+      .split(",").map((value) => value.trim()).filter(Boolean)
+  );
+  const requireReconciliationAdmin = async (req: FastifyRequest, reply: FastifyReply) => {
+    const userId = await authenticate(req, reply);
+    if (!userId) return null;
+    if (!reconciliationAdmins.has(userId)) {
+      reply.code(403).send({ error: "ADMIN_ACCESS_REQUIRED" });
+      return null;
+    }
+    return userId;
+  };
+
+  app.get("/api/v1/admin/billing/play/voided-purchases", async (req, reply) => {
+    const adminId = await requireReconciliationAdmin(req, reply); if (!adminId) return;
+    const query = req.query as { status?: string; limit?: string };
+    const allowedStatuses = ["PENDING", "REVIEW_REQUIRED", "REVERSED", "IGNORED"];
+    const status = query.status && allowedStatuses.includes(query.status) ? query.status : "PENDING";
+    const limit = Math.min(100, Math.max(1, Number(query.limit ?? 50) || 50));
+    const rows = await prisma.playVoidedPurchase.findMany({
+      where: { status }, orderBy: { createdAt: "asc" }, take: limit
+    });
+    const results = await Promise.all(rows.map(async (row) => {
+      const purchase = row.purchaseTokenHash
+        ? await prisma.playPurchase.findUnique({ where: { purchaseTokenHash: row.purchaseTokenHash } })
+        : row.orderId ? await prisma.playPurchase.findUnique({ where: { orderId: row.orderId } }) : null;
+      const original = purchase
+        ? await prisma.walletLedgerEntry.findUnique({ where: { id: purchase.ledgerEntryId } })
+        : null;
+      return {
+        id: row.id, messageId: row.messageId, orderId: row.orderId,
+        productType: row.productType, refundType: row.refundType, status: row.status,
+        createdAtMillis: row.createdAt.getTime(),
+        matchedPurchase: purchase ? {
+          productId: purchase.productId, userId: purchase.userId,
+          purchaseTimeMillis: purchase.purchaseTime.getTime(),
+          originalCoins: original ? Number(original.amountCoins) : null,
+          originalLedgerStatus: original?.status ?? null
+        } : null
+      };
+    }));
+    return results;
+  });
+
+  app.post("/api/v1/admin/billing/play/voided-purchases/:id/reconcile", async (req, reply) => {
+    const adminId = await requireReconciliationAdmin(req, reply); if (!adminId) return;
+    const params = req.params as { id?: string };
+    const body = req.body as { action?: string };
+    const id = typeof params.id === "string" ? params.id : "";
+    if (!/^[0-9a-f-]{36}$/i.test(id) || !["REVERSE", "REVIEW", "IGNORE"].includes(body?.action ?? "")) {
+      return reply.code(400).send({ error: "INVALID_RECONCILIATION_INPUT" });
+    }
+    const action = body.action!;
+    const record = await prisma.playVoidedPurchase.findUnique({ where: { id } });
+    if (!record) return reply.code(404).send({ error: "VOIDED_PURCHASE_NOT_FOUND" });
+    if (record.status === "REVERSED") return { reconciled: true, status: "REVERSED", reversalLedgerEntryId: record.reversalLedgerEntryId };
+    if (record.status === "IGNORED") return reply.code(409).send({ error: "VOIDED_PURCHASE_ALREADY_IGNORED" });
+
+    if (action === "REVIEW" || action === "IGNORE") {
+      const updated = await prisma.playVoidedPurchase.updateMany({
+        where: { id, status: { in: ["PENDING", "REVIEW_REQUIRED"] } },
+        data: { status: action === "REVIEW" ? "REVIEW_REQUIRED" : "IGNORED", reviewedByUserId: adminId, reviewedAt: new Date() }
+      });
+      if (!updated.count) return reply.code(409).send({ error: "RECONCILIATION_STATE_CHANGED" });
+      return { reconciled: true, status: action === "REVIEW" ? "REVIEW_REQUIRED" : "IGNORED" };
+    }
+
+    if (!record.purchaseTokenHash && !record.orderId) {
+      return reply.code(409).send({ error: "PURCHASE_REFERENCE_MISSING" });
+    }
+    try {
+      const result = await prisma.$transaction(async (tx) => {
+        const current = await tx.playVoidedPurchase.findUniqueOrThrow({ where: { id } });
+        if (current.status === "REVERSED") {
+          return { status: "REVERSED", reversalLedgerEntryId: current.reversalLedgerEntryId };
+        }
+        if (!["PENDING", "REVIEW_REQUIRED"].includes(current.status)) throw new Error("RECONCILIATION_STATE_CHANGED");
+        const purchase = current.purchaseTokenHash
+          ? await tx.playPurchase.findUnique({ where: { purchaseTokenHash: current.purchaseTokenHash } })
+          : current.orderId ? await tx.playPurchase.findUnique({ where: { orderId: current.orderId } }) : null;
+        if (!purchase) throw new Error("PURCHASE_NOT_FOUND_FOR_VOID");
+        if (!coinProducts[purchase.productId]) throw new Error("NON_COIN_PURCHASE_REQUIRES_MANUAL_REVIEW");
+        const original = await tx.walletLedgerEntry.findUnique({ where: { id: purchase.ledgerEntryId } });
+        if (!original || original.type !== "PLAY_PURCHASE" || original.amountCoins <= 0n || original.status !== "COMPLETED") {
+          throw new Error("ORIGINAL_CREDIT_NOT_REVERSIBLE");
+        }
+        const wallet = await tx.walletAccount.findUnique({ where: { userId: purchase.userId } });
+        if (!wallet) throw new Error("WALLET_NOT_FOUND");
+        // If refunded coins were already spent, the balance may become negative.
+        // This records the debt instead of silently minting or dropping value.
+        const updatedWallet = await tx.walletAccount.update({
+          where: { userId: purchase.userId },
+          data: { coinBalance: { decrement: original.amountCoins } }
+        });
+        const reversal = await tx.walletLedgerEntry.create({ data: {
+          userId: purchase.userId, type: "PLAY_REFUND_REVERSAL", category: "REFUND", status: "COMPLETED",
+          amountCoins: -original.amountCoins, amountDiamonds: 0n,
+          coinBalanceAfter: updatedWallet.coinBalance, diamondBalanceAfter: updatedWallet.diamondBalance,
+          description: "Google Play iade/iptal bakiyesi düzeltmesi",
+          referenceCode: current.messageId
+        }});
+        await tx.playVoidedPurchase.update({
+          where: { id },
+          data: { status: "REVERSED", reversalLedgerEntryId: reversal.id, reviewedByUserId: adminId, reviewedAt: new Date() }
+        });
+        return { status: "REVERSED", reversalLedgerEntryId: reversal.id, newCoinBalance: Number(updatedWallet.coinBalance) };
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      return { reconciled: true, ...result };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      const known = ["RECONCILIATION_STATE_CHANGED", "PURCHASE_NOT_FOUND_FOR_VOID", "NON_COIN_PURCHASE_REQUIRES_MANUAL_REVIEW", "ORIGINAL_CREDIT_NOT_REVERSIBLE", "WALLET_NOT_FOUND"];
+      if (known.includes(message)) return reply.code(409).send({ error: message });
+      const latest = await prisma.playVoidedPurchase.findUnique({ where: { id } });
+      if (latest?.status === "REVERSED") return { reconciled: true, status: "REVERSED", reversalLedgerEntryId: latest.reversalLedgerEntryId };
+      req.log.error({ err: error, voidedPurchaseId: id }, "Play voided purchase reconciliation failed");
+      return reply.code(409).send({ error: "RECONCILIATION_FAILED" });
     }
   });
 
