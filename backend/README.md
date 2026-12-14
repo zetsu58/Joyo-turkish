@@ -32,7 +32,7 @@ Set `DATABASE_URL`, `JWT_ACCESS_SECRET`, `GOOGLE_WEB_CLIENT_ID`, `RESEND_API_KEY
 
 ## Remaining platform work
 
-This API is the account foundation, not the entire Joyo social platform. Voice-room media/signaling, room membership and moderation, direct messaging, moments/feed, friends, gifts, wallet ledger, VIP/Club, Play Billing, agency/host workflows, payout settlement, media uploads and end-to-end device tests still require implementation. Do not enable real-money purchases or payouts until ledger reconciliation, fraud controls, store validation and compliance review are complete.
+This API is the account foundation, not the entire Joyo social platform. The wallet ledger and Google Play purchase verification routes are implemented, and the Android app now has an integrated BillingClient purchase/receipt flow for coin packs and VIP subscriptions. Real-money release still requires configured Google Play service-account credentials and Play Console products, Android build/device license tests, ledger reconciliation, fraud controls and compliance review. Voice-room media/signaling, room membership and moderation, direct messaging, moments/feed, friends, server-side gifts, agency/host workflows, payout settlement, media uploads and end-to-end device tests still require completion.
 
 ## Safety
 
