@@ -207,3 +207,86 @@ app.post("/api/v1/auth/logout", async (req, reply) => {
   });
   return reply.code(204).send();
 });
+
+
+app.get("/api/v1/users/me",async(req,reply)=>{
+  const userId=await authenticatedUser(req,reply,true); if(!userId) return;
+  const user=await prisma.user.findUnique({where:{id:userId},include:{profile:true}});
+  if(!user) return reply.code(404).send({error:"USER_NOT_FOUND"});
+  const profile=user.profile;
+  return {
+    id:user.id,email:user.email,username:profile?.username??null,
+    birthDateIso:user.birthDate.toISOString().slice(0,10),
+    gender:profile?.gender??"UNSPECIFIED",country:profile?.country??"TR",
+    city:profile?.city??"",bio:profile?.bio??"",avatarUrl:profile?.avatarUrl??null,
+    emailVerified:Boolean(user.emailVerifiedAt),phoneVerified:Boolean(profile?.phoneVerified),
+    status:user.status,interests:profile?.interests??[]
+  };
+});
+
+app.put("/api/v1/users/me/profile",async(req,reply)=>{
+  const userId=await authenticatedUser(req,reply); if(!userId) return;
+  const p=z.object({
+    username:z.string().trim().min(3).max(32).regex(/^[a-zA-Z0-9_.]+$/),
+    birthDateIso:z.string().date(),
+    gender:z.string().min(1).max(24),
+    country:z.string().length(2),
+    city:z.string().max(80),
+    bio:z.string().max(300),
+    avatarUrl:z.string().url().nullable(),
+    interests:z.array(z.string().max(40)).max(30)
+  }).safeParse(req.body);
+  if(!p.success) return reply.code(400).send({error:"INVALID_INPUT",details:p.error.flatten()});
+  const b=p.data, birth=new Date(`${b.birthDateIso}T00:00:00.000Z`);
+  if(!adult(birth)) return reply.code(403).send({error:"AGE_RESTRICTED"});
+  try {
+    const [user,profile]=await prisma.$transaction([
+      prisma.user.update({where:{id:userId},data:{birthDate:birth}}),
+      prisma.profile.upsert({where:{userId},create:{userId,username:b.username,gender:b.gender,country:b.country.toUpperCase(),city:b.city,bio:b.bio,avatarUrl:b.avatarUrl,interests:b.interests},update:{username:b.username,gender:b.gender,country:b.country.toUpperCase(),city:b.city,bio:b.bio,avatarUrl:b.avatarUrl,interests:b.interests}})
+    ]);
+    return {id:user.id,email:user.email,username:profile.username,birthDateIso:user.birthDate.toISOString().slice(0,10),gender:profile.gender,country:profile.country,city:profile.city,bio:profile.bio,avatarUrl:profile.avatarUrl,emailVerified:Boolean(user.emailVerifiedAt),phoneVerified:profile.phoneVerified,status:user.status,interests:profile.interests};
+  } catch(e) {
+    if(e instanceof Prisma.PrismaClientKnownRequestError && e.code==="P2002") return reply.code(409).send({error:"USERNAME_IN_USE"});
+    throw e;
+  }
+});
+
+app.post("/api/v1/users/me/freeze",async(req,reply)=>{
+  const userId=await authenticatedUser(req,reply); if(!userId) return;
+  await prisma.user.update({where:{id:userId},data:{status:"FROZEN"}});
+  await prisma.refreshSession.updateMany({where:{userId,revokedAt:null},data:{revokedAt:new Date()}});
+  return reply.code(204).send();
+});
+
+app.delete("/api/v1/users/me",async(req,reply)=>{
+  const userId=await authenticatedUser(req,reply); if(!userId) return;
+  await prisma.user.update({where:{id:userId},data:{status:"PENDING_DELETION",deletionRequestedAt:new Date()}});
+  await prisma.refreshSession.updateMany({where:{userId,revokedAt:null},data:{revokedAt:new Date()}});
+  return reply.code(204).send();
+});
+
+
+
+async function purgeExpiredAccounts() {
+  const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+  try {
+    const result = await prisma.user.deleteMany({
+      where: { status: "PENDING_DELETION", deletionRequestedAt: { lte: cutoff } }
+    });
+    if (result.count > 0) app.log.info({ count: result.count }, "expired accounts purged");
+  } catch (error) {
+    app.log.error({ err: error }, "account purge failed");
+  }
+}
+void purgeExpiredAccounts();
+const purgeTimer = setInterval(purgeExpiredAccounts, 24 * 60 * 60 * 1000);
+purgeTimer.unref();
+
+app.setErrorHandler((error,req,reply)=>{
+  req.log.error({err:error},"request failed");
+  const status=error.statusCode && error.statusCode>=400?error.statusCode:500;
+  return reply.code(status).send({error:status>=500?"INTERNAL_SERVER_ERROR":"REQUEST_FAILED",requestId:req.id});
+});
+app.addHook("onClose",async()=>{await prisma.$disconnect();});
+try { await app.listen({host:config.HOST,port:config.PORT}); }
+catch(e) { app.log.error(e); await prisma.$disconnect(); process.exit(1); }
