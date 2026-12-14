@@ -59,7 +59,7 @@ class PlayBillingCoordinator(
         if (result.responseCode != BillingClient.BillingResponseCode.OK &&
             result.responseCode != BillingClient.BillingResponseCode.USER_CANCELED
         ) {
-            connectionError = "Google Play satın alma yanıtı: \${result.debugMessage}"
+            connectionError = "Google Play satın alma yanıtı: ${result.debugMessage}"
         }
     }
 
@@ -85,7 +85,7 @@ class PlayBillingCoordinator(
                     queryStoreProducts()
                 } else {
                     billingConnected.set(false)
-                    connectionError = "Google Play bağlantısı kurulamadı: \${result.debugMessage}"
+                    connectionError = "Google Play bağlantısı kurulamadı: ${result.debugMessage}"
                 }
             }
 
@@ -114,9 +114,9 @@ class PlayBillingCoordinator(
                 queriedProducts = response.productDetailsList.associateBy { it.productId }
                 val missing = PlayBillingCatalog.products.map { it.productId }.filterNot(queriedProducts::containsKey)
                 connectionError = if (missing.isEmpty()) null else
-                    "Play Console'da bulunamayan ürün kimlikleri: \${missing.joinToString(", ")}"
+                    "Play Console'da bulunamayan ürün kimlikleri: ${missing.joinToString(", ")}"
             } else {
-                connectionError = "Play Store ürünleri sorgulanamadı: \${result.debugMessage}"
+                connectionError = "Play Store ürünleri sorgulanamadı: ${result.debugMessage}"
             }
         }
     }
@@ -138,7 +138,7 @@ class PlayBillingCoordinator(
         val missing = PlayBillingCatalog.products.map { it.productId }.filterNot(queriedProducts::containsKey)
         if (missing.isNotEmpty()) {
             return BillingAvailability.Blocked(
-                connectionError ?: "Play Console ürünleri eksik: \${missing.joinToString(", ")}"
+                connectionError ?: "Play Console ürünleri eksik: ${missing.joinToString(", ")}"
             )
         }
         return BillingAvailability.Blocked(
