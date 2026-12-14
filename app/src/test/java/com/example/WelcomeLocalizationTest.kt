@@ -5,19 +5,18 @@ import android.content.res.Configuration
 import android.os.LocaleList
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
+import org.junit.Assert.assertNotEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.util.Locale
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class WelcomeLocalizationTest {
 
     @Test
-    fun `welcome critical copy exists in every shipped locale`() {
+    fun `welcome critical copy exists and is translated in every shipped locale`() {
         val base = ApplicationProvider.getApplicationContext<Context>()
         val locales = listOf("tr", "en", "de", "it", "ru", "hi", "az")
         val requiredIds = listOf(
@@ -28,28 +27,27 @@ class WelcomeLocalizationTest {
             R.string.welcome_hero_description
         )
 
-        locales.forEach { languageTag ->
+        fun localizedContext(languageTag: String): Context {
             val configuration = Configuration(base.resources.configuration).apply {
                 setLocales(LocaleList.forLanguageTags(languageTag))
             }
-            val localized = base.createConfigurationContext(configuration)
+            return base.createConfigurationContext(configuration)
+        }
+
+        val turkish = localizedContext("tr")
+        locales.forEach { languageTag ->
+            val localized = localizedContext(languageTag)
             requiredIds.forEach { id ->
                 val value = localized.getString(id)
                 assertFalse("$languageTag has a blank resource for $id", value.isBlank())
+                if (languageTag != "tr") {
+                    assertNotEquals(
+                        "$languageTag unexpectedly falls back to Turkish for $id",
+                        turkish.getString(id),
+                        value
+                    )
+                }
             }
         }
-
-        val turkish = Configuration(base.resources.configuration).apply {
-            setLocales(LocaleList.forLanguageTags("tr"))
-        }
-        val english = Configuration(base.resources.configuration).apply {
-            setLocales(LocaleList.forLanguageTags("en"))
-        }
-        val trContext = base.createConfigurationContext(turkish)
-        val enContext = base.createConfigurationContext(english)
-        assertTrue(
-            "English welcome copy must not silently fall back to Turkish",
-            trContext.getString(R.string.welcome_tagline) != enContext.getString(R.string.welcome_tagline)
-        )
     }
 }
