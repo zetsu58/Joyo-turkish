@@ -348,6 +348,9 @@ model WithdrawalRequest {
   ledgerEntryId String @unique @db.Uuid
   createdAt DateTime @default(now())
   reviewedAt DateTime?
+  reviewedByUserId String? @db.Uuid
+  paidAt DateTime?
+  payoutReference String? @db.VarChar(128)
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   ledgerEntry WalletLedgerEntry @relation(fields: [ledgerEntryId], references: [id], onDelete: Restrict)
   @@index([userId, createdAt])
