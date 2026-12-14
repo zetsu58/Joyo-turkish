@@ -77,6 +77,43 @@ async function requireVerifiedUser(req: any, reply: any): Promise<string | null>
 const asString = (value: bigint) => value.toString();
 
 export async function registerAgencyRoutes(app: FastifyInstance) {
+  // Android-compatible policy endpoint. BigInt values are serialized as decimal strings.
+  app.get("/api/v1/agencies/tier-policy", async () => AGENCY_COMMISSION_TIERS.map(item => ({
+    grade: item.tier,
+    commissionPercent: item.rate,
+    minWeeklyDiamonds: asString(item.minDiamonds)
+  })));
+
+  // Read-only weekly state. Claim/credit remains disabled until a server-side
+  // wallet ledger and idempotent payout transaction are implemented.
+  app.get("/api/v1/agencies/weekly-bonus", async (req, reply) => {
+    const userId = await requireVerifiedUser(req, reply);
+    if (!userId) return;
+    const now = new Date();
+    const weekStartsAt = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+    const weekday = weekStartsAt.getUTCDay();
+    weekStartsAt.setUTCDate(weekStartsAt.getUTCDate() - ((weekday + 6) % 7));
+    const weekEndsAt = new Date(weekStartsAt.getTime() + 7 * 24 * 60 * 60 * 1000);
+    const bonus = await prisma.publisherWeeklyBonus.findUnique({
+      where: { userId_weekStartsAt_weekEndsAt: { userId, weekStartsAt, weekEndsAt } }
+    });
+    const currentWeekDiamonds = bonus ? Number(bonus.eligibleDiamonds) : 0;
+    const claimableBonusDiamonds = bonus?.status === "APPROVED" ? Number(bonus.bonusDiamonds) : 0;
+    return {
+      periodId: weekStartsAt.toISOString().slice(0, 10),
+      periodLabel: `${weekStartsAt.toISOString().slice(0, 10)} – ${weekEndsAt.toISOString().slice(0, 10)}`,
+      currentWeekDiamonds,
+      maxBonusPercent: 80,
+      claimableBonusDiamonds,
+      thresholds: PUBLISHER_WEEKLY_BONUS_THRESHOLDS.map((threshold, index) => ({
+        stepIndex: index + 1,
+        requiredDiamonds: Number(threshold),
+        rewardLabel: `%80 bonus — ${threshold.toString()} elmas eşiği`,
+        isReached: BigInt(currentWeekDiamonds) >= threshold
+      }))
+    };
+  });
+
   app.get("/api/v1/agency/policies", async () => ({
     agencyCommission: AGENCY_COMMISSION_TIERS.map(item => ({
       tier: item.tier, minDiamonds: asString(item.minDiamonds), commissionRate: item.rate
