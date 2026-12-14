@@ -74,9 +74,9 @@ function isValidTurkishIban(iban: string): boolean {
   return remainder === 1;
 }
 function effectiveVip(wallet: { vipTier: string; vipExpiresAt: Date | null } | null) {
-  if (!wallet || wallet.vipTier === "STANDARD") return { vipTier: null, vipExpiresAtMillis: null };
+  if (!wallet || wallet.vipTier === "STANDARD") return { vipTier: "STANDARD", vipExpiresAtMillis: null };
   if (wallet.vipExpiresAt && wallet.vipExpiresAt.getTime() <= Date.now()) {
-    return { vipTier: null, vipExpiresAtMillis: wallet.vipExpiresAt.getTime() };
+    return { vipTier: "STANDARD", vipExpiresAtMillis: null };
   }
   return { vipTier: wallet.vipTier, vipExpiresAtMillis: wallet.vipExpiresAt?.getTime() ?? null };
 }
