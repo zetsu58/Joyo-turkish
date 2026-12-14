@@ -28,7 +28,7 @@ Phone verification and avatar upload are intentionally not presented as producti
 
 ## Required production configuration
 
-Set `DATABASE_URL`, `JWT_ACCESS_SECRET`, `GOOGLE_WEB_CLIENT_ID`, `RESEND_API_KEY`, `EMAIL_FROM` and `APP_ORIGINS` in the hosting environment. Verify the Resend sender domain. The Google Web Client ID must match the Android Credential Manager server client ID. Set `KARSIMA_API_BASE_URL` during Android release builds.
+Set `DATABASE_URL`, `JWT_ACCESS_SECRET`, `GOOGLE_WEB_CLIENT_ID`, `RESEND_API_KEY`, `EMAIL_FROM`, `APP_ORIGINS`, `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` in the hosting environment. Verify the Resend sender domain. The Google Web Client ID must match the Android Credential Manager server client ID. Set `KARSIMA_API_BASE_URL` during Android release builds.
 
 ## Remaining platform work
 
@@ -58,7 +58,7 @@ Endpoints:
 - `POST /api/v1/rooms/:roomId/join` — validates room access/capacity and returns a 10-minute LiveKit token.
 - `POST /api/v1/rooms/:roomId/leave` — removes the current user's membership.
 
-Apply the new migration with `npm run db:migrate:deploy`. The Android Retrofit contract is present; the LiveKit Android SDK, audio-device lifecycle, reconnect handling, seat/host controls and end-to-end device verification are still separate integration work. Do not enable production traffic until those are tested against a real LiveKit project.
+Apply the new migration with `npm run db:migrate:deploy`. The Android app now includes LiveKit Android SDK 2.32.0, requests microphone permission at runtime, fetches its room token from the Joyo API, connects the active room, publishes the host microphone, subscribes to remote audio, and disconnects on exit/ViewModel cleanup. The room lobby refreshes server rooms and remote rooms can be joined as listeners. Host microphone state follows the existing local seat/mute controls. Full multi-speaker seat promotion, remote participant/seat synchronization, realtime room chat, foreground audio service and device-level audio/reconnect verification remain required before production.
 
 
 ## Social API foundation
