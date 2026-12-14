@@ -56,3 +56,8 @@ Bu sürüm yerelde tam işlevsel Room `v5` + DataStore + Android ses/biyometri A
 ## 5. Üretim Hazırlık Notu
 
 Backend, gerçek ödeme/çekim ve tam oda moderasyon sistemi tamamlanmadan finansal işlemleri veya tüm ürün özelliklerini üretim için hazır kabul etmez. Güncel engeller, gerekli ortam değişkenleri ve test listesi için [backend/READINESS.md](backend/READINESS.md) dosyasına bakın.
+
+
+## Android QA and release
+
+The Android client test matrix, accessibility checks, supported-device coverage, and release gates are documented in [docs/ANDROID_QA_CHECKLIST.md](docs/ANDROID_QA_CHECKLIST.md). The welcome-screen critical copy now has localization coverage for all seven shipped locales. This does not replace physical-device or backend integration testing.
