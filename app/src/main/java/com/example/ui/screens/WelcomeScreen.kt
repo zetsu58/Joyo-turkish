@@ -73,7 +73,7 @@ fun WelcomeScreen(
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Outlined.Forum,
-                                contentDescription = "Joyo logosu",
+                                contentDescription = stringResource(R.string.welcome_logo_description),
                                 tint = MaterialTheme.colorScheme.onPrimary,
                                 modifier = Modifier.size(22.dp)
                             )
@@ -88,7 +88,7 @@ fun WelcomeScreen(
 
                 Image(
                     painter = painterResource(id = R.drawable.img_welcome_cafe_1797175310980),
-                    contentDescription = "Kafede iki kişinin samimi sohbetini gösteren illüstrasyon",
+                    contentDescription = stringResource(R.string.welcome_hero_description),
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -126,7 +126,7 @@ fun WelcomeScreen(
                             modifier = Modifier.size(22.dp)
                         )
                         Text(
-                            text = "18 yaş ve üzeri topluluk. Saygılı sohbet, tek dokunuşla şikayet ve engelleme.",
+                            text = stringResource(R.string.welcome_safety_note),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
