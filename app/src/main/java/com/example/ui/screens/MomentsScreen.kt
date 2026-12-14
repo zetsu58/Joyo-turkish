@@ -47,6 +47,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -70,7 +72,7 @@ fun MomentsTab(
     friends: List<FriendItem>,
     selectedFilter: MomentFilter,
     onSelectFilter: (MomentFilter) -> Unit,
-    onPublishMoment: (String, String?) -> Unit,
+    onPublishMoment: suspend (String, String?) -> Boolean,
     onToggleLike: (String) -> Unit,
     onAddComment: (String) -> Unit,
     onOpenChatWithAuthor: (String) -> Unit,
@@ -167,10 +169,7 @@ fun MomentsTab(
     if (showComposeDialog) {
         ComposeMomentDialog(
             onDismiss = { showComposeDialog = false },
-            onPublish = { text, photoUri ->
-                showComposeDialog = false
-                onPublishMoment(text, photoUri)
-            }
+            onPublish = onPublishMoment
         )
     }
 }
@@ -321,10 +320,12 @@ private fun MomentPostCard(
 @Composable
 private fun ComposeMomentDialog(
     onDismiss: () -> Unit,
-    onPublish: (String, String?) -> Unit
+    onPublish: suspend (String, String?) -> Boolean
 ) {
     var body by remember { mutableStateOf("") }
     var photoUri by remember { mutableStateOf<String?>(null) }
+    var isPublishing by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     val pickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -333,7 +334,7 @@ private fun ComposeMomentDialog(
     }
 
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!isPublishing) onDismiss() },
         containerColor = MaterialTheme.colorScheme.surface,
         title = { Text("Yeni Moment Paylaş") },
         text = {
@@ -365,11 +366,22 @@ private fun ComposeMomentDialog(
         },
         confirmButton = {
             Button(
-                onClick = { onPublish(body, photoUri) },
-                enabled = body.trim().length >= 3 || photoUri != null,
+                onClick = {
+                    if (!isPublishing) {
+                        scope.launch {
+                            isPublishing = true
+                            try {
+                                if (onPublish(body.trim(), photoUri)) onDismiss()
+                            } finally {
+                                isPublishing = false
+                            }
+                        }
+                    }
+                },
+                enabled = !isPublishing && (body.trim().length >= 3 || photoUri != null),
                 modifier = Modifier.testTag("moment_publish_button")
             ) {
-                Text("Paylaş")
+                Text(if (isPublishing) "Paylaşılıyor…" else "Paylaş")
             }
         },
         dismissButton = {
