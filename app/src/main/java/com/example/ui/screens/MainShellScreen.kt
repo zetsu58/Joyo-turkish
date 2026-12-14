@@ -271,6 +271,8 @@ fun MainShellScreen(
                 onPlayMiniGame = joyoViewModel::playMiniGame,
                 onMinimizeRoom = joyoViewModel::minimizeVoiceRoom,
                 onLeaveRoom = joyoViewModel::leaveVoiceRoom,
+                liveAudioConnected = joyoState.liveAudioConnected,
+                liveAudioMicEnabled = joyoState.liveAudioMicEnabled,
                 modifier = modifier
             )
             return
