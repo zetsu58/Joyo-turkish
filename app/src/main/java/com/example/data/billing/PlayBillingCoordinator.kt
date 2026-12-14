@@ -1,5 +1,14 @@
 package com.example.data.billing
 
+import android.content.Context
+import com.android.billingclient.api.BillingClient
+import com.android.billingclient.api.BillingClientStateListener
+import com.android.billingclient.api.BillingResult
+import com.android.billingclient.api.PendingPurchasesParams
+import com.android.billingclient.api.QueryProductDetailsParams
+import com.android.billingclient.api.ProductDetails
+import com.android.billingclient.api.PurchasesUpdatedListener
+import java.util.concurrent.atomic.AtomicBoolean
 import com.example.data.local.ClaimedNonceEntity
 import com.example.data.local.FeatureDao
 import com.example.data.remote.KarsimaApiService
@@ -39,24 +48,108 @@ class PlayBillingCoordinator(
     private val featureDao: FeatureDao,
     private val apiService: KarsimaApiService?,
     private val packageName: String,
+    context: Context,
     private val clock: () -> Long = { System.currentTimeMillis() }
 ) {
+    private val billingConnected = AtomicBoolean(false)
+    @Volatile private var connectionError: String? = null
+    @Volatile private var queriedProducts: Map<String, ProductDetails> = emptyMap()
+
+    private val purchasesUpdatedListener = PurchasesUpdatedListener { result, _ ->
+        if (result.responseCode != BillingClient.BillingResponseCode.OK &&
+            result.responseCode != BillingClient.BillingResponseCode.USER_CANCELED
+        ) {
+            connectionError = "Google Play satın alma yanıtı: \${result.debugMessage}"
+        }
+    }
+
+    private val billingClient: BillingClient = BillingClient.newBuilder(context.applicationContext)
+        .setListener(purchasesUpdatedListener)
+        .enablePendingPurchases(
+            PendingPurchasesParams.newBuilder().enableOneTimeProducts().build()
+        )
+        .enableAutoServiceReconnection()
+        .build()
+
+    init {
+        connectToPlayStore()
+    }
+
+    private fun connectToPlayStore() {
+        if (billingClient.isReady || billingConnected.get()) return
+        billingClient.startConnection(object : BillingClientStateListener {
+            override fun onBillingSetupFinished(result: BillingResult) {
+                if (result.responseCode == BillingClient.BillingResponseCode.OK) {
+                    billingConnected.set(true)
+                    connectionError = null
+                    queryStoreProducts()
+                } else {
+                    billingConnected.set(false)
+                    connectionError = "Google Play bağlantısı kurulamadı: \${result.debugMessage}"
+                }
+            }
+
+            override fun onBillingServiceDisconnected() {
+                billingConnected.set(false)
+                connectionError = "Google Play bağlantısı kesildi. Yeniden bağlanılıyor."
+                connectToPlayStore()
+            }
+        })
+    }
+
+    private fun queryStoreProducts() {
+        if (!billingClient.isReady) return
+        val products = PlayBillingCatalog.products.map { spec ->
+            QueryProductDetailsParams.Product.newBuilder()
+                .setProductId(spec.productId)
+                .setProductType(
+                    if (spec.isVipSubscription) BillingClient.ProductType.SUBS
+                    else BillingClient.ProductType.INAPP
+                )
+                .build()
+        }
+        val params = QueryProductDetailsParams.newBuilder().setProductList(products).build()
+        billingClient.queryProductDetailsAsync(params) { result, response ->
+            if (result.responseCode == BillingClient.BillingResponseCode.OK) {
+                queriedProducts = response.productDetailsList.associateBy { it.productId }
+                val missing = PlayBillingCatalog.products.map { it.productId }.filterNot(queriedProducts::containsKey)
+                connectionError = if (missing.isEmpty()) null else
+                    "Play Console'da bulunamayan ürün kimlikleri: \${missing.joinToString(", ")}"
+            } else {
+                connectionError = "Play Store ürünleri sorgulanamadı: \${result.debugMessage}"
+            }
+        }
+    }
+
     fun getCatalog(): List<PlayBillingProductSpec> = PlayBillingCatalog.products
+
 
     fun checkBillingAvailability(): BillingAvailability {
         val baseStatus = NetworkClient.getConnectionStatus()
-        return when (baseStatus) {
-            is com.example.data.remote.BackendConnectionStatus.Unconfigured -> {
-                BillingAvailability.Blocked(
-                    "Google Play Billing SDK (Play Console SKU'ları) ve sunucu fiş doğrulama servisi (KARSIMA_API_BASE_URL) yapılandırılmadığı için gerçek mağaza ödemesi başlatılamaz."
-                )
-            }
-            is com.example.data.remote.BackendConnectionStatus.Configured -> {
-                BillingAvailability.Blocked(
-                    "Google Play BillingClient SDK bağımlılığı ve Play Console ürün tanımları bağlanmadan satın alma akışı başlatılamaz."
-                )
-            }
+        if (baseStatus is com.example.data.remote.BackendConnectionStatus.Unconfigured) {
+            return BillingAvailability.Blocked(
+                "Sunucu fiş doğrulama servisi (KARSIMA_API_BASE_URL) yapılandırılmadığı için satın alma açılamaz."
+            )
         }
+        if (!billingClient.isReady || !billingConnected.get()) {
+            connectToPlayStore()
+            return BillingAvailability.Blocked(connectionError ?: "Google Play Billing bağlantısı kuruluyor.")
+        }
+        val missing = PlayBillingCatalog.products.map { it.productId }.filterNot(queriedProducts::containsKey)
+        if (missing.isNotEmpty()) {
+            return BillingAvailability.Blocked(
+                connectionError ?: "Play Console ürünleri eksik: \${missing.joinToString(", ")}"
+            )
+        }
+        return BillingAvailability.Blocked(
+            "Mağaza bağlantısı ve ürün kataloğu hazır. Satın alma sonucu dinleyicisi ve uygulama içi akış henüz etkinleştirilmedi; ödeme güvenlik için kapalı."
+        )
+    }
+
+    fun getLoadedStoreProductIds(): Set<String> = queriedProducts.keys
+
+    fun close() {
+        billingClient.endConnection()
     }
 
     /**
