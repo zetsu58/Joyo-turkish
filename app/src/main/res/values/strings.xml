@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">Joyo</string>
     <string name="welcome_tagline">Sadece sesinle bağlan, kafede yan masadaki biriyle sohbet eder gibi.</string>
-    <string name="welcome_subtitle">Tek dokunuşla sesli eşleş, canlı sesli odalara katıl, biyometrik rozetle güvenle tanış.</string>
+    <string name="welcome_subtitle">Tek dokunuşla sesli eşleş ve canlı sesli odalara katıl.</string>
     <string name="welcome_safety_note">18 yaş ve üzeri topluluk. Saygılı sohbet, tek dokunuşla şikayet ve engelleme.</string>
     <string name="welcome_logo_description">Joyo logosu</string>
     <string name="welcome_hero_description">Kafede iki kişinin samimi sohbetini gösteren görsel</string>
@@ -13,7 +13,7 @@
     <string name="action_save_profile">Profili kaydet</string>
     <string name="action_allow_permissions">Mikrofona izin ver</string>
     <string name="action_open_settings">Ayarları aç</string>
-    <string name="permission_rationale_single">Sesli eşleşmeler, canlı sesli odalar ve sesli biyometrik doğrulama için mikrofon iznine ihtiyacımız var.</string>
+    <string name="permission_rationale_single">Sesli eşleşmeler ve canlı sesli odalar için mikrofon iznine ihtiyacımız var.</string>
     <string name="permission_denied_message">Mikrofona erişemedik. Sesli sohbet için ayarlardan izin ver.</string>
     <string name="age_gate_error">Joyo yalnızca 18 yaş ve üzeri kullanıcılar içindir.</string>
     <string name="kvkk_consent_label">Topluluk kurallarını, gizlilik politikasını ve KVKK aydınlatma metnini okudum, onaylıyorum.</string>
