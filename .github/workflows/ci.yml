@@ -16,6 +16,8 @@ jobs:
     defaults:
       run:
         working-directory: backend
+    env:
+      DATABASE_URL: postgresql://joyo:joyo@localhost:5432/joyo?schema=public
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -23,8 +25,6 @@ jobs:
           node-version: 22
       - run: npm install
       - name: Validate Prisma schema
-        env:
-          DATABASE_URL: postgresql://joyo:joyo@localhost:5432/joyo?schema=public
         run: npx prisma validate
       - run: npx prisma generate
       - run: npm run build
@@ -39,4 +39,4 @@ jobs:
           java-version: "17"
       - uses: gradle/actions/setup-gradle@v4
       - name: Assemble debug APK
-        run: ./gradlew :app:assembleDebug --stacktrace
+        run: chmod +x ./gradlew && ./gradlew :app:assembleDebug --stacktrace
