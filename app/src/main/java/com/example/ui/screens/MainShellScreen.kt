@@ -34,6 +34,7 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import android.app.Activity
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -99,6 +100,7 @@ fun MainShellScreen(
     var showNotificationsDialog by rememberSaveable { mutableStateOf(false) }
 
     val joyoState by joyoViewModel.uiState.collectAsStateWithLifecycle()
+    val billingActivity = LocalContext.current as? Activity
     val settings by joyoViewModel.settings.collectAsStateWithLifecycle()
     val onlineCount by joyoViewModel.onlineCount.collectAsStateWithLifecycle()
     val friends by joyoViewModel.friends.collectAsStateWithLifecycle()
@@ -458,7 +460,7 @@ fun MainShellScreen(
                 bannerMessage = joyoState.bannerMessage,
                 bannerIsError = joyoState.bannerIsError,
                 onDismissBanner = joyoViewModel::clearBanner,
-                onRequestPlayProduct = joyoViewModel::requestPlayProductPurchase
+                onRequestPlayProduct = { product -> joyoViewModel.requestPlayProductPurchase(product, billingActivity) }
             )
             return
         }
