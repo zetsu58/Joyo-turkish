@@ -206,7 +206,7 @@ class RemoteAccountRepository(
     override suspend fun logout(userId: String?) {
         val session = sessionStore.sessionFlow.first()
         if (!session.accessToken.isNullOrBlank() && !session.refreshToken.isNullOrBlank()) {
-            runCatching { api.logout("Bearer " + session.accessToken, LogoutRequestDto(session.refreshToken)) }
+            runCatching { api.logout(LogoutRequestDto(session.refreshToken, session.deviceId)) }
         }
         sessionStore.clearSession()
     }
