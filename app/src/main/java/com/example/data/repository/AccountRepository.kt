@@ -591,15 +591,42 @@ open class LocalAccountRepository(
             }
 
             val avatarDir = File(context.applicationContext.filesDir, "avatars").apply { mkdirs() }
-            val targetFile = File(avatarDir, "avatar_${userId}_${System.currentTimeMillis()}.jpg")
+            val extension = when (mimeType?.lowercase()) {
+                "image/jpeg", "image/jpg" -> "jpg"
+                "image/png" -> "png"
+                "image/webp" -> "webp"
+                "image/gif" -> "gif"
+                else -> "img"
+            }
+            val targetFile = File(
+                avatarDir,
+                "avatar_${userId}_${System.currentTimeMillis()}.$extension"
+            )
 
-            resolver.openInputStream(sourceUri)?.use { input ->
-                val bytes = input.readBytes()
-                if (bytes.size > MAX_AVATAR_BYTES) {
-                    throw IllegalArgumentException("Profil fotoğrafı en fazla 5 MB olabilir.")
-                }
-                targetFile.writeBytes(bytes)
-            } ?: throw IllegalStateException("Seçilen görsel okunamadı.")
+            var completed = false
+            try {
+                resolver.openInputStream(sourceUri)?.use { input ->
+                    targetFile.outputStream().buffered().use { output ->
+                        val buffer = ByteArray(8 * 1024)
+                        var totalBytes = 0
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            totalBytes += count
+                            if (totalBytes > MAX_AVATAR_BYTES) {
+                                throw IllegalArgumentException("Profil fotoğrafı en fazla 5 MB olabilir.")
+                            }
+                            output.write(buffer, 0, count)
+                        }
+                        if (totalBytes == 0) {
+                            throw IllegalArgumentException("Seçilen görsel boş.")
+                        }
+                    }
+                } ?: throw IllegalStateException("Seçilen görsel okunamadı.")
+                completed = true
+            } finally {
+                if (!completed) targetFile.delete()
+            }
 
             Uri.fromFile(targetFile).toString()
         }
