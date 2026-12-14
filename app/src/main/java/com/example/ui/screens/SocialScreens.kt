@@ -48,6 +48,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -444,13 +446,15 @@ fun DirectChatScreen(
     currentUserId: String,
     peer: UserProfile,
     messages: List<DirectMessage>,
-    onSendMessage: (String) -> Unit,
+    onSendMessage: suspend (String) -> Boolean,
     onCallFriend: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onBack)
     var inputText by remember { mutableStateOf("") }
+    var isSending by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     val timeFormatter = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
 
     Surface(
@@ -612,11 +616,19 @@ fun DirectChatScreen(
                         )
                         IconButton(
                             onClick = {
-                                if (inputText.isNotBlank()) {
-                                    onSendMessage(inputText)
-                                    inputText = ""
+                                val message = inputText.trim()
+                                if (message.isNotEmpty() && !isSending) {
+                                    scope.launch {
+                                        isSending = true
+                                        try {
+                                            if (onSendMessage(message)) inputText = ""
+                                        } finally {
+                                            isSending = false
+                                        }
+                                    }
                                 }
                             },
+                            enabled = inputText.isNotBlank() && !isSending,
                             modifier = Modifier
                                 .size(48.dp)
                                 .background(MaterialTheme.colorScheme.primary, CircleShape)
