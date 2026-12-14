@@ -1,0 +1,167 @@
+package com.example.data.repository
+
+import com.example.data.local.AccountDao
+import com.example.data.local.FeatureDao
+import com.example.data.local.SessionDataStore
+import com.example.data.local.UserEntity
+import com.example.data.remote.*
+import com.example.domain.model.*
+import kotlinx.coroutines.flow.first
+import org.json.JSONObject
+
+/** Server-authoritative account adapter with Room profile caching for the existing Compose UI. */
+class RemoteAccountRepository(
+    private val accountDao: AccountDao,
+    private val sessionStore: SessionDataStore,
+    featureDao: FeatureDao?,
+    private val api: KarsimaApiService
+) : LocalAccountRepository(accountDao, sessionStore, featureDao) {
+
+    private fun body(response: retrofit2.Response<*>): Any {
+        if (!response.isSuccessful) {
+            val raw = runCatching { response.errorBody()?.string() }.getOrNull()
+            val code = runCatching { JSONObject(raw ?: "{}").optString("error") }.getOrDefault("")
+            val message = when (code) {
+                "EMAIL_IN_USE" -> "Bu e-posta adresi zaten kayıtlı."
+                "INVALID_CREDENTIALS" -> "E-posta veya şifre hatalı."
+                "AGE_RESTRICTED" -> "Joyo yalnızca 18 yaş ve üzeri kullanıcılar içindir."
+                "USERNAME_IN_USE" -> "Bu kullanıcı adı başka biri tarafından kullanılıyor."
+                "EMAIL_DELIVERY_FAILED" -> "Doğrulama e-postası gönderilemedi. Daha sonra tekrar dene."
+                "INVALID_OR_EXPIRED_CODE" -> "Kod hatalı veya süresi dolmuş."
+                "ACCOUNT_UNAVAILABLE" -> "Hesap şu anda kullanılamıyor."
+                else -> "Sunucu isteği başarısız oldu (" + response.code() + ")."
+            }
+            throw IllegalStateException(message)
+        }
+        return response.body() ?: Unit
+    }
+
+    private suspend fun authenticate(response: retrofit2.Response<AuthResponseDto>): Pair<AuthResponseDto, UserProfile> {
+        val auth = body(response) as AuthResponseDto
+        val device = sessionStore.getOrCreateDeviceId()
+        sessionStore.saveSession(SessionTokens(auth.userId, auth.accessToken, auth.refreshToken, auth.accessExpiresAtMillis, device))
+        val dto = body(api.getCurrentUser("Bearer " + auth.accessToken)) as UserProfileDto
+        return auth to cache(dto)
+    }
+
+    private suspend fun cache(dto: UserProfileDto): UserProfile {
+        val previous = accountDao.getUserWithInterests(dto.id)?.user
+        val now = System.currentTimeMillis()
+        val entity = UserEntity(
+            id = dto.id, email = dto.email, googleId = previous?.googleId,
+            username = dto.username, birthDateIso = dto.birthDateIso, gender = dto.gender,
+            country = countryName(dto.country), city = dto.city, bio = dto.bio, avatarUri = dto.avatarUrl,
+            emailVerified = dto.emailVerified, phoneVerified = dto.phoneVerified,
+            phoneNumberMasked = previous?.phoneNumberMasked,
+            biometricVerified = previous?.biometricVerified ?: false,
+            voiceVerified = previous?.voiceVerified ?: false, agencyId = previous?.agencyId,
+            hostStatus = previous?.hostStatus ?: "NONE",
+            kvkkAcceptedAtMillis = previous?.kvkkAcceptedAtMillis ?: now,
+            status = dto.status, deletionScheduledAtMillis = previous?.deletionScheduledAtMillis,
+            createdAtMillis = previous?.createdAtMillis ?: now, lastSeenAtMillis = now
+        )
+        if (previous == null) accountDao.insertUser(entity) else accountDao.updateUser(entity)
+        accountDao.replaceUserInterests(dto.id, dto.interests)
+        return UserProfile(
+            id = dto.id, email = dto.email, googleId = previous?.googleId,
+            username = dto.username.orEmpty(), birthDateIso = dto.birthDateIso,
+            gender = Gender.fromNameOrDefault(dto.gender), country = countryName(dto.country),
+            city = dto.city, bio = dto.bio, avatarUri = dto.avatarUrl,
+            emailVerified = dto.emailVerified, phoneVerified = dto.phoneVerified,
+            phoneNumberMasked = previous?.phoneNumberMasked,
+            biometricVerified = previous?.biometricVerified ?: false,
+            voiceVerified = previous?.voiceVerified ?: false, agencyId = previous?.agencyId,
+            hostStatus = HostStatus.fromNameOrDefault(previous?.hostStatus),
+            kvkkAcceptedAtMillis = previous?.kvkkAcceptedAtMillis ?: now,
+            status = AccountStatus.fromNameOrDefault(dto.status),
+            deletionScheduledAtMillis = previous?.deletionScheduledAtMillis,
+            interests = dto.interests, createdAtMillis = previous?.createdAtMillis ?: now,
+            lastSeenAtMillis = now
+        )
+    }
+
+    private fun countryName(code: String) = when (code.uppercase()) {
+        "TR" -> "Türkiye"; "DE" -> "Almanya"; "GB" -> "İngiltere"; "NL" -> "Hollanda"; "US" -> "ABD"; else -> code
+    }
+    private fun countryCode(name: String) = when (name.trim().lowercase()) {
+        "türkiye", "turkiye" -> "TR"; "almanya" -> "DE"; "ingiltere", "birleşik krallık" -> "GB"; "hollanda" -> "NL"; "abd", "amerika" -> "US"; else -> name.trim().uppercase().take(2)
+    }
+
+    override suspend fun registerWithEmail(email: String, password: String, birthDateIso: String, kvkkAccepted: Boolean): Result<RegistrationResult> = runCatching {
+        val device = sessionStore.getOrCreateDeviceId()
+        val (auth, profile) = authenticate(api.register(RegisterRequestDto(email.trim(), password, birthDateIso, kvkkAccepted, device)))
+        RegistrationResult(profile, SessionTokens(auth.userId, auth.accessToken, auth.refreshToken, auth.accessExpiresAtMillis, device), "")
+    }
+
+    override suspend fun loginWithEmail(email: String, password: String): Result<UserProfile> = runCatching {
+        authenticate(api.login(LoginRequestDto(email.trim(), password, sessionStore.getOrCreateDeviceId()))).second
+    }
+
+    override suspend fun verifyEmailCode(userId: String, code: String): Result<UserProfile> = runCatching {
+        val user = accountDao.getUserWithInterests(userId)?.user ?: throw IllegalStateException("Kullanıcı önbelleği bulunamadı.")
+        body(api.verifyEmail(VerifyEmailRequestDto(user.email, code.trim())))
+        accountDao.updateUser(user.copy(emailVerified = true, lastSeenAtMillis = System.currentTimeMillis()))
+        getUser(userId) ?: throw IllegalStateException("Kullanıcı bulunamadı.")
+    }
+
+    override suspend fun resendEmailVerificationCode(userId: String): Result<String> = runCatching {
+        val token = sessionStore.sessionFlow.first().accessToken ?: throw IllegalStateException("Oturum bulunamadı.")
+        body(api.resendEmailVerification("Bearer " + token))
+        "Doğrulama e-postası gönderildiyse gelen kutunu kontrol et."
+    }
+
+    override suspend fun requestPasswordReset(email: String): Result<String> = runCatching {
+        body(api.requestPasswordReset(PasswordResetRequestDto(email.trim())))
+        "E-posta adresi kayıtlıysa şifre sıfırlama kodu gönderildi."
+    }
+
+    override suspend fun confirmPasswordReset(email: String, code: String, newPassword: String): Result<Unit> = runCatching {
+        body(api.confirmPasswordReset(PasswordResetConfirmRequestDto(email.trim(), code.trim(), newPassword)))
+        Unit
+    }
+
+    override suspend fun signInWithGoogle(googleId: String, email: String, birthDateIso: String?, kvkkAccepted: Boolean, idToken: String?): Result<UserProfile> = runCatching {
+        val token = idToken?.takeIf { it.isNotBlank() } ?: throw IllegalStateException("Google kimlik belirteci alınamadı.")
+        authenticate(api.loginWithGoogle(GoogleLoginRequestDto(token, birthDateIso, kvkkAccepted, sessionStore.getOrCreateDeviceId()))).second
+    }
+
+    override suspend fun saveProfile(userId: String, username: String, birthDateIso: String, gender: Gender, country: String, city: String, bio: String, avatarUri: String?, interests: List<String>): Result<UserProfile> = runCatching {
+        val token = sessionStore.sessionFlow.first().accessToken ?: throw IllegalStateException("Oturum bulunamadı.")
+        val avatarUrl = avatarUri?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+        val dto = ProfileUpdateRequestDto(username.trim(), birthDateIso, gender.name, countryCode(country), city.trim(), bio.trim(), avatarUrl, interests.distinct().take(5))
+        val profile = body(api.updateProfile("Bearer " + token, dto)) as UserProfileDto
+        sessionStore.markOnboardingCompleted()
+        cache(profile)
+    }
+
+    override suspend fun refreshAccessTokenIfNeeded(userId: String): Result<SessionTokens> = runCatching {
+        val old = sessionStore.sessionFlow.first().refreshToken ?: throw IllegalStateException("Oturum süresi doldu. Yeniden giriş yap.")
+        val device = sessionStore.getOrCreateDeviceId()
+        val auth = body(api.refreshToken(RefreshTokenRequestDto(old, device))) as AuthResponseDto
+        val tokens = SessionTokens(auth.userId, auth.accessToken, auth.refreshToken, auth.accessExpiresAtMillis, device)
+        sessionStore.saveSession(tokens)
+        runCatching { cache(body(api.getCurrentUser("Bearer " + auth.accessToken)) as UserProfileDto) }
+        tokens
+    }
+
+    override suspend fun freezeAccount(userId: String): Result<Unit> = runCatching {
+        val token = sessionStore.sessionFlow.first().accessToken ?: throw IllegalStateException("Oturum bulunamadı.")
+        body(api.freezeAccount("Bearer " + token))
+        sessionStore.clearSession()
+    }
+
+    override suspend fun requestAccountDeletion(userId: String): Result<Long> = runCatching {
+        val token = sessionStore.sessionFlow.first().accessToken ?: throw IllegalStateException("Oturum bulunamadı.")
+        body(api.deleteAccount("Bearer " + token))
+        sessionStore.clearSession()
+        System.currentTimeMillis() + 30L * 24 * 60 * 60 * 1000
+    }
+
+    override suspend fun logout(userId: String?) {
+        val session = sessionStore.sessionFlow.first()
+        if (!session.accessToken.isNullOrBlank() && !session.refreshToken.isNullOrBlank()) {
+            runCatching { api.logout("Bearer " + session.accessToken, LogoutRequestDto(session.refreshToken)) }
+        }
+        sessionStore.clearSession()
+    }
+}
