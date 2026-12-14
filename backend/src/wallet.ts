@@ -145,7 +145,10 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
       const ledger = await prisma.$transaction(async (tx) => {
         const prior = await tx.playPurchase.findUnique({ where: { purchaseTokenHash: tokenHash } });
         if (prior) {
-          if (prior.userId !== userId) throw new Error("PURCHASE_ALREADY_CLAIMED");
+          if (prior.userId !== userId || prior.productId !== productId ||
+              (orderId && prior.orderId && prior.orderId !== orderId)) {
+            throw new Error("PURCHASE_ALREADY_CLAIMED");
+          }
           return tx.walletLedgerEntry.findUniqueOrThrow({ where: { id: prior.ledgerEntryId } });
         }
         const wallet = await tx.walletAccount.upsert({ where: { userId }, create: { userId }, update: {} });
