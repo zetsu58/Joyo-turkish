@@ -102,7 +102,7 @@ class AccountViewModel(
                     _uiState.update {
                         it.copy(
                             isLoading = false,
-                            devVerificationCode = result.pendingVerificationCode.takeIf { it.matches(Regex("^\\\\d{6}$")) },
+                            devVerificationCode = result.pendingVerificationCode.takeIf { it.matches(Regex("^\\d{6}$")) },
                             stepOverride = AppStep.EMAIL_VERIFY,
                             infoMessage = "Kayıt tamamlandı. E-postanı doğrula."
                         )
