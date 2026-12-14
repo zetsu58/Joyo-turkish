@@ -89,6 +89,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.border
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -1195,6 +1196,19 @@ private fun VoiceSeatTile(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
                             .size(if (isCompact) 34.dp else 44.dp)
+                            .border(
+                                width = if (seat.isHostSeat) 2.dp else 1.5.dp,
+                                brush = Brush.linearGradient(
+                                    if (seat.isHostSeat) {
+                                        listOf(Color(0xFFFFE29A), Color(0xFFD69A3A), Color(0xFFFFD166))
+                                    } else if (seat.isVerifiedBiometric) {
+                                        listOf(Color(0xFF8BE7FF), Color(0xFF477DCE))
+                                    } else {
+                                        listOf(Color(0xFF8E6AC8), Color(0xFF493A72))
+                                    }
+                                ),
+                                shape = CircleShape
+                            )
                             .background(
                                 if (seat.isMuted) Color(0xFF3E2626) else Color(0xFF0F5C6E),
                                 CircleShape
@@ -1236,6 +1250,19 @@ private fun VoiceSeatTile(
                                 tint = Color(0xFF7AD7F0),
                                 modifier = Modifier.size(11.dp)
                             )
+                        }
+                        if (seat.isHostSeat) {
+                            Surface(
+                                color = Color(0x33FFD166),
+                                shape = RoundedCornerShape(5.dp)
+                            ) {
+                                Text(
+                                    text = "HOST",
+                                    color = Color(0xFFFFD166),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
+                                )
+                            }
                         }
                     }
                     if (!isCompact) {
