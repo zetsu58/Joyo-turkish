@@ -144,7 +144,7 @@ app.post("/api/v1/auth/password-reset/request", { config: { rateLimit: { max: 5,
 });
 
 app.post("/api/v1/auth/password-reset/confirm", { config: { rateLimit: { max: 8, timeWindow: "15 minutes" } } }, async (req, reply) => {
-  const p = z.object({ email: z.string().trim().email().max(320), code: z.string().regex(/^\\d{6}$/), newPassword: z.string().min(10).max(128) }).safeParse(req.body);
+  const p = z.object({ email: z.string().trim().email().max(320), code: z.string().regex(/^\d{6}$/), newPassword: z.string().min(10).max(128) }).safeParse(req.body);
   if (!p.success) return reply.code(400).send({ error: "INVALID_INPUT" });
   const user = await prisma.user.findUnique({ where: { email: p.data.email.toLowerCase() } });
   if (!user) return reply.code(400).send({ error: "INVALID_OR_EXPIRED_CODE" });
