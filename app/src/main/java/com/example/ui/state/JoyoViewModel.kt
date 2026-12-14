@@ -1647,7 +1647,8 @@ class JoyoViewModel(
             val billingCoordinator = PlayBillingCoordinator(
                 featureDao = db.featureDao(),
                 apiService = apiService,
-                packageName = appContext.packageName
+                packageName = appContext.packageName,
+                context = appContext
             )
             val repo = JoyoFeatureRepository(
                 accountDao = db.accountDao(),
