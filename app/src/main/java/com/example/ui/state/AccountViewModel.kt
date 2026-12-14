@@ -10,6 +10,9 @@ import com.example.data.local.SessionDataStore
 import com.example.data.local.StoredSessionState
 import com.example.data.repository.AccountRepository
 import com.example.data.repository.LocalAccountRepository
+import com.example.data.repository.RemoteAccountRepository
+import com.example.data.remote.KarsimaApiClient
+import com.example.BuildConfig
 import com.example.domain.model.Gender
 import com.example.domain.model.UserProfile
 import com.example.security.GoogleCredentialAccount
@@ -121,7 +124,9 @@ class AccountViewModel(
             _uiState.update { it.copy(isLoading = true, errorMessage = null, infoMessage = null) }
             repository.loginWithEmail(email, password)
                 .onSuccess { profile ->
-                    val nextStep = if (profile.isProfileComplete) {
+                    val nextStep = if (!profile.emailVerified) {
+                        AppStep.EMAIL_VERIFY
+                    } else if (profile.isProfileComplete) {
                         AppStep.MAIN_SHELL
                     } else {
                         AppStep.PROFILE_SETUP
@@ -506,7 +511,12 @@ class AccountViewModel(
             val appContext = context.applicationContext
             val db = KarsimaDatabase.getInstance(appContext)
             val sessionStore = SessionDataStore(appContext)
-            val repo = LocalAccountRepository(db.accountDao(), sessionStore, db.featureDao())
+            val api = KarsimaApiClient.createOrNull()
+            val repo = when {
+                api != null -> RemoteAccountRepository(db.accountDao(), sessionStore, db.featureDao(), api)
+                BuildConfig.DEBUG -> LocalAccountRepository(db.accountDao(), sessionStore, db.featureDao())
+                else -> error("Üretim sürümü için KARSIMA_API_BASE_URL tanımlanmalıdır.")
+            }
             return AccountViewModel(repo) as T
         }
     }
