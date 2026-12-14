@@ -369,6 +369,7 @@ fun WalletAndVipScreen(
     modifier: Modifier = Modifier,
     giftHistory: List<GiftHistoryEntry> = emptyList(),
     billingAvailability: BillingAvailability = BillingAvailability.Blocked("Google Play Billing kontrol ediliyor."),
+    storePriceDisplays: Map<String, String> = emptyMap(),
     bannerMessage: String? = null,
     bannerIsError: Boolean = false,
     onDismissBanner: () -> Unit = {},
@@ -545,8 +546,9 @@ fun WalletAndVipScreen(
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(plan.title, style = MaterialTheme.typography.titleSmall)
+                                        val localizedPrice = storePriceDisplays[plan.productId] ?: plan.fallbackPriceDisplayTr
                                         Text(
-                                            text = "${plan.descriptionTr} • ${plan.fallbackPriceDisplayTr}",
+                                            text = "${plan.descriptionTr} • $localizedPrice",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -582,6 +584,10 @@ fun WalletAndVipScreen(
             }
 
             items(CoinCatalog.packages, key = { it.id }) { pack ->
+                val playProduct = PlayBillingCatalog.products.firstOrNull {
+                    !it.isVipSubscription && it.coinAmount == pack.coins
+                }
+                val localizedPrice = playProduct?.let { storePriceDisplays[it.productId] } ?: pack.priceDisplayTr
                 Surface(
                     color = MaterialTheme.colorScheme.surface,
                     shape = RoundedCornerShape(14.dp),
@@ -601,7 +607,7 @@ fun WalletAndVipScreen(
                             Icon(Icons.Outlined.ShoppingBag, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                             Column {
                                 Text(pack.title, style = MaterialTheme.typography.titleSmall)
-                                Text(pack.priceDisplayTr, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(localizedPrice, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
                         Button(
