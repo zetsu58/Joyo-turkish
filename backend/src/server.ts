@@ -99,7 +99,8 @@ app.post("/api/v1/auth/refresh",async(req,reply)=>{
   if(!old || old.deviceId!==p.data.deviceId || old.revokedAt || old.expiresAt<=new Date()) return reply.code(401).send({error:"INVALID_REFRESH_TOKEN"});
   const user=await prisma.user.findUnique({where:{id:old.userId}});
   if(!user || user.status!=="ACTIVE") return reply.code(403).send({error:"ACCOUNT_UNAVAILABLE"});
-  await prisma.refreshSession.update({where:{id:old.id},data:{revokedAt:new Date()}});
+  const revoked=await prisma.refreshSession.updateMany({where:{id:old.id,revokedAt:null,expiresAt:{gt:new Date()}},data:{revokedAt:new Date()}});
+  if(revoked.count!==1) return reply.code(401).send({error:"REFRESH_TOKEN_ALREADY_USED"});
   return {...await session(user.id,p.data.deviceId),emailVerified:Boolean(user.emailVerifiedAt),profileComplete:await complete(user.id)};
 });
 
@@ -171,7 +172,8 @@ app.post("/api/v1/users/me/freeze",async(req,reply)=>{
 
 app.delete("/api/v1/users/me",async(req,reply)=>{
   const userId=await authenticatedUser(req,reply); if(!userId) return;
-  await prisma.user.delete({where:{id:userId}});
+  await prisma.user.update({where:{id:userId},data:{status:"PENDING_DELETION"}});
+  await prisma.refreshSession.updateMany({where:{userId,revokedAt:null},data:{revokedAt:new Date()}});
   return reply.code(204).send();
 });
 \napp.setErrorHandler((error,req,reply)=>{
