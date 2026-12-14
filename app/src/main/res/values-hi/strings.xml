@@ -2,6 +2,9 @@
     <string name="app_name">Joyo</string>
     <string name="welcome_tagline">केवल अपनी आवाज़ से जुड़ें, जैसे कैफ़े में बगल की मेज़ पर बात कर रहे हों।</string>
     <string name="welcome_subtitle">एक टैप में वॉयस मैच करें, लाइव वॉयस रूम में जुड़ें और बायोमेट्रिक सुरक्षा के साथ मिलें।</string>
+    <string name="welcome_safety_note">केवल 18 वर्ष और उससे अधिक आयु के लोगों का समुदाय। सम्मानजनक बातचीत, एक टैप में रिपोर्ट और ब्लॉक।</string>
+    <string name="welcome_logo_description">Joyo लोगो</string>
+    <string name="welcome_hero_description">कैफ़े में दोस्ताना बातचीत करते दो लोगों का चित्र</string>
     <string name="action_start">शुरू करें</string>
     <string name="action_continue">जारी रखें</string>
     <string name="action_register">पंजीकरण करें</string>
