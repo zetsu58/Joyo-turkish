@@ -3,7 +3,6 @@ package com.example.ui.state
 import android.content.Context
 import android.app.Activity
 import com.android.billingclient.api.Purchase
-import com.android.billingclient.api.BillingClient
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -299,6 +298,7 @@ class JoyoViewModel(
 
     override fun onCleared() {
         super.onCleared()
+        repository.closePlayBillingConnection()
         stopAudioSessionIfIdle(forceRelease = true)
     }
 
