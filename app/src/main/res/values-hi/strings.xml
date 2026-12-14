@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">Joyo</string>
     <string name="welcome_tagline">केवल अपनी आवाज़ से जुड़ें, जैसे कैफ़े में बगल की मेज़ पर बात कर रहे हों।</string>
-    <string name="welcome_subtitle">एक टैप में वॉयस मैच करें, लाइव वॉयस रूम में जुड़ें और बायोमेट्रिक सुरक्षा के साथ मिलें।</string>
+    <string name="welcome_subtitle">एक टैप में वॉयस मैच करें और लाइव वॉयस रूम में जुड़ें।</string>
     <string name="welcome_safety_note">केवल 18 वर्ष और उससे अधिक आयु के लोगों का समुदाय। सम्मानजनक बातचीत, एक टैप में रिपोर्ट और ब्लॉक।</string>
     <string name="welcome_logo_description">Joyo लोगो</string>
     <string name="welcome_hero_description">कैफ़े में दोस्ताना बातचीत करते दो लोगों का चित्र</string>
@@ -13,7 +13,7 @@
     <string name="action_save_profile">प्रोफ़ाइल सहेजें</string>
     <string name="action_allow_permissions">माइक्रोफ़ोन की अनुमति दें</string>
     <string name="action_open_settings">सेटिंग्स खोलें</string>
-    <string name="permission_rationale_single">वॉयस मैच, लाइव वॉयस रूम और वॉयसप्रिंट सत्यापन के लिए हमें माइक्रोफ़ोन की अनुमति चाहिए।</string>
+    <string name="permission_rationale_single">वॉयस मैच और लाइव वॉयस रूम के लिए हमें माइक्रोफ़ोन की अनुमति चाहिए।</string>
     <string name="permission_denied_message">माइक्रोफ़ोन तक पहुंच नहीं मिली। कृपया सेटिंग्स से अनुमति दें।</string>
     <string name="age_gate_error">Joyo केवल 18 वर्ष और उससे अधिक उम्र के उपयोगकर्ताओं के लिए है।</string>
     <string name="kvkk_consent_label">मैंने सामुदायिक नियम, गोपनीयता नीति और डेटा सुरक्षा सूचना पढ़ ली है और स्वीकार करता/करती हूँ।</string>
