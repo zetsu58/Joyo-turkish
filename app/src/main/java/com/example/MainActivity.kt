@@ -327,12 +327,12 @@ private fun BiometricAppLockGate(
                     onClick = {
                         val activity = context as? FragmentActivity
                         if (activity == null) {
-                            onUnlocked()
+                            errorMessage = "Güvenli doğrulama ekranı başlatılamadı. Uygulamayı yeniden aç veya hesabından çıkış yap."
                         } else {
                             val capability = BiometricAuthHelper.checkCapability(context)
                             if (!capability.isAvailable) {
+                                // Fail closed: biometric/device-credential failure must never unlock the app.
                                 errorMessage = capability.statusLabelTr
-                                onUnlocked()
                             } else {
                                 BiometricAuthHelper.authenticate(
                                     activity = activity,
