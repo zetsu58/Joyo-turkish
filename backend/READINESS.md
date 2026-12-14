@@ -28,7 +28,7 @@ Never commit real credentials to GitHub. Set them in the hosting provider's secr
 
 The Android Retrofit contract declares wallet, Play purchase verification, diamond withdrawal, room seat authority, room gifts, weekly bonus claims and mini-game/mission claims. The current backend Prisma schema does not yet contain wallet ledger, purchase receipt, withdrawal, mission or idempotency persistence models, and the backend route modules do not implement the full set of those operations. These must remain unavailable rather than returning fake success.
 
-The backend now exposes the Android room-token route `/api/v1/rooms/{roomId}/token` and returns the expected token DTO. It also exposes host-only promote/demote seat endpoints; verify these against LiveKit in an integration environment before enabling production rooms.
+The backend now exposes the Android room-token route `/api/v1/rooms/{roomId}/token` and returns the expected token DTO. It also exposes host-only promote/demote endpoints that update persisted room membership. They do not yet call LiveKit's server-side participant permission update API for users already connected; active-session role changes must be completed and integration-tested before production rooms are enabled.
 
 Android-compatible read endpoints `/api/v1/agencies/tier-policy` and `/api/v1/agencies/weekly-bonus` have been added. Weekly bonus claiming is intentionally not implemented until a server-side wallet ledger and idempotent credit transaction exist; the claim route must not be treated as available.
 
