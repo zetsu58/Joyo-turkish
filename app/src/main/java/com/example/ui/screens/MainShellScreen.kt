@@ -472,6 +472,7 @@ fun MainShellScreen(
                 modifier = modifier,
                 giftHistory = userGiftHistory,
                 billingAvailability = joyoState.billingAvailability,
+                storePriceDisplays = joyoState.billingPriceDisplays,
                 bannerMessage = joyoState.bannerMessage,
                 bannerIsError = joyoState.bannerIsError,
                 onDismissBanner = joyoViewModel::clearBanner,
