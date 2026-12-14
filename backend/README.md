@@ -1,24 +1,39 @@
-# Joyo API foundation
+# Joyo API
 
-Additive backend for the existing Kotlin/Jetpack Compose app. Stack: Node.js 22, Fastify, PostgreSQL, Prisma, Argon2id and Google ID-token verification.
+Additive production API for the existing Kotlin/Jetpack Compose Android application. Stack: Node.js 22, Fastify, PostgreSQL, Prisma and Argon2id.
 
-## Local run
-1. Copy `.env.example` to `.env`; generate two independent secrets of at least 32 characters.
-2. Start PostgreSQL and set `DATABASE_URL`.
-3. Run `npm install`, `npm run db:generate`, `npm run db:push`, `npm run dev`.
+## Local development
 
-## Endpoints
-- `GET /health`
-- `POST /api/v1/auth/register` — 18+ gate, KVKK acceptance timestamp, Argon2id, email verification dispatch.
-- `POST /api/v1/auth/login`
-- `POST /api/v1/auth/google` — server-side Google ID token verification.
-- `POST /api/v1/auth/refresh` — opaque device-bound refresh token rotation.
-- `POST /api/v1/auth/verify-email`
+1. Copy `.env.example` to `.env`; generate a unique `JWT_ACCESS_SECRET` with at least 32 random bytes.
+2. Start PostgreSQL and configure `DATABASE_URL`.
+3. Run `npm install`, `npm run db:generate`, `npm run db:push`, then `npm run dev`.
+4. For a database created from migrations, use `npm run db:migrate:deploy` instead of `db:push`.
 
-The Android app currently instantiates `LocalAccountRepository`; this backend is not yet wired into the Android repository. That integration must be completed before real accounts are used. The remaining feature APIs (profile, rooms, messaging, economy, agency and moderation) are not implemented in this foundation.
+## Implemented API
 
-## Production secrets
-Set `DATABASE_URL`, `JWT_ACCESS_SECRET`, `GOOGLE_WEB_CLIENT_ID`, `RESEND_API_KEY`, `EMAIL_FROM` and `APP_ORIGINS` in the hosting environment. Never commit real secrets.
+- `GET /health` — API and database readiness.
+- `POST /api/v1/auth/register` — 18+ validation, KVKK acceptance timestamp, Argon2id password hashing and verification email.
+- `POST /api/v1/auth/login` and `POST /api/v1/auth/google` — server-side account authentication and Google ID-token verification.
+- `POST /api/v1/auth/refresh` — one-time opaque refresh-token rotation bound to device ID.
+- `POST /api/v1/auth/verify-email` and authenticated `POST /api/v1/auth/resend-verification`.
+- `POST /api/v1/auth/password-reset/request` and `POST /api/v1/auth/password-reset/confirm` — generic request response, expiring one-time codes, attempt limits and session revocation.
+- Authenticated `POST /api/v1/auth/logout`, `GET /api/v1/users/me`, `PUT /api/v1/users/me/profile`, `POST /api/v1/users/me/freeze`, and `DELETE /api/v1/users/me`.
+- Frozen accounts can reactivate by authenticating again. Pending deletion is purged after the 30-day grace period by the API worker.
 
-## Migration safety
-The current schema is a starting point. Use reviewed Prisma migrations for production; do not use destructive schema changes against a live database.
+## Android integration
+
+When `KARSIMA_API_BASE_URL` is set as a Gradle property or environment variable, the Android app uses `RemoteAccountRepository` for account registration, login, Google login, profile reads/updates, email verification, password reset, token rotation, freeze, deletion and logout. Room remains a profile cache for the existing UI. A release build fails closed when the API URL is missing; the local repository is retained for debug builds only.
+
+Phone verification and avatar upload are intentionally not presented as production-ready: they require an SMS provider and object storage respectively. The remote account adapter refuses to simulate SMS verification.
+
+## Required production configuration
+
+Set `DATABASE_URL`, `JWT_ACCESS_SECRET`, `GOOGLE_WEB_CLIENT_ID`, `RESEND_API_KEY`, `EMAIL_FROM` and `APP_ORIGINS` in the hosting environment. Verify the Resend sender domain. The Google Web Client ID must match the Android Credential Manager server client ID. Set `KARSIMA_API_BASE_URL` during Android release builds.
+
+## Remaining platform work
+
+This API is the account foundation, not the entire Joyo social platform. Voice-room media/signaling, room membership and moderation, direct messaging, moments/feed, friends, gifts, wallet ledger, VIP/Club, Play Billing, agency/host workflows, payout settlement, media uploads and end-to-end device tests still require implementation. Do not enable real-money purchases or payouts until ledger reconciliation, fraud controls, store validation and compliance review are complete.
+
+## Safety
+
+Never commit real secrets. Use reviewed Prisma migrations for production; do not run destructive schema changes against a live database.
