@@ -102,7 +102,18 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
     const priorKey = await prisma.playPurchase.findUnique({ where: { idempotencyKey } });
     if (priorKey && priorKey.purchaseTokenHash !== tokenHash) return reply.code(409).send({ error: "IDEMPOTENCY_KEY_REUSED" });
     if (existing) {
-      if (existing.userId !== userId || existing.productId !== productId) return reply.code(409).send({ error: "PURCHASE_ALREADY_CLAIMED" });
+      if (existing.userId !== userId || existing.productId !== productId ||
+          (body?.orderId && existing.orderId && existing.orderId !== body.orderId)) {
+        return reply.code(409).send({ error: "PURCHASE_ALREADY_CLAIMED" });
+      }
+      try {
+        const ackPath = coins
+          ? `/purchases/products/${encodeURIComponent(productId)}/tokens/${encodeURIComponent(purchaseToken)}:consume`
+          : `/purchases/subscriptions/${encodeURIComponent(productId)}/tokens/${encodeURIComponent(purchaseToken)}:acknowledge`;
+        await publisherRequest(ackPath, "POST");
+      } catch (ackError) {
+        req.log.warn({ err: ackError, productId }, "Play purchase acknowledgement retry failed");
+      }
       const wallet = await prisma.walletAccount.findUnique({ where: { userId } });
       return { verified: true, transactionId: existing.ledgerEntryId, newCoinBalance: wallet ? Number(wallet.coinBalance) : null,
         vipTier: wallet?.vipTier === "STANDARD" ? null : wallet?.vipTier,
