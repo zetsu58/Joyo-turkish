@@ -2,6 +2,9 @@
     <string name="app_name">Joyo</string>
     <string name="welcome_tagline">Общайтесь только голосом — как за соседним столиком в уютном кафе.</string>
     <string name="welcome_subtitle">Находите голосовые пары в одно касание, заходите в голосовые комнаты и общайтесь безопасно с биометрической проверкой.</string>
+    <string name="welcome_safety_note">Сообщество только для пользователей от 18 лет. Уважительное общение, жалоба и блокировка одним нажатием.</string>
+    <string name="welcome_logo_description">Логотип Joyo</string>
+    <string name="welcome_hero_description">Иллюстрация дружеской беседы двух людей в кафе</string>
     <string name="action_start">Начать</string>
     <string name="action_continue">Продолжить</string>
     <string name="action_register">Регистрация</string>
