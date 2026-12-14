@@ -51,6 +51,13 @@ function encryptPayout(value: string): string {
   const ciphertext = Buffer.concat([cipher.update(value, "utf8"), cipher.final()]);
   return [iv.toString("base64"), cipher.getAuthTag().toString("base64"), ciphertext.toString("base64")].join(".");
 }
+function effectiveVip(wallet: { vipTier: string; vipExpiresAt: Date | null } | null) {
+  if (!wallet || wallet.vipTier === "STANDARD") return { vipTier: null, vipExpiresAtMillis: null };
+  if (wallet.vipExpiresAt && wallet.vipExpiresAt.getTime() <= Date.now()) {
+    return { vipTier: null, vipExpiresAtMillis: wallet.vipExpiresAt.getTime() };
+  }
+  return { vipTier: wallet.vipTier, vipExpiresAtMillis: wallet.vipExpiresAt?.getTime() ?? null };
+}
 function serializeTransaction(tx: any) {
   return {
     id: tx.id, type: tx.type, category: tx.category, status: tx.status,
@@ -65,9 +72,10 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
     const wallet = await prisma.walletAccount.upsert({
       where: { userId }, create: { userId }, update: {}
     });
+    const vip = effectiveVip(wallet);
     return {
       userId, coinBalance: Number(wallet.coinBalance), diamondBalance: Number(wallet.diamondBalance),
-      vipTier: wallet.vipTier, vipExpiresAtMillis: wallet.vipExpiresAt?.getTime() ?? null
+      ...vip
     };
   });
 
@@ -115,9 +123,8 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
         req.log.warn({ err: ackError, productId }, "Play purchase acknowledgement retry failed");
       }
       const wallet = await prisma.walletAccount.findUnique({ where: { userId } });
-      return { verified: true, transactionId: existing.ledgerEntryId, newCoinBalance: wallet ? Number(wallet.coinBalance) : null,
-        vipTier: wallet?.vipTier === "STANDARD" ? null : wallet?.vipTier,
-        vipExpiresAtMillis: wallet?.vipExpiresAt?.getTime() ?? null };
+      const vip = effectiveVip(wallet);
+      return { verified: true, transactionId: existing.ledgerEntryId, newCoinBalance: wallet ? Number(wallet.coinBalance) : null, ...vip };
     }
     try {
       let purchase: any;
@@ -169,8 +176,8 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
         req.log.error({ err: ackError, productId }, "Play purchase acknowledgement/consumption failed");
       }
       const wallet = await prisma.walletAccount.findUniqueOrThrow({ where: { userId } });
-      return { verified: true, transactionId: ledger.id, newCoinBalance: Number(wallet.coinBalance),
-        vipTier: wallet.vipTier === "STANDARD" ? null : wallet.vipTier, vipExpiresAtMillis: wallet.vipExpiresAt?.getTime() ?? null };
+      const vip = effectiveVip(wallet);
+      return { verified: true, transactionId: ledger.id, newCoinBalance: Number(wallet.coinBalance), ...vip };
     } catch (error) {
       const message = error instanceof Error ? error.message : "";
       if (message.includes("PLAY_BILLING_NOT_CONFIGURED")) return reply.code(503).send({ error: "PLAY_BILLING_NOT_CONFIGURED" });
