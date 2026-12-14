@@ -19,8 +19,8 @@ Joyo uygulaması **MVVM + Clean Repository** mimarisi ile geliştirilmiştir:
 2. **Gerçek Ses Oturumu & Ön Plan Mikrofon Servisi (`audio/`):**
    - `VoiceAudioController`: `AudioManager`, `AudioFocusRequest` (API 26+), `MODE_IN_COMMUNICATION`, `SPEAKER` / `EARPIECE` / `BLUETOOTH` cihaz yönlendirmesi ve mikrofon susturma.
    - `VoiceSessionForegroundService`: Android 14+ `FOREGROUND_SERVICE_TYPE_MICROPHONE` uyumlu ön plan servisi (`RECORD_AUDIO` izni verilmeden başlatılmaz).
-3. **3 Adımlı Biyometrik Doğrulama Merkezi:**
-   - **Cihaz Biyometrisi** (`BiometricPrompt`), **Gerçek Ses İmzası** (`AudioRecord` + SHA-256), **Canlılık Selfie** (CameraX / `PickVisualMedia`).
+3. **Cihaz Güvenliği ve Doğrulama Kanıtı Kaydı:**
+   - **Cihaz Kilidi** (`BiometricPrompt`), **Ses Örneği Özeti** (`AudioRecord` + SHA-256) ve **Selfie Kaydı** (CameraX / `PickVisualMedia`). Bu yerel adımlar kişinin kimliğini, yaşını, ses sahibini veya canlılığını doğrulamaz. Sunucu taraflı inceleme/kanıtlama tamamlanana kadar kullanıcı doğrulanmış sayılmaz ve doğrulanmış rozet/ajans yetkisi verilmez.
 4. **Cüzdan, Google Play Billing Sözleşmesi & Ajans/Haftalık Bonus:**
    - `WalletAndVipScreen`: `TransactionCategory` filtreleri, `TransactionStatus` rozetleri, referans kodu, hediye gelir/harcama özeti, Play Billing VIP / VIP Plus planları ve sunucu/Play Store bağlı değilse sahte satın alma onayı üretmeyen şeffaf `BillingAvailability` kontrolü (`PlayBillingCoordinator`).
    - `AgencyHubScreen`: Ajansa katılma, ajans kurma, yayıncı kadrosu, `S–N` ajans katman politikası ve **Haftalık Bonus** sekmesi (18 elmas eşiği / %80 bonus kuralı için sunucu yapılandırması gerektirir; sahte tablo uydurmaz).
