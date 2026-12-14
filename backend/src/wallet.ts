@@ -537,4 +537,104 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
     }
   });
 
+  app.get("/api/v1/admin/wallet/withdrawals", async (req, reply) => {
+    const adminId = await requireReconciliationAdmin(req, reply); if (!adminId) return;
+    const query = req.query as { status?: string; limit?: string };
+    const allowed = ["PENDING", "APPROVED", "REJECTED", "PAID"];
+    const status = query.status && allowed.includes(query.status) ? query.status : "PENDING";
+    const limit = Math.min(100, Math.max(1, Number(query.limit ?? 50) || 50));
+    const rows = await prisma.withdrawalRequest.findMany({
+      where: { status }, orderBy: { createdAt: "asc" }, take: limit
+    });
+    try {
+      return rows.map((row) => ({
+        id: row.id, userId: row.userId, amountDiamonds: row.amountDiamonds.toString(),
+        iban: decryptPayout(row.encryptedIban), status: row.status,
+        createdAtMillis: row.createdAt.getTime(), reviewedAtMillis: row.reviewedAt?.getTime() ?? null,
+        paidAtMillis: row.paidAt?.getTime() ?? null, payoutReference: row.payoutReference
+      }));
+    } catch (error) {
+      req.log.error({ err: error }, "withdrawal payout decryption failed");
+      return reply.code(503).send({ error: "PAYOUT_DECRYPTION_NOT_CONFIGURED" });
+    }
+  });
+
+  app.post("/api/v1/admin/wallet/withdrawals/:id/review", async (req, reply) => {
+    const adminId = await requireReconciliationAdmin(req, reply); if (!adminId) return;
+    const params = req.params as { id?: string };
+    const body = req.body as { action?: string };
+    const id = typeof params.id === "string" ? params.id : "";
+    if (!/^[0-9a-f-]{36}$/i.test(id) || !["APPROVE", "REJECT"].includes(body?.action ?? "")) {
+      return reply.code(400).send({ error: "INVALID_WITHDRAWAL_REVIEW_INPUT" });
+    }
+    try {
+      const result = await prisma.$transaction(async (tx) => {
+        const request = await tx.withdrawalRequest.findUnique({ where: { id } });
+        if (!request) throw new Error("WITHDRAWAL_NOT_FOUND");
+        if (request.status !== "PENDING") throw new Error("WITHDRAWAL_NOT_PENDING");
+        if (body.action === "APPROVE") {
+          await tx.withdrawalRequest.update({ where: { id }, data: { status: "APPROVED", reviewedAt: new Date(), reviewedByUserId: adminId } });
+          await tx.walletLedgerEntry.update({ where: { id: request.ledgerEntryId }, data: { status: "APPROVED", description: "Elmas çekim talebi onaylandı; ödeme bekliyor." } });
+          return { status: "APPROVED" };
+        }
+        const wallet = await tx.walletAccount.findUnique({ where: { userId: request.userId } });
+        if (!wallet) throw new Error("WALLET_NOT_FOUND");
+        const updatedWallet = await tx.walletAccount.update({
+          where: { userId: request.userId },
+          data: { diamondBalance: { increment: request.amountDiamonds } }
+        });
+        await tx.walletLedgerEntry.create({ data: {
+          userId: request.userId, type: "WITHDRAWAL_REJECTED_REFUND", category: "WITHDRAWAL",
+          status: "COMPLETED", amountCoins: 0n, amountDiamonds: request.amountDiamonds,
+          coinBalanceAfter: updatedWallet.coinBalance, diamondBalanceAfter: updatedWallet.diamondBalance,
+          description: "Reddedilen çekim talebi elmas iadesi",
+          referenceCode: request.idempotencyKey
+        }});
+        await tx.walletLedgerEntry.update({ where: { id: request.ledgerEntryId }, data: { status: "REJECTED", description: "Elmas çekim talebi reddedildi; tutar iade edildi." } });
+        await tx.withdrawalRequest.update({ where: { id }, data: { status: "REJECTED", reviewedAt: new Date(), reviewedByUserId: adminId } });
+        return { status: "REJECTED", refundedDiamonds: request.amountDiamonds.toString(), newDiamondBalance: updatedWallet.diamondBalance.toString() };
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      return { reviewed: true, ...result };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (message === "WITHDRAWAL_NOT_FOUND") return reply.code(404).send({ error: message });
+      if (message === "WITHDRAWAL_NOT_PENDING" || message === "WALLET_NOT_FOUND") return reply.code(409).send({ error: message });
+      req.log.error({ err: error, withdrawalId: id }, "withdrawal review failed");
+      return reply.code(409).send({ error: "WITHDRAWAL_REVIEW_FAILED" });
+    }
+  });
+
+  app.post("/api/v1/admin/wallet/withdrawals/:id/mark-paid", async (req, reply) => {
+    const adminId = await requireReconciliationAdmin(req, reply); if (!adminId) return;
+    const params = req.params as { id?: string };
+    const body = req.body as { payoutReference?: string };
+    const id = typeof params.id === "string" ? params.id : "";
+    const payoutReference = typeof body?.payoutReference === "string" ? body.payoutReference.trim() : "";
+    if (!/^[0-9a-f-]{36}$/i.test(id) || payoutReference.length < 4 || payoutReference.length > 128) {
+      return reply.code(400).send({ error: "INVALID_PAYOUT_CONFIRMATION" });
+    }
+    try {
+      await prisma.$transaction(async (tx) => {
+        const request = await tx.withdrawalRequest.findUnique({ where: { id } });
+        if (!request) throw new Error("WITHDRAWAL_NOT_FOUND");
+        if (request.status !== "APPROVED") throw new Error("WITHDRAWAL_NOT_APPROVED");
+        await tx.withdrawalRequest.update({
+          where: { id },
+          data: { status: "PAID", paidAt: new Date(), payoutReference, reviewedByUserId: adminId }
+        });
+        await tx.walletLedgerEntry.update({
+          where: { id: request.ledgerEntryId },
+          data: { status: "COMPLETED", description: "Elmas çekim ödemesi manuel olarak tamamlandı." }
+        });
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      return { paid: true, status: "PAID", payoutReference };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (message === "WITHDRAWAL_NOT_FOUND") return reply.code(404).send({ error: message });
+      if (message === "WITHDRAWAL_NOT_APPROVED") return reply.code(409).send({ error: message });
+      req.log.error({ err: error, withdrawalId: id }, "withdrawal settlement confirmation failed");
+      return reply.code(409).send({ error: "WITHDRAWAL_SETTLEMENT_FAILED" });
+    }
+  });
+
 }
