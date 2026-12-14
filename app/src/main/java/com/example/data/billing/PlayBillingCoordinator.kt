@@ -62,6 +62,8 @@ class PlayBillingCoordinator(
 
     fun setPurchaseUpdateHandler(handler: (List<Purchase>) -> Unit) {
         purchaseUpdateHandler = handler
+        queryExistingPurchases(BillingClient.ProductType.INAPP)
+        queryExistingPurchases(BillingClient.ProductType.SUBS)
     }
 
     private val purchasesUpdatedListener = PurchasesUpdatedListener { result, purchases ->
