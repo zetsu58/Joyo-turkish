@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.os.Build
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
@@ -20,15 +21,19 @@ data class BiometricCapability(
 )
 
 object BiometricAuthHelper {
-    // BIOMETRIC_WEAK already includes BIOMETRIC_STRONG. Combining both flags is
-    // unsupported by BiometricPrompt on some Android versions.
-    private const val AUTHENTICATORS =
-        BiometricManager.Authenticators.BIOMETRIC_WEAK or
-            BiometricManager.Authenticators.DEVICE_CREDENTIAL
+    // BIOMETRIC_WEAK already includes BIOMETRIC_STRONG. DEVICE_CREDENTIAL can
+    // be combined with biometrics on Android 11+, but not on Android 10 and lower.
+    private fun allowedAuthenticators(): Int =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            BiometricManager.Authenticators.BIOMETRIC_WEAK or
+                BiometricManager.Authenticators.DEVICE_CREDENTIAL
+        } else {
+            BiometricManager.Authenticators.BIOMETRIC_WEAK
+        }
 
     fun checkCapability(context: Context): BiometricCapability {
         val manager = BiometricManager.from(context)
-        return when (manager.canAuthenticate(AUTHENTICATORS)) {
+        return when (manager.canAuthenticate(allowedAuthenticators())) {
             BiometricManager.BIOMETRIC_SUCCESS ->
                 BiometricCapability(true, "Cihaz biyometrisi / kilit doğrulaması hazır")
             BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED ->
@@ -75,7 +80,12 @@ object BiometricAuthHelper {
         val promptInfo = BiometricPrompt.PromptInfo.Builder()
             .setTitle(title)
             .setSubtitle(subtitle)
-            .setAllowedAuthenticators(AUTHENTICATORS)
+            .setAllowedAuthenticators(allowedAuthenticators())
+            .apply {
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+                    setNegativeButtonText("İptal")
+                }
+            }
             .build()
         prompt.authenticate(promptInfo)
     }
