@@ -56,6 +56,7 @@ class PlayBillingCoordinator(
     private val clock: () -> Long = { System.currentTimeMillis() }
 ) {
     private val billingConnected = AtomicBoolean(false)
+    private val productQueryInFlight = AtomicBoolean(false)
     @Volatile private var connectionError: String? = null
     @Volatile private var queriedProducts: Map<String, ProductDetails> = emptyMap()
     @Volatile private var purchaseUpdateHandler: ((List<Purchase>) -> Unit)? = null
@@ -113,6 +114,7 @@ class PlayBillingCoordinator(
     }
 
     private fun queryStoreProducts() {
+        if (!productQueryInFlight.compareAndSet(false, true)) return
         val products = PlayBillingCatalog.products.map { spec ->
             QueryProductDetailsParams.Product.newBuilder()
                 .setProductId(spec.productId)
@@ -124,6 +126,7 @@ class PlayBillingCoordinator(
         }
         val params = QueryProductDetailsParams.newBuilder().setProductList(products).build()
         billingClient.queryProductDetailsAsync(params) { result, response ->
+            productQueryInFlight.set(false)
             if (result.responseCode == BillingClient.BillingResponseCode.OK) {
                 billingConnected.set(true)
                 queriedProducts = response.productDetailsList.associateBy { it.productId }
@@ -131,6 +134,7 @@ class PlayBillingCoordinator(
                 connectionError = if (missing.isEmpty()) null else
                     "Play Console'da bulunamayan ürün kimlikleri: ${missing.joinToString(", ")}"
             } else {
+                billingConnected.set(false)
                 connectionError = "Play Store ürünleri sorgulanamadı: ${result.debugMessage}"
             }
         }
