@@ -276,6 +276,7 @@ fun AuthScreen(
                     KarsimaPrimaryButton(
                         text = stringResource(R.string.action_register),
                         onClick = { onRegister(email, password, birthDateIso, kvkkAccepted) },
+                        enabled = kvkkAccepted && email.isNotBlank() && password.isNotBlank() && birthDateIso.isNotBlank(),
                         isLoading = uiState.isLoading,
                         testTag = "register_submit_button"
                     )
@@ -298,6 +299,7 @@ fun AuthScreen(
                     KarsimaPrimaryButton(
                         text = stringResource(R.string.action_login),
                         onClick = { onLogin(email, password) },
+                        enabled = email.isNotBlank() && password.isNotBlank(),
                         isLoading = uiState.isLoading,
                         testTag = "login_submit_button"
                     )
