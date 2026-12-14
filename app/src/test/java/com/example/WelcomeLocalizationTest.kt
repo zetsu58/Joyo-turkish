@@ -50,4 +50,31 @@ class WelcomeLocalizationTest {
             }
         }
     }
+
+    @Test
+    fun `welcome copy does not promise unavailable biometric verification`() {
+        val base = ApplicationProvider.getApplicationContext<Context>()
+        val locales = listOf("tr", "en", "de", "it", "ru", "hi", "az")
+        val misleadingTerms = listOf(
+            "biometr", "biometric", "biometrisch", "biometrica",
+            "биометр", "बायोमेट्र", "biometrik", "voiceprint", "sesli biyometr"
+        )
+
+        locales.forEach { languageTag ->
+            val configuration = Configuration(base.resources.configuration).apply {
+                setLocales(LocaleList.forLanguageTags(languageTag))
+            }
+            val localized = base.createConfigurationContext(configuration)
+            val copy = listOf(
+                localized.getString(R.string.welcome_subtitle),
+                localized.getString(R.string.permission_rationale_single)
+            ).joinToString(" ").lowercase()
+            misleadingTerms.forEach { term ->
+                assertFalse(
+                    "$languageTag welcome copy contains an unavailable verification claim: $term",
+                    copy.contains(term)
+                )
+            }
+        }
+    }
 }
