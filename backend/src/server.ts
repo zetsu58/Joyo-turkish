@@ -1,0 +1,130 @@
+import Fastify from "fastify";
+import cors from "@fastify/cors";
+import helmet from "@fastify/helmet";
+import rateLimit from "@fastify/rate-limit";
+import { SignJWT } from "jose";
+import { randomBytes, createHash } from "node:crypto";
+import argon2 from "argon2";
+import { OAuth2Client } from "google-auth-library";
+import { z } from "zod";
+import { Prisma } from "@prisma/client";
+import { config } from "./config.js";
+import { prisma } from "./db.js";
+import { sendVerificationEmail } from "./email.js";
+
+const app = Fastify({
+  logger: { level: config.NODE_ENV === "production" ? "info" : "debug", redact: ["req.headers.authorization","req.body.password","req.body.idToken","req.body.refreshToken"] },
+  bodyLimit: 1_048_576,
+  trustProxy: true
+});
+const accessKey = new TextEncoder().encode(config.JWT_ACCESS_SECRET);
+const hash = (v: string) => createHash("sha256").update(v).digest("hex");
+const code = () => String(randomBytes(4).readUInt32BE(0) % 1_000_000).padStart(6,"0");
+const adult = (date: Date) => { const d = new Date(); d.setFullYear(d.getFullYear()-18); return date <= d; };
+async function accessToken(userId: string) {
+  return new SignJWT({ typ:"access" }).setProtectedHeader({alg:"HS256"}).setSubject(userId).setIssuedAt().setExpirationTime(`${config.ACCESS_TOKEN_TTL_SECONDS}s`).sign(accessKey);
+}
+async function session(userId: string, deviceId: string) {
+  const token = randomBytes(48).toString("base64url");
+  await prisma.refreshSession.create({data:{userId,deviceId,tokenHash:hash(token),expiresAt:new Date(Date.now()+config.REFRESH_TOKEN_TTL_DAYS*86_400_000)}});
+  const profile = await prisma.profile.findUnique({where:{userId}});
+  return {userId,accessToken:await accessToken(userId),refreshToken:token,accessExpiresAtMillis:Date.now()+config.ACCESS_TOKEN_TTL_SECONDS*1000};
+}
+async function complete(userId: string) {
+  const p=await prisma.profile.findUnique({where:{userId}});
+  return Boolean(p?.username && p.country && p.city);
+}
+const register=z.object({email:z.string().trim().email().max(320),password:z.string().min(10).max(128),birthDateIso:z.string().date(),kvkkAccepted:z.literal(true),deviceId:z.string().min(8).max(128)});
+const login=z.object({email:z.string().trim().email().max(320),password:z.string().min(1).max(128),deviceId:z.string().min(8).max(128)});
+const device=z.string().min(8).max(128);
+
+await app.register(helmet,{contentSecurityPolicy:false});
+await app.register(cors,{origin:config.origins.length?config.origins:config.NODE_ENV!=="production",credentials:true});
+await app.register(rateLimit,{max:120,timeWindow:"1 minute"});
+app.get("/health",async(_req,reply)=>{
+  try { await prisma.$queryRaw`SELECT 1`; return {status:"ok",database:"connected",timestamp:new Date().toISOString()}; }
+  catch { return reply.code(503).send({status:"degraded",database:"unavailable"}); }
+});
+
+app.post("/api/v1/auth/register",async(req,reply)=>{
+  const parsed=register.safeParse(req.body);
+  if(!parsed.success) return reply.code(400).send({error:"INVALID_INPUT",details:parsed.error.flatten()});
+  const b=parsed.data, birth=new Date(`${b.birthDateIso}T00:00:00.000Z`), email=b.email.toLowerCase();
+  if(!adult(birth)) return reply.code(403).send({error:"AGE_RESTRICTED",message:"Joyo yalnızca 18 yaş ve üzeri kullanıcılar içindir."});
+  try {
+    const user=await prisma.user.create({data:{email,passwordHash:await argon2.hash(b.password,{type:argon2.argon2id}),birthDate:birth,kvkkAcceptedAt:new Date(),profile:{create:{country:"TR"}}}});
+    const verifyCode=code();
+    await prisma.verificationCode.create({data:{userId:user.id,purpose:"EMAIL_VERIFY",codeHash:hash(verifyCode),expiresAt:new Date(Date.now()+600_000)}});
+    try { await sendVerificationEmail(email,verifyCode); }
+    catch(e) { await prisma.user.delete({where:{id:user.id}}); req.log.error(e); return reply.code(502).send({error:"EMAIL_DELIVERY_FAILED"}); }
+    return reply.code(201).send({...await session(user.id,b.deviceId),emailVerified:false,profileComplete:false});
+  } catch(e) {
+    if(e instanceof Prisma.PrismaClientKnownRequestError && e.code==="P2002") return reply.code(409).send({error:"EMAIL_IN_USE"});
+    throw e;
+  }
+});
+
+app.post("/api/v1/auth/login",async(req,reply)=>{
+  const p=login.safeParse(req.body); if(!p.success) return reply.code(400).send({error:"INVALID_INPUT"});
+  const b=p.data,u=await prisma.user.findUnique({where:{email:b.email.toLowerCase()}});
+  if(!u?.passwordHash || !(await argon2.verify(u.passwordHash,b.password))) return reply.code(401).send({error:"INVALID_CREDENTIALS"});
+  if(u.status!=="ACTIVE") return reply.code(403).send({error:"ACCOUNT_UNAVAILABLE"});
+  await prisma.user.update({where:{id:u.id},data:{lastSeenAt:new Date()}});
+  return {...await session(u.id,b.deviceId),emailVerified:Boolean(u.emailVerifiedAt),profileComplete:await complete(u.id)};
+});
+
+app.post("/api/v1/auth/google",async(req,reply)=>{
+  const p=z.object({idToken:z.string().min(20),birthDateIso:z.string().date().optional(),kvkkAccepted:z.boolean().default(false),deviceId:device}).safeParse(req.body);
+  if(!p.success) return reply.code(400).send({error:"INVALID_INPUT"});
+  if(!config.GOOGLE_WEB_CLIENT_ID) return reply.code(503).send({error:"GOOGLE_SIGN_IN_NOT_CONFIGURED"});
+  let claims;
+  try { const ticket=await new OAuth2Client(config.GOOGLE_WEB_CLIENT_ID).verifyIdToken({idToken:p.data.idToken,audience:config.GOOGLE_WEB_CLIENT_ID}); claims=ticket.getPayload(); }
+  catch { return reply.code(401).send({error:"INVALID_GOOGLE_TOKEN"}); }
+  if(!claims?.sub || !claims.email || !claims.email_verified) return reply.code(401).send({error:"UNVERIFIED_GOOGLE_ACCOUNT"});
+  let user=await prisma.user.findFirst({where:{OR:[{googleSubject:claims.sub},{email:claims.email.toLowerCase()}]}});
+  if(!user) {
+    if(!p.data.birthDateIso || !p.data.kvkkAccepted) return reply.code(428).send({error:"GOOGLE_REGISTRATION_DETAILS_REQUIRED"});
+    const birth=new Date(`${p.data.birthDateIso}T00:00:00.000Z`);
+    if(!adult(birth)) return reply.code(403).send({error:"AGE_RESTRICTED"});
+    user=await prisma.user.create({data:{email:claims.email.toLowerCase(),googleSubject:claims.sub,birthDate:birth,kvkkAcceptedAt:new Date(),emailVerifiedAt:new Date(),profile:{create:{country:"TR"}}}});
+  } else if(!user.googleSubject) user=await prisma.user.update({where:{id:user.id},data:{googleSubject:claims.sub,emailVerifiedAt:user.emailVerifiedAt??new Date()}});
+  if(user.status!=="ACTIVE") return reply.code(403).send({error:"ACCOUNT_UNAVAILABLE"});
+  return {...await session(user.id,p.data.deviceId),emailVerified:Boolean(user.emailVerifiedAt),profileComplete:await complete(user.id)};
+});
+
+app.post("/api/v1/auth/refresh",async(req,reply)=>{
+  const p=z.object({refreshToken:z.string().min(40),deviceId:device}).safeParse(req.body);
+  if(!p.success) return reply.code(400).send({error:"INVALID_INPUT"});
+  const old=await prisma.refreshSession.findUnique({where:{tokenHash:hash(p.data.refreshToken)}});
+  if(!old || old.deviceId!==p.data.deviceId || old.revokedAt || old.expiresAt<=new Date()) return reply.code(401).send({error:"INVALID_REFRESH_TOKEN"});
+  const user=await prisma.user.findUnique({where:{id:old.userId}});
+  if(!user || user.status!=="ACTIVE") return reply.code(403).send({error:"ACCOUNT_UNAVAILABLE"});
+  await prisma.refreshSession.update({where:{id:old.id},data:{revokedAt:new Date()}});
+  return {...await session(user.id,p.data.deviceId),emailVerified:Boolean(user.emailVerifiedAt),profileComplete:await complete(user.id)};
+});
+
+app.post("/api/v1/auth/verify-email",async(req,reply)=>{
+  const p=z.object({email:z.string().email(),code:z.string().regex(/^\\d{6}$/)}).safeParse(req.body);
+  if(!p.success) return reply.code(400).send({error:"INVALID_INPUT"});
+  const u=await prisma.user.findUnique({where:{email:p.data.email.toLowerCase()}});
+  if(!u) return reply.code(400).send({error:"INVALID_OR_EXPIRED_CODE"});
+  const record=await prisma.verificationCode.findFirst({where:{userId:u.id,purpose:"EMAIL_VERIFY",consumedAt:null,expiresAt:{gt:new Date()}},orderBy:{createdAt:"desc"}});
+  if(!record || record.attempts>=5 || record.codeHash!==hash(p.data.code)) {
+    if(record) await prisma.verificationCode.update({where:{id:record.id},data:{attempts:{increment:1}}});
+    return reply.code(400).send({error:"INVALID_OR_EXPIRED_CODE"});
+  }
+  await prisma.$transaction([
+    prisma.verificationCode.update({where:{id:record.id},data:{consumedAt:new Date()}}),
+    prisma.user.update({where:{id:u.id},data:{emailVerifiedAt:new Date()}})
+  ]);
+  return {verified:true};
+});
+
+app.setErrorHandler((error,req,reply)=>{
+  req.log.error({err:error},"request failed");
+  const status=error.statusCode && error.statusCode>=400?error.statusCode:500;
+  return reply.code(status).send({error:status>=500?"INTERNAL_SERVER_ERROR":"REQUEST_FAILED",requestId:req.id});
+});
+app.addHook("onClose",async()=>{await prisma.$disconnect();});
+try { await app.listen({host:config.HOST,port:config.PORT}); }
+catch(e) { app.log.error(e); await prisma.$disconnect(); process.exit(1); }
