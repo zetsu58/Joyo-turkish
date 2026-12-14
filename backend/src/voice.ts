@@ -110,7 +110,7 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
       topic: z.string().trim().max(240).default(""),
       category: z.enum(["GENERAL", "TANISMA", "MUZIK", "GURBET", "GAMING", "EVENT"]).default("GENERAL"),
       capacity: z.number().int().refine(value => roomCapacities.includes(value as typeof roomCapacities[number])),
-      pin: z.string().regex(/^\\d{4,8}$/).optional()
+      pin: z.string().regex(/^\d{4,8}$/).optional()
     }).safeParse(req.body);
     if (!parsed.success) return reply.code(400).send({ error: "INVALID_INPUT", details: parsed.error.flatten() });
     const input = parsed.data;
@@ -163,6 +163,18 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
     const memberCount = await prisma.voiceRoomMember.count({ where: { roomId: room.id } });
     const liveKit = await createLiveKitToken(userId, room.id, profile?.username ?? "Joyo user");
     return { room: toRoomDto(room, memberCount), liveKit };
+  });
+
+  app.delete("/api/v1/rooms/:roomId", async (req, reply) => {
+    const userId = await requireVerifiedUser(req, reply);
+    if (!userId) return;
+    const params = z.object({ roomId: z.string().uuid() }).safeParse(req.params);
+    if (!params.success) return reply.code(400).send({ error: "INVALID_INPUT" });
+    const room = await prisma.voiceRoom.findUnique({ where: { id: params.data.roomId } });
+    if (!room) return reply.code(404).send({ error: "ROOM_NOT_FOUND" });
+    if (room.hostId !== userId) return reply.code(403).send({ error: "HOST_ONLY" });
+    await prisma.voiceRoom.update({ where: { id: room.id }, data: { isActive: false } });
+    return reply.code(204).send();
   });
 
   app.post("/api/v1/rooms/:roomId/leave", async (req, reply) => {
