@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">Joyo</string>
     <string name="welcome_tagline">Verbinde dich nur über deine Stimme, wie ein Gespräch am Nebentisch im Café.</string>
-    <string name="welcome_subtitle">Finde Sprachpartner mit einem Tipp, tritt Live-Sprachräumen bei und begegne anderen sicher mit biometrischer Verifizierung.</string>
+    <string name="welcome_subtitle">Finde Sprachpartner mit einem Tipp und tritt Live-Sprachräumen bei.</string>
     <string name="welcome_safety_note">Eine Community ab 18 Jahren. Respektvolle Gespräche sowie Melden und Blockieren mit einem Fingertipp.</string>
     <string name="welcome_logo_description">Joyo-Logo</string>
     <string name="welcome_hero_description">Illustration von zwei Personen im freundlichen Gespräch in einem Café</string>
@@ -13,7 +13,7 @@
     <string name="action_save_profile">Profil speichern</string>
     <string name="action_allow_permissions">Mikrofon erlauben</string>
     <string name="action_open_settings">Einstellungen öffnen</string>
-    <string name="permission_rationale_single">Wir benötigen die Mikrofonberechtigung für Sprach-Matches, Live-Sprachräume und Stimm-Biometrie.</string>
+    <string name="permission_rationale_single">Wir benötigen die Mikrofonberechtigung für Sprach-Matches und Live-Sprachräume.</string>
     <string name="permission_denied_message">Kein Zugriff auf das Mikrofon. Aktiviere die Berechtigung in den Einstellungen.</string>
     <string name="age_gate_error">Joyo ist nur für Nutzer ab 18 Jahren.</string>
     <string name="kvkk_consent_label">Ich habe die Community-Regeln, die Datenschutzrichtlinie und den Datenschutzhinweis gelesen und akzeptiere sie.</string>
