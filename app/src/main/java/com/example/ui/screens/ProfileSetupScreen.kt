@@ -117,10 +117,6 @@ fun ProfileSetupScreen(
     var countryExpanded by remember { mutableStateOf(false) }
     var cityExpanded by remember { mutableStateOf(false) }
 
-    var showPhoneSection by rememberSaveable { mutableStateOf(false) }
-    var phoneNumber by rememberSaveable { mutableStateOf("") }
-    var phoneCode by rememberSaveable { mutableStateOf("") }
-
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
@@ -468,47 +464,10 @@ fun ProfileSetupScreen(
                     }
 
                     if (!currentProfile.phoneVerified) {
-                        if (!showPhoneSection) {
-                            KarsimaSecondaryButton(
-                                text = "Telefon numarası doğrula",
-                                onClick = { showPhoneSection = true },
-                                testTag = "open_phone_verify_button"
-                            )
-                        } else {
-                            KarsimaTextField(
-                                value = phoneNumber,
-                                onValueChange = { phoneNumber = it },
-                                label = "Telefon numarası",
-                                placeholder = "+90 555 123 45 67",
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                                testTag = "phone_number_input"
-                            )
-                            if (uiState.devPhoneCode != null) {
-                                KarsimaInfoCallout(
-                                    title = "Yerel SMS doğrulama kodu",
-                                    body = "Harici SMS sağlayıcı bağlı olmadığında test kodun: ${uiState.devPhoneCode}"
-                                )
-                                KarsimaTextField(
-                                    value = phoneCode,
-                                    onValueChange = { if (it.length <= 6) phoneCode = it },
-                                    label = "6 haneli SMS kodu",
-                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                    testTag = "phone_code_input"
-                                )
-                                KarsimaPrimaryButton(
-                                    text = "Telefonu onayla",
-                                    isLoading = uiState.isLoading,
-                                    onClick = { onConfirmPhoneCode(phoneNumber, phoneCode) },
-                                    testTag = "phone_confirm_button"
-                                )
-                            } else {
-                                KarsimaSecondaryButton(
-                                    text = "Doğrulama kodu gönder",
-                                    onClick = { onRequestPhoneCode(phoneNumber) },
-                                    testTag = "phone_request_code_button"
-                                )
-                            }
-                        }
+                        KarsimaInfoCallout(
+                            title = "Telefon doğrulaması geçici olarak kullanılamıyor",
+                            body = "SMS sağlayıcısı ve sunucu doğrulaması bağlandığında etkinleştirilecek. Profilini telefon doğrulamadan kaydedebilirsin."
+                        )
                     }
                 }
             }
