@@ -1,6 +1,9 @@
 package com.example.ui.state
 
 import android.content.Context
+import android.app.Activity
+import com.android.billingclient.api.Purchase
+import com.android.billingclient.api.BillingClient
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -232,6 +235,43 @@ class JoyoViewModel(
     private var reconnectJob: Job? = null
 
     init {
+        repository.setPlayPurchaseUpdateHandler { purchases ->
+            viewModelScope.launch {
+                purchases.forEach { purchase ->
+                    when (purchase.purchaseState) {
+                        Purchase.PurchaseState.PENDING -> {
+                            _uiState.update {
+                                it.copy(
+                                    bannerMessage = "Google Play ödemen beklemede. Ödeme tamamlanınca cüzdanın güncellenecek.",
+                                    bannerIsError = false
+                                )
+                            }
+                        }
+                        Purchase.PurchaseState.PURCHASED -> {
+                            purchase.products.forEach { productId ->
+                                val outcome = repository.verifyCompletedPlayPurchase(
+                                    userId = currentUserId,
+                                    productId = productId,
+                                    purchaseToken = purchase.purchaseToken,
+                                    orderId = purchase.orderId
+                                )
+                                val (message, isError) = when (outcome) {
+                                    is PlayPurchaseOutcome.VerifiedAndApplied ->
+                                        "Satın alma doğrulandı; cüzdan güncellendi." to false
+                                    is PlayPurchaseOutcome.PendingVerification ->
+                                        outcome.messageTr to true
+                                    is PlayPurchaseOutcome.BlockedOrUnavailable ->
+                                        outcome.reasonTr to true
+                                    is PlayPurchaseOutcome.DuplicateIgnored ->
+                                        outcome.reasonTr to true
+                                }
+                                _uiState.update { it.copy(bannerMessage = message, bannerIsError = isError) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
         viewModelScope.launch {
             repository.ensureWalletInitialized(currentUserId)
             repository.ensureLocalTestQueueSeeded()
@@ -881,9 +921,13 @@ class JoyoViewModel(
         }
     }
 
-    fun requestPlayProductPurchase(product: PlayBillingProductSpec) {
+    fun requestPlayProductPurchase(product: PlayBillingProductSpec, activity: Activity?) {
+        if (activity == null) {
+            _uiState.update { it.copy(bannerMessage = "Google Play ödeme ekranı için etkin uygulama penceresi bulunamadı.", bannerIsError = true) }
+            return
+        }
         viewModelScope.launch {
-            repository.requestPlayBillingPurchase(currentUserId, product)
+            repository.requestPlayBillingPurchase(activity, product)
                 .onSuccess { outcome ->
                     val (msg, isErr) = when (outcome) {
                         is PlayPurchaseOutcome.VerifiedAndApplied -> "Satın alma doğrulandı." to false
