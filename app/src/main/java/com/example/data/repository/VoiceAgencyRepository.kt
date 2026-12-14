@@ -227,10 +227,7 @@ class VoiceAgencyRepository(
     suspend fun recordVoiceprint(userId: String, digestHex: String) {
         val current = featureDao.getBiometricProfile(userId) ?: BiometricProfileEntity(userId = userId)
         val updated = current.copy(voiceprintHash = digestHex)
-        featureDao.upsertBiometricProfile(updated)
-        featureDao.getUserById(userId)?.let { user ->
-            featureDao.updateUser(user.copy(voiceVerified = true))
-        }
+        // A local audio hash only proves that a sample was captured; it is not speaker identity verification.
         saveBiometricAndSyncUser(updated)
     }
 
@@ -241,20 +238,15 @@ class VoiceAgencyRepository(
     }
 
     private suspend fun saveBiometricAndSyncUser(profile: BiometricProfileEntity) {
-        val fullyVerified = profile.deviceBiometricPassed &&
-            !profile.voiceprintHash.isNullOrBlank() &&
-            !profile.livenessSelfieUri.isNullOrBlank()
-        val finalProfile = if (fullyVerified && profile.verifiedAtMillis == null) {
-            profile.copy(verifiedAtMillis = clock())
-        } else {
-            profile
-        }
-        featureDao.upsertBiometricProfile(finalProfile)
+        // Device unlock, an audio digest, and a picked selfie are local evidence captures only.
+        // Do not mark identity, age, voice, or liveness as verified without a trusted server review.
+        val pendingProfile = profile.copy(verifiedAtMillis = null)
+        featureDao.upsertBiometricProfile(pendingProfile)
         featureDao.getUserById(profile.userId)?.let { user ->
             featureDao.updateUser(
                 user.copy(
-                    biometricVerified = fullyVerified,
-                    voiceVerified = !finalProfile.voiceprintHash.isNullOrBlank()
+                    biometricVerified = false,
+                    voiceVerified = false
                 )
             )
         }
