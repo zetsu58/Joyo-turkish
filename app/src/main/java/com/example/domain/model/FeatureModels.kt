@@ -187,8 +187,9 @@ data class BiometricVerificationStatus(
     val voiceprintDigestShort: String?,
     val verifiedAtMillis: Long?
 ) {
+    // Local captures are not identity/liveness verification; server approval is required.
     val isFullyVerified: Boolean
-        get() = deviceBiometricPassed && voiceprintCaptured && livenessSelfieCaptured
+        get() = false
 }
 
 data class AgencySummary(
