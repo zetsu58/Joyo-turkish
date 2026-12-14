@@ -71,6 +71,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -157,7 +159,7 @@ fun ProfileAndSettingsTab(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Text(
-            text = "Profil ve ayarlar",
+            text = "Profilim",
             style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.onBackground
         )
@@ -170,15 +172,48 @@ fun ProfileAndSettingsTab(
 
         // Profil Kartı
         Surface(
-            color = MaterialTheme.colorScheme.surface,
-            shape = RoundedCornerShape(16.dp),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-            modifier = Modifier.fillMaxWidth()
+            color = Color(0xFF21172F),
+            contentColor = Color.White,
+            shape = RoundedCornerShape(24.dp),
+            border = BorderStroke(1.dp, Color(0xFF624477)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("profile_premium_summary_card")
         ) {
             Column(
-                modifier = Modifier.padding(18.dp),
+                modifier = Modifier
+                    .background(
+                        Brush.linearGradient(
+                            listOf(Color(0xFF21172F), Color(0xFF352044), Color(0xFF24172F))
+                        )
+                    )
+                    .padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(
+                            "JOYO • ÜYE KARTI",
+                            color = Color(0xFFD8B9F0),
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                        Text(
+                            "Topluluğun bir parçasısın",
+                            color = Color.White,
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.Outlined.WorkspacePremium,
+                        contentDescription = "Joyo üye kartı",
+                        tint = Color(0xFFFFD479),
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
@@ -233,12 +268,12 @@ fun ProfileAndSettingsTab(
                                 append("${profile.city}, ${profile.country}")
                             },
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = Color(0xFFD8CDE2)
                         )
                         Text(
                             text = "${profile.gender.labelTr} • ${profile.email}",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = Color(0xFFBFAFCB)
                         )
                     }
                 }
