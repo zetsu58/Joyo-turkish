@@ -137,7 +137,22 @@ async function authenticatedUser(req: any, reply: any): Promise<string | null> {
   }
 }
 
-app.put("/api/v1/users/me/profile",async(req,reply)=>{
+
+app.get("/api/v1/users/me",async(req,reply)=>{
+  const userId=await authenticatedUser(req,reply); if(!userId) return;
+  const user=await prisma.user.findUnique({where:{id:userId},include:{profile:true}});
+  if(!user) return reply.code(404).send({error:"USER_NOT_FOUND"});
+  const profile=user.profile;
+  return {
+    id:user.id,email:user.email,username:profile?.username??null,
+    birthDateIso:user.birthDate.toISOString().slice(0,10),
+    gender:profile?.gender??"UNSPECIFIED",country:profile?.country??"TR",
+    city:profile?.city??"",bio:profile?.bio??"",avatarUrl:profile?.avatarUrl??null,
+    emailVerified:Boolean(user.emailVerifiedAt),phoneVerified:Boolean(profile?.phoneVerified),
+    status:user.status,interests:profile?.interests??[]
+  };
+});
+\napp.put("/api/v1/users/me/profile",async(req,reply)=>{
   const userId=await authenticatedUser(req,reply); if(!userId) return;
   const p=z.object({
     username:z.string().trim().min(3).max(32).regex(/^[a-zA-Z0-9_.]+$/),
