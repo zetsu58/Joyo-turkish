@@ -273,6 +273,14 @@ class JoyoViewModel(
             }
         }
         viewModelScope.launch {
+            repeat(15) {
+                val availability = repository.getPlayBillingAvailability()
+                _uiState.update { it.copy(billingAvailability = availability) }
+                if (availability is BillingAvailability.Ready) return@launch
+                delay(1_000L)
+            }
+        }
+        viewModelScope.launch {
             repository.ensureWalletInitialized(currentUserId)
             repository.ensureLocalTestQueueSeeded()
             voiceAgencyRepository.ensureVoiceAndAgencySeeded()
@@ -919,6 +927,10 @@ class JoyoViewModel(
                     _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) }
                 }
         }
+    }
+
+    fun refreshBillingAvailability() {
+        _uiState.update { it.copy(billingAvailability = repository.getPlayBillingAvailability()) }
     }
 
     fun requestPlayProductPurchase(product: PlayBillingProductSpec, activity: Activity?) {
