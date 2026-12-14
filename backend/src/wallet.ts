@@ -112,6 +112,111 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
     return rows.map(serializeTransaction);
   });
 
+
+  // Server-authoritative room gift settlement. Prices and diamond rewards are
+  // fixed here; client-supplied amounts are never accepted.
+  const roomGiftCatalog: Record<string, { coinCost: bigint; diamondReward: bigint; minVip: boolean }> = {
+    COFFEE: { coinCost: 15n, diamondReward: 12n, minVip: false },
+    MICROPHONE: { coinCost: 40n, diamondReward: 32n, minVip: false },
+    SPARK: { coinCost: 60n, diamondReward: 48n, minVip: false },
+    CROWN: { coinCost: 150n, diamondReward: 120n, minVip: false },
+    GALAXY_JET: { coinCost: 350n, diamondReward: 280n, minVip: true },
+    DIAMOND_HEART: { coinCost: 500n, diamondReward: 400n, minVip: false }
+  };
+
+  app.post("/api/v1/rooms/:roomId/gifts", { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } }, async (req, reply) => {
+    const senderId = await authenticate(req, reply); if (!senderId) return;
+    const params = req.params as { roomId?: string };
+    const body = req.body as { recipientId?: string; giftType?: string };
+    const roomId = typeof params.roomId === "string" ? params.roomId : "";
+    const recipientId = typeof body?.recipientId === "string" ? body.recipientId : "";
+    const giftType = typeof body?.giftType === "string" ? body.giftType : "";
+    const idempotencyKey = req.headers["x-idempotency-key"];
+    if (!/^[0-9a-f-]{36}$/i.test(roomId) || !/^[0-9a-f-]{36}$/i.test(recipientId) ||
+        recipientId === senderId || typeof idempotencyKey !== "string" ||
+        idempotencyKey.length < 8 || idempotencyKey.length > 128 || !roomGiftCatalog[giftType]) {
+      return reply.code(400).send({ error: "INVALID_GIFT_INPUT" });
+    }
+    const gift = roomGiftCatalog[giftType];
+    try {
+      const result = await prisma.$transaction(async (tx) => {
+        const prior = await tx.roomGift.findUnique({ where: { idempotencyKey } });
+        if (prior) {
+          if (prior.senderId !== senderId || prior.roomId !== roomId ||
+              prior.recipientId !== recipientId || prior.giftType !== giftType) {
+            throw new Error("IDEMPOTENCY_KEY_REUSED");
+          }
+          const [senderWallet, recipientWallet] = await Promise.all([
+            tx.walletAccount.findUnique({ where: { userId: senderId } }),
+            tx.walletAccount.findUnique({ where: { userId: recipientId } })
+          ]);
+          return {
+            duplicate: true, giftId: prior.id, coinCost: prior.coinCost.toString(),
+            diamondReward: prior.diamondReward.toString(),
+            senderCoinBalance: senderWallet?.coinBalance.toString() ?? "0",
+            recipientDiamondBalance: recipientWallet?.diamondBalance.toString() ?? "0"
+          };
+        }
+        const room = await tx.voiceRoom.findUnique({ where: { id: roomId } });
+        if (!room || !room.isActive) throw new Error("ROOM_NOT_ACTIVE");
+        const [senderMember, recipientMember] = await Promise.all([
+          tx.voiceRoomMember.findUnique({ where: { roomId_userId: { roomId, userId: senderId } } }),
+          tx.voiceRoomMember.findUnique({ where: { roomId_userId: { roomId, userId: recipientId } } })
+        ]);
+        if (!senderMember || !recipientMember) throw new Error("ROOM_MEMBERSHIP_REQUIRED");
+        const [sender, recipient] = await Promise.all([
+          tx.walletAccount.upsert({ where: { userId: senderId }, create: { userId: senderId }, update: {} }),
+          tx.walletAccount.upsert({ where: { userId: recipientId }, create: { userId: recipientId }, update: {} })
+        ]);
+        if (gift.minVip && (sender.vipTier === "STANDARD" ||
+            (sender.vipExpiresAt && sender.vipExpiresAt.getTime() <= Date.now()))) {
+          throw new Error("VIP_REQUIRED_FOR_GIFT");
+        }
+        if (sender.coinBalance < gift.coinCost) throw new Error("INSUFFICIENT_COINS");
+        const updatedSender = await tx.walletAccount.update({
+          where: { userId: senderId }, data: { coinBalance: { decrement: gift.coinCost } }
+        });
+        const updatedRecipient = await tx.walletAccount.update({
+          where: { userId: recipientId }, data: { diamondBalance: { increment: gift.diamondReward } }
+        });
+        const giftRow = await tx.roomGift.create({ data: {
+          roomId, senderId, recipientId, giftType, coinCost: gift.coinCost,
+          diamondReward: gift.diamondReward, idempotencyKey
+        }});
+        await tx.walletLedgerEntry.create({ data: {
+          userId: senderId, type: "GIFT_SENT", category: "GIFT", status: "COMPLETED",
+          amountCoins: -gift.coinCost, amountDiamonds: 0n,
+          coinBalanceAfter: updatedSender.coinBalance, diamondBalanceAfter: updatedSender.diamondBalance,
+          description: `${giftType} oda hediyesi gönderildi`, referenceCode: idempotencyKey
+        }});
+        await tx.walletLedgerEntry.create({ data: {
+          userId: recipientId, type: "GIFT_RECEIVED", category: "GIFT", status: "COMPLETED",
+          amountCoins: 0n, amountDiamonds: gift.diamondReward,
+          coinBalanceAfter: updatedRecipient.coinBalance, diamondBalanceAfter: updatedRecipient.diamondBalance,
+          description: `${giftType} oda hediyesi alındı`, referenceCode: idempotencyKey
+        }});
+        return {
+          duplicate: false, giftId: giftRow.id, coinCost: gift.coinCost.toString(),
+          diamondReward: gift.diamondReward.toString(),
+          senderCoinBalance: updatedSender.coinBalance.toString(),
+          recipientDiamondBalance: updatedRecipient.diamondBalance.toString()
+        };
+      }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+      return result;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (message === "IDEMPOTENCY_KEY_REUSED") return reply.code(409).send({ error: message });
+      if (message === "ROOM_NOT_ACTIVE") return reply.code(404).send({ error: message });
+      if (message === "ROOM_MEMBERSHIP_REQUIRED" || message === "VIP_REQUIRED_FOR_GIFT" ||
+          message === "INSUFFICIENT_COINS") return reply.code(409).send({ error: message });
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        return reply.code(409).send({ error: "GIFT_ALREADY_PROCESSED" });
+      }
+      req.log.error({ err: error, roomId, senderId }, "room gift settlement failed");
+      return reply.code(409).send({ error: "GIFT_SETTLEMENT_CONFLICT" });
+    }
+  });
+
   app.post("/api/v1/billing/play/verify", { config: { rateLimit: { max: 12, timeWindow: "1 minute" } } }, async (req, reply) => {
     const userId = await authenticate(req, reply); if (!userId) return;
     const body = req.body as any;
