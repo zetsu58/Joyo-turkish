@@ -90,6 +90,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
@@ -128,7 +129,7 @@ import kotlinx.coroutines.delay
 
 private enum class RoomLobbyFilter(val labelTr: String) {
     POPULER("Popüler"),
-    BENIM("Benim (Takip & Sahip)")
+    BENIM("Takip Ettiklerim")
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -198,16 +199,87 @@ fun VoiceRoomsLobbyTab(
         ) {
             if (onBack == null) {
                 item {
-                    Text(
-                        text = "Sesli Odalar",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    Text(
-                        text = "8–48 koltuklu dinamik sesli odalar, PK kapışmaları ve canlı müzik yayını.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(
+                                    text = "JOYO • CANLI TOPLULUK",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = "Sesli Odalar",
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    color = MaterialTheme.colorScheme.onBackground
+                                )
+                            }
+                            Surface(
+                                color = MaterialTheme.colorScheme.primaryContainer,
+                                shape = RoundedCornerShape(100.dp)
+                            ) {
+                                Text(
+                                    text = "${rooms.size} aktif oda",
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(24.dp))
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(Color(0xFF24163F), Color(0xFF4A286B), Color(0xFF8B3D69))
+                                    )
+                                )
+                                .padding(18.dp)
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                ) {
+                                    Surface(color = Color(0x33FFFFFF), shape = RoundedCornerShape(100.dp)) {
+                                        Text(
+                                            "● CANLI",
+                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                            color = Color.White,
+                                            style = MaterialTheme.typography.labelSmall
+                                        )
+                                    }
+                                    Text(
+                                        "YENİ İNSANLARLA TANIŞ",
+                                        color = Color(0xFFE8DDF5),
+                                        style = MaterialTheme.typography.labelSmall
+                                    )
+                                }
+                                Text(
+                                    "Sohbete katıl,\nsohbetin parçası ol.",
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.headlineSmall
+                                )
+                                Text(
+                                    "Canlı sesli odalar • Müzik • Eğlence • Yeni arkadaşlar",
+                                    color = Color(0xFFE8DDF5),
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.Outlined.GraphicEq,
+                                contentDescription = null,
+                                tint = Color(0x55FFFFFF),
+                                modifier = Modifier
+                                    .align(Alignment.BottomEnd)
+                                    .size(64.dp)
+                            )
+                        }
+                    }
                 }
             }
 
@@ -366,6 +438,151 @@ fun VoiceRoomsLobbyTab(
                                         contentDescription = if (isFollowed) "Takibi bırak" else "Odayı takip et",
                                         tint = if (isFollowed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                                     )
+                                }
+                            }
+                        }
+                    Surface(
+                        onClick = {
+                            if (room.isPasswordLocked && room.hostId != currentUserId) {
+                                passwordPromptRoom = room
+                            } else {
+                                onEnterRoom(room.id, null)
+                            }
+                        },
+                        color = Color(0xFF19152A),
+                        shape = RoundedCornerShape(24.dp),
+                        border = BorderStroke(1.dp, Color(0xFF51406F)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("voice_room_card_${room.id}")
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(Color(0xFF211A37), Color(0xFF302044), Color(0xFF482A54))
+                                    )
+                                )
+                                .padding(16.dp)
+                        ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                    ) {
+                                        Surface(
+                                            color = Color(0x33FFFFFF),
+                                            shape = RoundedCornerShape(100.dp)
+                                        ) {
+                                            Text(
+                                                text = room.category.labelTr.uppercase(),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = Color.White,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                            )
+                                        }
+                                        if (room.isPasswordLocked) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Lock,
+                                                contentDescription = "Şifreli oda",
+                                                tint = Color(0xFFFFC66D),
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
+                                    }
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Headphones,
+                                            contentDescription = null,
+                                            tint = Color(0xFF8FE3C1),
+                                            modifier = Modifier.size(17.dp)
+                                        )
+                                        Text(
+                                            text = "${room.listenerCount} dinleyici",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = Color(0xFFE9E2F2)
+                                        )
+                                    }
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                ) {
+                                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Text(
+                                            text = room.title,
+                                            style = MaterialTheme.typography.titleLarge,
+                                            color = Color.White,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = room.topic,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = Color(0xFFD5C9E2),
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = "HOST  @${room.hostUsername}  •  Lv.${room.roomLevel}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = Color(0xFFBFA9D8)
+                                        )
+                                    }
+                                    Surface(
+                                        color = Color(0x33FFFFFF),
+                                        shape = CircleShape,
+                                        modifier = Modifier.size(54.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.GraphicEq,
+                                                contentDescription = "Sesli oda",
+                                                tint = Color.White,
+                                                modifier = Modifier.size(29.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                        Text(
+                                            text = "${room.occupiedSeatsCount}/${room.seatCapacity} mikrofon koltuğu",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = Color.White
+                                        )
+                                        if (!room.agencyName.isNullOrBlank()) {
+                                            Text(
+                                                text = "✦ ${room.agencyName}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = Color(0xFFE7B9F2)
+                                            )
+                                        }
+                                    }
+                                    IconButton(
+                                        onClick = { onToggleFollowRoom(room.id) },
+                                        modifier = Modifier.size(40.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isFollowed) Icons.Outlined.Bookmark else Icons.Outlined.BookmarkBorder,
+                                            contentDescription = if (isFollowed) "Takibi bırak" else "Odayı takip et",
+                                            tint = if (isFollowed) Color(0xFFFFD479) else Color.White
+                                        )
+                                    }
                                 }
                             }
                         }
