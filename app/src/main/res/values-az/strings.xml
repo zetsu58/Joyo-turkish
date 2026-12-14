@@ -2,6 +2,9 @@
     <string name="app_name">Joyo</string>
     <string name="welcome_tagline">Yalnız səsinlə bağlan, kafedə yan masadakı biri ilə söhbət edirmiş kimi.</string>
     <string name="welcome_subtitle">Bir toxunuşla səsli uyğunlaş, canlı səsli otaqlara qoşul və biometrik nişanla güvənlə tanış ol.</string>
+    <string name="welcome_safety_note">18 yaş və yuxarı istifadəçilər üçün icma. Hörmətli söhbət, bir toxunuşla şikayət və bloklama.</string>
+    <string name="welcome_logo_description">Joyo loqosu</string>
+    <string name="welcome_hero_description">Kafedə mehriban söhbət edən iki insanın təsviri</string>
     <string name="action_start">Başla</string>
     <string name="action_continue">Davam et</string>
     <string name="action_register">Qeydiyyat</string>
