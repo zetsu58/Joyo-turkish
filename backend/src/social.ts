@@ -1,0 +1,179 @@
+import { jwtVerify } from "jose";
+import { z } from "zod";
+import type { FastifyInstance } from "fastify";
+import { config } from "./config.js";
+import { prisma } from "./db.js";
+
+const accessKey = new TextEncoder().encode(config.JWT_ACCESS_SECRET);
+async function requireVerifiedUser(req: any, reply: any): Promise<string | null> {
+  const header = req.headers.authorization;
+  if (typeof header !== "string" || !header.startsWith("Bearer ")) {
+    reply.code(401).send({ error: "UNAUTHORIZED" });
+    return null;
+  }
+  try {
+    const verified = await jwtVerify(header.slice(7), accessKey);
+    const userId = verified.payload.sub, sessionId = verified.payload.sid;
+    if (verified.payload.typ !== "access" || typeof userId !== "string" || typeof sessionId !== "string") throw new Error("Invalid token");
+    const [user, session] = await Promise.all([
+      prisma.user.findUnique({ where: { id: userId }, select: { status: true, emailVerifiedAt: true } }),
+      prisma.refreshSession.findFirst({ where: { id: sessionId, userId, revokedAt: null, expiresAt: { gt: new Date() } } })
+    ]);
+    if (!user || user.status !== "ACTIVE" || !session) {
+      reply.code(403).send({ error: "ACCOUNT_UNAVAILABLE" }); return null;
+    }
+    if (!user.emailVerifiedAt) {
+      reply.code(403).send({ error: "EMAIL_NOT_VERIFIED" }); return null;
+    }
+    return userId;
+  } catch {
+    reply.code(401).send({ error: "INVALID_ACCESS_TOKEN" }); return null;
+  }
+}
+const cleanText = (value: string) => value.replace(/<[^>]*>/g, "").replace(/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F]/g, "").trim();
+
+export async function registerSocialRoutes(app: FastifyInstance) {
+  app.get("/api/v1/moments", async (req, reply) => {
+    const userId = await requireVerifiedUser(req, reply); if (!userId) return;
+    const posts = await prisma.momentPost.findMany({
+      orderBy: { createdAt: "desc" }, take: 50,
+      include: { author: { include: { profile: true } }, _count: { select: { likes: true, comments: true } } }
+    });
+    return { moments: posts.map(post => ({
+      id: post.id, authorId: post.authorId, authorUsername: post.author.profile?.username ?? null,
+      body: post.body, likesCount: post._count.likes, commentsCount: post._count.comments,
+      createdAt: post.createdAt.toISOString()
+    })) };
+  });
+
+  app.post("/api/v1/moments", { config: { rateLimit: { max: 10, timeWindow: "1 hour" } } }, async (req, reply) => {
+    const userId = await requireVerifiedUser(req, reply); if (!userId) return;
+    const parsed = z.object({ body: z.string().min(1).max(500) }).safeParse(req.body);
+    if (!parsed.success) return reply.code(400).send({ error: "INVALID_INPUT" });
+    const body = cleanText(parsed.data.body).slice(0, 500);
+    if (!body) return reply.code(400).send({ error: "EMPTY_CONTENT" });
+    const post = await prisma.momentPost.create({ data: { authorId: userId, body } });
+    const profile = await prisma.profile.findUnique({ where: { userId }, select: { username: true } });
+    return reply.code(201).send({
+      id: post.id, authorId: post.authorId, authorUsername: profile?.username ?? null,
+      body: post.body, likesCount: 0, commentsCount: 0, createdAt: post.createdAt.toISOString()
+    });
+  });
+
+  app.post("/api/v1/moments/:postId/like", async (req, reply) => {
+    const userId = await requireVerifiedUser(req, reply); if (!userId) return;
+    const p = z.object({ postId: z.string().uuid() }).safeParse(req.params);
+    if (!p.success) return reply.code(400).send({ error: "INVALID_INPUT" });
+    const post = await prisma.momentPost.findUnique({ where: { id: p.data.postId }, select: { id: true } });
+    if (!post) return reply.code(404).send({ error: "POST_NOT_FOUND" });
+    await prisma.momentLike.upsert({
+      where: { postId_userId: { postId: post.id, userId } },
+      create: { postId: post.id, userId }, update: {}
+    });
+    return reply.code(204).send();
+  });
+
+  app.delete("/api/v1/moments/:postId/like", async (req, reply) => {
+    const userId = await requireVerifiedUser(req, reply); if (!userId) return;
+    const p = z.object({ postId: z.string().uuid() }).safeParse(req.params);
+    if (!p.success) return reply.code(400).send({ error: "INVALID_INPUT" });
+    await prisma.momentLike.deleteMany({ where: { postId: p.data.postId, userId } });
+    return reply.code(204).send();
+  });
+
+  app.get("/api/v1/messages/:peerId", async (req, reply) => {
+    const userId = await requireVerifiedUser(req, reply); if (!userId) return;
+    const p = z.object({ peerId: z.string().uuid() }).safeParse(req.params);
+    if (!p.success || p.data.peerId === userId) return reply.code(400).send({ error: "INVALID_PEER" });
+    const messages = await prisma.directMessage.findMany({
+      where: { OR: [{ senderId: userId, recipientId: p.data.peerId }, { senderId: p.data.peerId, recipientId: userId }] },
+      orderBy: { createdAt: "desc" }, take: 100
+    });
+    await prisma.directMessage.updateMany({
+      where: { senderId: p.data.peerId, recipientId: userId, readAt: null }, data: { readAt: new Date() }
+    });
+    return { messages: messages.reverse().map(m => ({
+      id: m.id, senderId: m.senderId, recipientId: m.recipientId, body: m.body,
+      createdAt: m.createdAt.toISOString(), readAt: m.readAt?.toISOString() ?? null
+    })) };
+  });
+
+  app.post("/api/v1/messages/:peerId", { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } }, async (req, reply) => {
+    const userId = await requireVerifiedUser(req, reply); if (!userId) return;
+    const p = z.object({ peerId: z.string().uuid() }).safeParse(req.params);
+    const b = z.object({ body: z.string().min(1).max(500) }).safeParse(req.body);
+    if (!p.success || p.data.peerId === userId || !b.success) return reply.code(400).send({ error: "INVALID_INPUT" });
+    const recipient = await prisma.user.findUnique({ where: { id: p.data.peerId }, select: { status: true } });
+    if (!recipient || recipient.status !== "ACTIVE") return reply.code(404).send({ error: "RECIPIENT_NOT_FOUND" });
+    const body = cleanText(b.data.body).slice(0, 500);
+    if (!body) return reply.code(400).send({ error: "EMPTY_CONTENT" });
+    const message = await prisma.directMessage.create({ data: { senderId: userId, recipientId: p.data.peerId, body } });
+    return reply.code(201).send({
+      id: message.id, senderId: message.senderId, recipientId: message.recipientId,
+      body: message.body, createdAt: message.createdAt.toISOString(), readAt: null
+    });
+  });
+
+  app.get("/api/v1/friends", async (req, reply) => {
+    const userId = await requireVerifiedUser(req, reply); if (!userId) return;
+    const rows = await prisma.friendship.findMany({
+      where: { status: "ACCEPTED", OR: [{ requesterId: userId }, { recipientId: userId }] },
+      include: { requester: { include: { profile: true } }, recipient: { include: { profile: true } } },
+      orderBy: { updatedAt: "desc" }, take: 500
+    });
+    return { friends: rows.map(row => {
+      const peer = row.requesterId === userId ? row.recipient : row.requester;
+      return { userId: peer.id, username: peer.profile?.username ?? null, status: row.status };
+    }) };
+  });
+
+  app.post("/api/v1/friends/:peerId/request", { config: { rateLimit: { max: 20, timeWindow: "1 hour" } } }, async (req, reply) => {
+    const userId = await requireVerifiedUser(req, reply); if (!userId) return;
+    const p = z.object({ peerId: z.string().uuid() }).safeParse(req.params);
+    if (!p.success || p.data.peerId === userId) return reply.code(400).send({ error: "INVALID_PEER" });
+    const peer = await prisma.user.findUnique({ where: { id: p.data.peerId }, select: { id: true, status: true } });
+    if (!peer || peer.status !== "ACTIVE") return reply.code(404).send({ error: "USER_NOT_FOUND" });
+    const reverse = await prisma.friendship.findUnique({
+      where: { requesterId_recipientId: { requesterId: peer.id, recipientId: userId } }
+    });
+    if (reverse?.status === "PENDING") {
+      await prisma.friendship.update({ where: { id: reverse.id }, data: { status: "ACCEPTED" } });
+      return { accepted: true };
+    }
+    if (reverse?.status === "ACCEPTED") return { accepted: true };
+    await prisma.friendship.upsert({
+      where: { requesterId_recipientId: { requesterId: userId, recipientId: peer.id } },
+      create: { requesterId: userId, recipientId: peer.id },
+      update: { status: "PENDING" }
+    });
+    return { sent: true };
+  });
+
+  app.post("/api/v1/friends/:peerId/accept", async (req, reply) => {
+    const userId = await requireVerifiedUser(req, reply); if (!userId) return;
+    const p = z.object({ peerId: z.string().uuid() }).safeParse(req.params);
+    if (!p.success) return reply.code(400).send({ error: "INVALID_PEER" });
+    const result = await prisma.friendship.updateMany({
+      where: { requesterId: p.data.peerId, recipientId: userId, status: "PENDING" },
+      data: { status: "ACCEPTED" }
+    });
+    if (!result.count) return reply.code(404).send({ error: "REQUEST_NOT_FOUND" });
+    return { accepted: true };
+  });
+
+  app.post("/api/v1/reports/:targetUserId", { config: { rateLimit: { max: 10, timeWindow: "1 hour" } } }, async (req, reply) => {
+    const userId = await requireVerifiedUser(req, reply); if (!userId) return;
+    const p = z.object({ targetUserId: z.string().uuid() }).safeParse(req.params);
+    const b = z.object({
+      reason: z.enum(["HARASSMENT", "INAPPROPRIATE_CONTENT", "SPAM", "UNDERAGE_SUSPICION", "OTHER"]),
+      details: z.string().max(500).default("")
+    }).safeParse(req.body);
+    if (!p.success || p.data.targetUserId === userId || !b.success) return reply.code(400).send({ error: "INVALID_INPUT" });
+    const target = await prisma.user.findUnique({ where: { id: p.data.targetUserId }, select: { id: true } });
+    if (!target) return reply.code(404).send({ error: "USER_NOT_FOUND" });
+    await prisma.report.create({
+      data: { reporterId: userId, targetUserId: target.id, reason: b.data.reason, details: cleanText(b.data.details).slice(0, 500) }
+    });
+    return { accepted: true };
+  });
+}
