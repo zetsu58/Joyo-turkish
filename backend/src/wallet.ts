@@ -133,14 +133,54 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
     if (priorKey && priorKey.purchaseTokenHash !== tokenHash) return reply.code(409).send({ error: "IDEMPOTENCY_KEY_REUSED" });
     if (existing) {
       if (existing.userId !== userId || existing.productId !== productId ||
-          (body?.orderId && existing.orderId && existing.orderId !== body.orderId)) {
+          (Boolean(coins) && body?.orderId && existing.orderId && existing.orderId !== body.orderId)) {
         return reply.code(409).send({ error: "PURCHASE_ALREADY_CLAIMED" });
       }
+
+      if (vipTier) {
+        // Subscription purchase tokens survive renewals. Re-read the authoritative
+        // subscriptionsv2 resource so a renewal extends the entitlement without
+        // crediting a second VIP purchase or rejecting the changed latestOrderId.
+        try {
+          const sub = await publisherRequest(`/purchases/subscriptionsv2/tokens/${encodeURIComponent(purchaseToken)}`);
+          const line = Array.isArray(sub.lineItems) ? sub.lineItems.find((x: any) => x.productId === productId) : null;
+          const expiry = line?.expiryTime ? new Date(line.expiryTime) : null;
+          if (!line || !expiry || expiry.getTime() <= Date.now() || !String(sub.subscriptionState ?? "").includes("ACTIVE")) {
+            return reply.code(409).send({ error: "SUBSCRIPTION_NOT_ACTIVE" });
+          }
+          const latestOrderId = typeof sub.latestOrderId === "string" ? sub.latestOrderId : existing.orderId;
+          const updatedWallet = await prisma.$transaction(async (tx) => {
+            await tx.playPurchase.update({
+              where: { purchaseTokenHash: tokenHash },
+              data: { orderId: latestOrderId }
+            });
+            return tx.walletAccount.upsert({
+              where: { userId },
+              create: { userId, vipTier, vipExpiresAt: expiry },
+              update: { vipTier, vipExpiresAt: expiry }
+            });
+          });
+          try {
+            await publisherRequest(
+              `/purchases/subscriptions/${encodeURIComponent(productId)}/tokens/${encodeURIComponent(purchaseToken)}:acknowledge`,
+              "POST"
+            );
+          } catch (ackError) {
+            req.log.warn({ err: ackError, productId }, "Play subscription acknowledgement retry failed");
+          }
+          const vip = effectiveVip(updatedWallet);
+          return { verified: true, transactionId: existing.ledgerEntryId, newCoinBalance: Number(updatedWallet.coinBalance), ...vip };
+        } catch (refreshError) {
+          req.log.error({ err: refreshError, productId }, "Play subscription renewal refresh failed");
+          return reply.code(502).send({ error: "PLAY_SUBSCRIPTION_REFRESH_FAILED" });
+        }
+      }
+
       try {
-        const ackPath = coins
-          ? `/purchases/products/${encodeURIComponent(productId)}/tokens/${encodeURIComponent(purchaseToken)}:consume`
-          : `/purchases/subscriptions/${encodeURIComponent(productId)}/tokens/${encodeURIComponent(purchaseToken)}:acknowledge`;
-        await publisherRequest(ackPath, "POST");
+        await publisherRequest(
+          `/purchases/products/${encodeURIComponent(productId)}/tokens/${encodeURIComponent(purchaseToken)}:consume`,
+          "POST"
+        );
       } catch (ackError) {
         req.log.warn({ err: ackError, productId }, "Play purchase acknowledgement retry failed");
       }
@@ -168,7 +208,7 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
         const prior = await tx.playPurchase.findUnique({ where: { purchaseTokenHash: tokenHash } });
         if (prior) {
           if (prior.userId !== userId || prior.productId !== productId ||
-              (orderId && prior.orderId && prior.orderId !== orderId)) {
+              (Boolean(coins) && orderId && prior.orderId && prior.orderId !== orderId)) {
             throw new Error("PURCHASE_ALREADY_CLAIMED");
           }
           return tx.walletLedgerEntry.findUniqueOrThrow({ where: { id: prior.ledgerEntryId } });
