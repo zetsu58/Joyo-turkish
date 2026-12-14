@@ -2,6 +2,16 @@
 
 This checklist covers the Android client only. Backend/API integration, payment settlement, and production voice authorization are tracked separately in `backend/READINESS.md` and `docs/LIVEKIT_SETUP.md`.
 
+
+
+### Biometric app-lock security regression checks
+
+- [ ] With app lock enabled, a successful biometric or device-credential prompt is the only path that unlocks the session.
+- [ ] If the Activity cannot be resolved, keep the app locked and show a recoverable error; never bypass authentication.
+- [ ] If no supported authenticator is enrolled or the sensor is unavailable, keep the app locked and allow the user to sign out.
+- [ ] Verify the prompt supports the combined weak-biometric and device-credential authenticator policy on the minimum supported Android version and current Android.
+- [ ] Cancel, fail, or dismiss the prompt and confirm the protected app content remains hidden.
+
 ## Automated checks
 
 Run locally or in Android Studio / AI Studio when a build environment is available:
