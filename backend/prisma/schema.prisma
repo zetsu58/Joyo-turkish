@@ -45,6 +45,8 @@ model User {
   walletLedgerEntries WalletLedgerEntry[]
   playPurchases PlayPurchase[]
   withdrawalRequests WithdrawalRequest[]
+  sentRoomGifts RoomGift[] @relation("RoomGiftSender")
+  receivedRoomGifts RoomGift[] @relation("RoomGiftRecipient")
   payoutVerifiedAt DateTime?
 }
 model Profile {
@@ -98,6 +100,7 @@ model VoiceRoom {
   updatedAt DateTime @updatedAt
   host User @relation(fields: [hostId], references: [id], onDelete: Cascade)
   members VoiceRoomMember[]
+  gifts RoomGift[]
   @@index([isActive, createdAt])
   @@index([hostId, isActive])
 }
@@ -355,4 +358,23 @@ model WithdrawalRequest {
   ledgerEntry WalletLedgerEntry @relation(fields: [ledgerEntryId], references: [id], onDelete: Restrict)
   @@index([userId, createdAt])
   @@index([status, createdAt])
+}
+
+
+model RoomGift {
+  id String @id @default(uuid()) @db.Uuid
+  roomId String @db.Uuid
+  senderId String @db.Uuid
+  recipientId String @db.Uuid
+  giftType String @db.VarChar(32)
+  coinCost BigInt
+  diamondReward BigInt
+  idempotencyKey String @unique @db.VarChar(128)
+  createdAt DateTime @default(now())
+  room VoiceRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  sender User @relation("RoomGiftSender", fields: [senderId], references: [id], onDelete: Cascade)
+  recipient User @relation("RoomGiftRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  @@index([roomId, createdAt])
+  @@index([recipientId, createdAt])
+  @@index([senderId, createdAt])
 }
