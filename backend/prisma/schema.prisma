@@ -29,6 +29,15 @@ model User {
   verificationCodes VerificationCode[]
   ownedVoiceRooms VoiceRoom[]
   voiceRoomMemberships VoiceRoomMember[]
+  sentFriendRequests Friendship[] @relation("FriendRequester")
+  receivedFriendRequests Friendship[] @relation("FriendRecipient")
+  sentMessages DirectMessage[] @relation("MessageSender")
+  receivedMessages DirectMessage[] @relation("MessageRecipient")
+  moments MomentPost[]
+  momentLikes MomentLike[]
+  momentComments MomentComment[]
+  reportsFiled Report[] @relation("ReportReporter")
+  reportsAgainst Report[] @relation("ReportTarget")
 }
 model Profile {
   userId String @id @db.Uuid
@@ -97,4 +106,81 @@ model VoiceRoomMember {
   @@unique([roomId, userId])
   @@unique([roomId, seatIndex])
   @@index([userId, joinedAt])
+}
+
+
+model Friendship {
+  id String @id @default(uuid()) @db.Uuid
+  requesterId String @db.Uuid
+  recipientId String @db.Uuid
+  status String @default("PENDING") @db.VarChar(16)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  requester User @relation("FriendRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  recipient User @relation("FriendRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  @@unique([requesterId, recipientId])
+  @@index([recipientId, status, createdAt])
+  @@index([requesterId, status, createdAt])
+}
+
+model DirectMessage {
+  id String @id @default(uuid()) @db.Uuid
+  senderId String @db.Uuid
+  recipientId String @db.Uuid
+  body String @db.VarChar(500)
+  createdAt DateTime @default(now())
+  readAt DateTime?
+  sender User @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  recipient User @relation("MessageRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  @@index([senderId, recipientId, createdAt])
+  @@index([recipientId, senderId, createdAt])
+}
+
+model MomentPost {
+  id String @id @default(uuid()) @db.Uuid
+  authorId String @db.Uuid
+  body String @db.VarChar(500)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  likes MomentLike[]
+  comments MomentComment[]
+  @@index([createdAt])
+  @@index([authorId, createdAt])
+}
+
+model MomentLike {
+  id String @id @default(uuid()) @db.Uuid
+  postId String @db.Uuid
+  userId String @db.Uuid
+  createdAt DateTime @default(now())
+  post MomentPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([postId, userId])
+  @@index([userId, createdAt])
+}
+
+model MomentComment {
+  id String @id @default(uuid()) @db.Uuid
+  postId String @db.Uuid
+  userId String @db.Uuid
+  body String @db.VarChar(300)
+  createdAt DateTime @default(now())
+  post MomentPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([postId, createdAt])
+}
+
+model Report {
+  id String @id @default(uuid()) @db.Uuid
+  reporterId String @db.Uuid
+  targetUserId String @db.Uuid
+  reason String @db.VarChar(32)
+  details String @default("") @db.VarChar(500)
+  status String @default("OPEN") @db.VarChar(16)
+  createdAt DateTime @default(now())
+  reporter User @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  target User @relation("ReportTarget", fields: [targetUserId], references: [id], onDelete: Cascade)
+  @@index([status, createdAt])
+  @@index([targetUserId, createdAt])
 }
