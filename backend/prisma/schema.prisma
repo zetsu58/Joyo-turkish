@@ -20,6 +20,7 @@ model User {
   kvkkAcceptedAt DateTime
   emailVerifiedAt DateTime?
   status AccountStatus @default(ACTIVE)
+  deletionRequestedAt DateTime?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   lastSeenAt DateTime @default(now())
