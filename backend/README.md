@@ -18,7 +18,7 @@ Additive production API for the existing Kotlin/Jetpack Compose Android applicat
 - `POST /api/v1/auth/verify-email` and authenticated `POST /api/v1/auth/resend-verification`.
 - `POST /api/v1/auth/password-reset/request` and `POST /api/v1/auth/password-reset/confirm` — generic request response, expiring one-time codes, attempt limits and session revocation.
 - Authenticated `POST /api/v1/auth/logout`, `GET /api/v1/users/me`, `PUT /api/v1/users/me/profile`, `POST /api/v1/users/me/freeze`, and `DELETE /api/v1/users/me`.
-- Frozen accounts can reactivate by authenticating again. Pending deletion is purged after the 30-day grace period by the API worker.
+- Frozen accounts and deletion requests can be cancelled by authenticating again during the 30-day grace period. Expired deletion requests are purged by the API worker.
 
 ## Android integration
 
