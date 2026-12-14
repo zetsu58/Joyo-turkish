@@ -7,6 +7,14 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.local.KarsimaDatabase
 import com.example.data.local.SessionDataStore
 import com.example.data.repository.JoyoFeatureRepository
+import com.example.data.remote.KarsimaApiClient
+import com.example.data.remote.KarsimaApiService
+import com.example.data.remote.CreateVoiceRoomRequestDto
+import com.example.data.remote.JoinVoiceRoomRequestDto
+import com.example.data.remote.AuthResponseDto
+import com.example.domain.model.SessionTokens
+import io.livekit.android.LiveKit
+import io.livekit.android.room.Room
 import com.example.data.repository.SoMatchRepository
 import com.example.data.repository.VoiceAgencyRepository
 import com.example.domain.matching.NextSwipeDecision
@@ -64,6 +72,7 @@ import com.example.security.VoiceprintRecorder
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -110,7 +119,9 @@ data class JoyoFeatureUiState(
     val moderationStats: ModerationStats? = null,
     val searchedUsers: List<UserProfile> = emptyList(),
     val bannerMessage: String? = null,
-    val bannerIsError: Boolean = false
+    val bannerIsError: Boolean = false,
+    val liveAudioConnected: Boolean = false,
+    val liveAudioMicEnabled: Boolean = false
 )
 
 class JoyoViewModel(
@@ -118,10 +129,15 @@ class JoyoViewModel(
     private val voiceAgencyRepository: VoiceAgencyRepository,
     private val soMatchRepository: SoMatchRepository,
     private val currentUserId: String,
-    private val appContext: Context? = null
+    private val appContext: Context? = null,
+    private val sessionStore: SessionDataStore? = null,
+    private val remoteApi: KarsimaApiService? = null
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(JoyoFeatureUiState())
+    private var liveKitRoom: Room? = null
+    private var liveKitLocalRoomId: String? = null
+    private val remoteRoomIds = mutableMapOf<String, String>()
     val uiState: StateFlow<JoyoFeatureUiState> = _uiState.asStateFlow()
 
     val settings: StateFlow<UserSettingsPreferences> = repository.settingsFlow
@@ -585,7 +601,29 @@ class JoyoViewModel(
     }
 
     fun leaveVoiceRoom() {
-        _uiState.update { it.copy(activeVoiceRoomId = null, minimizedVoiceRoomId = null) }
+        val localRoomId = _uiState.value.activeVoiceRoomId
+        val remoteRoomId = localRoomId?.let { remoteRoomIds.remove(it) }
+        val room = liveKitRoom
+        liveKitRoom = null
+        liveKitLocalRoomId = null
+        room?.disconnect()
+        room?.release()
+        if (remoteRoomId != null) {
+            viewModelScope.launch {
+                runCatching {
+                    val api = remoteApi ?: return@runCatching
+                    val auth = authorizationHeader()
+                    api.closeVoiceRoom(auth, remoteRoomId)
+                    api.leaveVoiceRoom(auth, remoteRoomId)
+                }
+            }
+        }
+        _uiState.update {
+            it.copy(
+                activeVoiceRoomId = null, minimizedVoiceRoomId = null,
+                liveAudioConnected = false, liveAudioMicEnabled = false
+            )
+        }
     }
 
     fun toggleFollowRoom(roomId: String) {
@@ -615,28 +653,156 @@ class JoyoViewModel(
         passwordPin: String = ""
     ) {
         viewModelScope.launch {
-            voiceAgencyRepository.createVoiceRoom(
-                hostId = currentUserId,
-                rawTitle = title,
-                rawTopic = topic,
-                category = category,
-                seatMode = seatMode,
-                rawPasswordPin = passwordPin
-            )
-                .onSuccess { roomId ->
-                    _uiState.update {
-                        it.copy(
-                            activeVoiceRoomId = roomId,
-                            minimizedVoiceRoomId = null,
-                            bannerMessage = "Sesli odan açıldı (${seatMode.seatCount} koltuk)! Sohbete başlayabilirsin.",
-                            bannerIsError = false
+            var remoteRoomId: String? = null
+            try {
+                val api = remoteApi
+                if (api != null) {
+                    val auth = authorizationHeader()
+                    val response = api.createVoiceRoom(
+                        auth,
+                        CreateVoiceRoomRequestDto(
+                            title = title.trim(),
+                            topic = topic.trim(),
+                            category = category.name,
+                            capacity = seatMode.seatCount,
+                            pin = passwordPin.trim().takeIf { it.isNotEmpty() }
                         )
+                    )
+                    if (!response.isSuccessful) {
+                        throw IllegalStateException("Sunucu oda oluşturamadı (${response.code()}).")
+                    }
+                    remoteRoomId = response.body()?.id
+                        ?: throw IllegalStateException("Sunucu oda kimliği döndürmedi.")
+                }
+                val localRoomId = voiceAgencyRepository.createVoiceRoom(
+                    hostId = currentUserId,
+                    rawTitle = title,
+                    rawTopic = topic,
+                    category = category,
+                    seatMode = seatMode,
+                    rawPasswordPin = passwordPin
+                ).getOrThrow()
+                if (remoteRoomId != null) remoteRoomIds[localRoomId] = remoteRoomId
+                _uiState.update {
+                    it.copy(
+                        activeVoiceRoomId = localRoomId,
+                        minimizedVoiceRoomId = null,
+                        bannerMessage = if (remoteRoomId != null)
+                            "Sesli odan açıldı. Canlı ses bağlantısı kuruluyor…"
+                        else "Yerel geliştirme odası açıldı. Canlı ses için API adresi gerekli.",
+                        bannerIsError = false
+                    )
+                }
+            } catch (error: Throwable) {
+                if (remoteRoomId != null) {
+                    runCatching {
+                        remoteApi?.closeVoiceRoom(authorizationHeader(), remoteRoomId!!)
                     }
                 }
-                .onFailure { err ->
-                    _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) }
+                _uiState.update {
+                    it.copy(
+                        bannerMessage = error.message ?: "Sesli oda açılamadı.",
+                        bannerIsError = true
+                    )
                 }
+            }
         }
+    }
+
+    private suspend fun authorizationHeader(): String {
+        val store = sessionStore ?: throw IllegalStateException("Oturum deposu hazır değil.")
+        val api = remoteApi ?: throw IllegalStateException("Joyo API adresi tanımlanmamış.")
+        val session = store.sessionFlow.first()
+        var accessToken = session.accessToken ?: throw IllegalStateException("Oturum bulunamadı.")
+        if (session.accessExpiresAtMillis <= System.currentTimeMillis() + 60_000L) {
+            val refresh = session.refreshToken ?: throw IllegalStateException("Oturum süresi doldu.")
+            val refreshed = api.refreshToken(
+                com.example.data.remote.RefreshTokenRequestDto(refresh, store.getOrCreateDeviceId())
+            )
+            if (!refreshed.isSuccessful) throw IllegalStateException("Oturum yenilenemedi. Yeniden giriş yap.")
+            val auth = refreshed.body() ?: throw IllegalStateException("Oturum yanıtı boş.")
+            store.saveSession(
+                SessionTokens(
+                    auth.userId, auth.accessToken, auth.refreshToken,
+                    auth.accessExpiresAtMillis, store.getOrCreateDeviceId()
+                )
+            )
+            accessToken = auth.accessToken
+        }
+        return "Bearer $accessToken"
+    }
+
+    fun connectLiveKitForActiveRoom() {
+        val localRoomId = _uiState.value.activeVoiceRoomId ?: return
+        val remoteRoomId = remoteRoomIds[localRoomId] ?: return
+        if (liveKitLocalRoomId == localRoomId && liveKitRoom != null) return
+        viewModelScope.launch {
+            try {
+                val context = appContext ?: throw IllegalStateException("Android context bulunamadı.")
+                val api = remoteApi ?: throw IllegalStateException("Joyo API bağlantısı yapılandırılmamış.")
+                val response = api.joinVoiceRoom(
+                    authorizationHeader(),
+                    remoteRoomId,
+                    JoinVoiceRoomRequestDto()
+                )
+                if (!response.isSuccessful) {
+                    val reason = runCatching { response.errorBody()?.string() }.getOrNull().orEmpty()
+                    val message = when {
+                        reason.contains("VOICE_MEDIA_NOT_CONFIGURED") -> "LiveKit sunucusu henüz yapılandırılmamış."
+                        reason.contains("ROOM_FULL") -> "Sesli oda dolu."
+                        else -> "Canlı ses odasına bağlanılamadı (${response.code()})."
+                    }
+                    throw IllegalStateException(message)
+                }
+                val join = response.body() ?: throw IllegalStateException("Canlı ses erişim bilgisi boş.")
+                liveKitRoom?.disconnect()
+                liveKitRoom?.release()
+                val room = LiveKit.create(context.applicationContext)
+                room.connect(join.liveKit.url, join.liveKit.token)
+                liveKitRoom = room
+                liveKitLocalRoomId = localRoomId
+                val seats = voiceAgencyRepository.observeRoomSeats(localRoomId).first()
+                val ownSeat = seats.firstOrNull { it.occupantId == currentUserId }
+                val shouldPublish = ownSeat != null && !ownSeat.isMuted
+                room.localParticipant.setMicrophoneEnabled(shouldPublish)
+                _uiState.update {
+                    it.copy(
+                        liveAudioConnected = true,
+                        liveAudioMicEnabled = shouldPublish,
+                        bannerMessage = "Canlı ses bağlantısı kuruldu.",
+                        bannerIsError = false
+                    )
+                }
+            } catch (error: Throwable) {
+                _uiState.update {
+                    it.copy(
+                        liveAudioConnected = false,
+                        liveAudioMicEnabled = false,
+                        bannerMessage = error.message ?: "Canlı ses bağlantısı kurulamadı.",
+                        bannerIsError = true
+                    )
+                }
+            }
+        }
+    }
+
+    fun notifyMicrophonePermissionDenied() {
+        _uiState.update {
+            it.copy(
+                bannerMessage = "Canlı ses için mikrofon izni vermen gerekiyor.",
+                bannerIsError = true
+            )
+        }
+    }
+
+    private suspend fun syncLiveKitMicrophone(localRoomId: String) {
+        val room = liveKitRoom ?: return
+        if (liveKitLocalRoomId != localRoomId) return
+        val seats = voiceAgencyRepository.observeRoomSeats(localRoomId).first()
+        val ownSeat = seats.firstOrNull { it.occupantId == currentUserId }
+        val enabled = ownSeat != null && !ownSeat.isMuted
+        room.localParticipant.setMicrophoneEnabled(enabled)
+        _uiState.update { it.copy(liveAudioMicEnabled = enabled) }
     }
 
     fun changeRoomSeatMode(roomId: String, targetMode: RoomSeatMode) {
@@ -744,6 +910,7 @@ class JoyoViewModel(
             voiceAgencyRepository.takeOrLeaveSeat(roomId, seatIndex, currentUserId)
                 .onSuccess {
                     soMatchRepository.advanceRoomOrMicMission(currentUserId, "daily_mic")
+                    syncLiveKitMicrophone(roomId)
                 }
                 .onFailure { err ->
                     _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) }
@@ -754,6 +921,7 @@ class JoyoViewModel(
     fun toggleRoomSeatMute(roomId: String, seatIndex: Int) {
         viewModelScope.launch {
             voiceAgencyRepository.toggleSeatMute(roomId, seatIndex, currentUserId)
+            syncLiveKitMicrophone(roomId)
         }
     }
 
@@ -1318,7 +1486,7 @@ class JoyoViewModel(
             val repo = JoyoFeatureRepository(db.accountDao(), db.featureDao(), sessionStore)
             val voiceAgencyRepo = VoiceAgencyRepository(db.featureDao(), db)
             val soMatchRepo = SoMatchRepository(db, db.featureDao(), db.accountDao())
-            return JoyoViewModel(repo, voiceAgencyRepo, soMatchRepo, currentUserId, appContext) as T
+            return JoyoViewModel(repo, voiceAgencyRepo, soMatchRepo, currentUserId, appContext, sessionStore, KarsimaApiClient.createOrNull()) as T
         }
     }
 }
