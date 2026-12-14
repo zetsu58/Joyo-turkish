@@ -33,6 +33,11 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,6 +47,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.local.StoredSessionState
@@ -111,6 +118,10 @@ fun MainShellScreen(
     val hostApplications by joyoViewModel.hostApplications.collectAsStateWithLifecycle()
     val diamondPayouts by joyoViewModel.diamondPayouts.collectAsStateWithLifecycle()
     val biometricStatus by joyoViewModel.biometricStatus.collectAsStateWithLifecycle()
+
+    LaunchedEffect(activeTab) {
+        if (activeTab == MainTab.ROOMS) joyoViewModel.refreshRemoteVoiceRooms()
+    }
 
     val unreadNotificationsCount = remember(notifications) { notifications.count { !it.isRead } }
     val pendingFriendRequests = remember(friends) {
@@ -184,6 +195,22 @@ fun MainShellScreen(
 
     // 2) Aktif Xena/Somatch tarzı çoklu sesli oda ekranı
     val activeRoomId = joyoState.activeVoiceRoomId
+    val roomContext = LocalContext.current
+    val microphonePermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) joyoViewModel.connectLiveKitForActiveRoom()
+        else joyoViewModel.notifyMicrophonePermissionDenied()
+    }
+    LaunchedEffect(activeRoomId) {
+        if (activeRoomId != null) {
+            val granted = ContextCompat.checkSelfPermission(
+                roomContext, Manifest.permission.RECORD_AUDIO
+            ) == PackageManager.PERMISSION_GRANTED
+            if (granted) joyoViewModel.connectLiveKitForActiveRoom()
+            else microphonePermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
     if (activeRoomId != null) {
         val activeRoom = voiceRooms.firstOrNull { it.id == activeRoomId }
         if (activeRoom != null) {
@@ -244,6 +271,8 @@ fun MainShellScreen(
                 onPlayMiniGame = joyoViewModel::playMiniGame,
                 onMinimizeRoom = joyoViewModel::minimizeVoiceRoom,
                 onLeaveRoom = joyoViewModel::leaveVoiceRoom,
+                liveAudioConnected = joyoState.liveAudioConnected,
+                liveAudioMicEnabled = joyoState.liveAudioMicEnabled,
                 modifier = modifier
             )
             return

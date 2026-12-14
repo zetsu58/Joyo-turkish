@@ -20,12 +20,27 @@ model User {
   kvkkAcceptedAt DateTime
   emailVerifiedAt DateTime?
   status AccountStatus @default(ACTIVE)
+  deletionRequestedAt DateTime?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   lastSeenAt DateTime @default(now())
   profile Profile?
   refreshSessions RefreshSession[]
   verificationCodes VerificationCode[]
+  ownedVoiceRooms VoiceRoom[]
+  voiceRoomMemberships VoiceRoomMember[]
+  sentFriendRequests Friendship[] @relation("FriendRequester")
+  receivedFriendRequests Friendship[] @relation("FriendRecipient")
+  sentMessages DirectMessage[] @relation("MessageSender")
+  receivedMessages DirectMessage[] @relation("MessageRecipient")
+  moments MomentPost[]
+  momentLikes MomentLike[]
+  momentComments MomentComment[]
+  reportsFiled Report[] @relation("ReportReporter")
+  reportsAgainst Report[] @relation("ReportTarget")
+  ownedAgencies Agency[] @relation("AgencyOwner")
+  agencyMemberships AgencyMember[]
+  publisherWeeklyBonuses PublisherWeeklyBonus[]
 }
 model Profile {
   userId String @id @db.Uuid
@@ -62,4 +77,180 @@ model VerificationCode {
   createdAt DateTime @default(now())
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@index([userId, purpose, createdAt])
+}
+
+
+model VoiceRoom {
+  id String @id @default(uuid()) @db.Uuid
+  title String @db.VarChar(80)
+  topic String @default("") @db.VarChar(240)
+  category String @default("GENERAL") @db.VarChar(24)
+  hostId String @db.Uuid
+  capacity Int
+  pinHash String?
+  isActive Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  host User @relation(fields: [hostId], references: [id], onDelete: Cascade)
+  members VoiceRoomMember[]
+  @@index([isActive, createdAt])
+  @@index([hostId, isActive])
+}
+
+model VoiceRoomMember {
+  id String @id @default(uuid()) @db.Uuid
+  roomId String @db.Uuid
+  userId String @db.Uuid
+  role String @default("LISTENER") @db.VarChar(16)
+  seatIndex Int?
+  joinedAt DateTime @default(now())
+  room VoiceRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([roomId, userId])
+  @@unique([roomId, seatIndex])
+  @@index([userId, joinedAt])
+}
+
+
+model Friendship {
+  id String @id @default(uuid()) @db.Uuid
+  requesterId String @db.Uuid
+  recipientId String @db.Uuid
+  status String @default("PENDING") @db.VarChar(16)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  requester User @relation("FriendRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  recipient User @relation("FriendRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  @@unique([requesterId, recipientId])
+  @@index([recipientId, status, createdAt])
+  @@index([requesterId, status, createdAt])
+}
+
+model DirectMessage {
+  id String @id @default(uuid()) @db.Uuid
+  senderId String @db.Uuid
+  recipientId String @db.Uuid
+  body String @db.VarChar(500)
+  createdAt DateTime @default(now())
+  readAt DateTime?
+  sender User @relation("MessageSender", fields: [senderId], references: [id], onDelete: Cascade)
+  recipient User @relation("MessageRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  @@index([senderId, recipientId, createdAt])
+  @@index([recipientId, senderId, createdAt])
+}
+
+model MomentPost {
+  id String @id @default(uuid()) @db.Uuid
+  authorId String @db.Uuid
+  body String @db.VarChar(500)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  likes MomentLike[]
+  comments MomentComment[]
+  @@index([createdAt])
+  @@index([authorId, createdAt])
+}
+
+model MomentLike {
+  id String @id @default(uuid()) @db.Uuid
+  postId String @db.Uuid
+  userId String @db.Uuid
+  createdAt DateTime @default(now())
+  post MomentPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([postId, userId])
+  @@index([userId, createdAt])
+}
+
+model MomentComment {
+  id String @id @default(uuid()) @db.Uuid
+  postId String @db.Uuid
+  userId String @db.Uuid
+  body String @db.VarChar(300)
+  createdAt DateTime @default(now())
+  post MomentPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([postId, createdAt])
+}
+
+model Report {
+  id String @id @default(uuid()) @db.Uuid
+  reporterId String @db.Uuid
+  targetUserId String @db.Uuid
+  reason String @db.VarChar(32)
+  details String @default("") @db.VarChar(500)
+  status String @default("OPEN") @db.VarChar(16)
+  createdAt DateTime @default(now())
+  reporter User @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  target User @relation("ReportTarget", fields: [targetUserId], references: [id], onDelete: Cascade)
+  @@index([status, createdAt])
+  @@index([targetUserId, createdAt])
+}
+
+model Agency {
+  id String @id @default(uuid()) @db.Uuid
+  name String @db.VarChar(80)
+  ownerId String @db.Uuid
+  status String @default("ACTIVE") @db.VarChar(16)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  owner User @relation("AgencyOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  members AgencyMember[]
+  periods AgencyPeriod[]
+  publisherBonuses PublisherWeeklyBonus[]
+  @@index([ownerId, status])
+  @@index([status, createdAt])
+}
+
+model AgencyMember {
+  id String @id @default(uuid()) @db.Uuid
+  agencyId String @db.Uuid
+  userId String @db.Uuid
+  role String @default("PUBLISHER") @db.VarChar(16)
+  status String @default("ACTIVE") @db.VarChar(16)
+  joinedAt DateTime @default(now())
+  agency Agency @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([agencyId, userId])
+  @@index([userId, status])
+  @@index([agencyId, status, role])
+}
+
+model AgencyPeriod {
+  id String @id @default(uuid()) @db.Uuid
+  agencyId String @db.Uuid
+  startsAt DateTime
+  endsAt DateTime
+  totalDiamonds BigInt @default(0)
+  tier String @default("N") @db.VarChar(1)
+  commissionRate Int @default(40)
+  commissionDiamonds BigInt @default(0)
+  status String @default("PENDING") @db.VarChar(16)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  agency Agency @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  @@unique([agencyId, startsAt, endsAt])
+  @@index([agencyId, startsAt, endsAt])
+  @@index([status, endsAt])
+}
+
+model PublisherWeeklyBonus {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  agencyId String? @db.Uuid
+  weekStartsAt DateTime
+  weekEndsAt DateTime
+  eligibleDiamonds BigInt @default(0)
+  bonusDiamonds BigInt @default(0)
+  isActivePublisher Boolean @default(false)
+  status String @default("PENDING") @db.VarChar(16)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  agency Agency? @relation(fields: [agencyId], references: [id], onDelete: SetNull)
+  @@unique([userId, weekStartsAt, weekEndsAt])
+  @@index([agencyId, weekStartsAt, weekEndsAt])
+  @@index([userId, weekStartsAt])
+  @@index([status, weekEndsAt])
 }

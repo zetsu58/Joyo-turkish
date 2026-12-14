@@ -424,6 +424,8 @@ fun ActiveVoiceRoomScreen(
     onPlayMiniGame: (MiniGameType, String) -> Unit,
     onMinimizeRoom: () -> Unit,
     onLeaveRoom: () -> Unit,
+    liveAudioConnected: Boolean = false,
+    liveAudioMicEnabled: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     BackHandler(onBack = onMinimizeRoom)
@@ -491,6 +493,16 @@ fun ActiveVoiceRoomScreen(
                             color = Color(0xFF9EDAE6),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = when {
+                                liveAudioConnected && liveAudioMicEnabled -> "● Canlı ses bağlı • Mikrofon açık"
+                                liveAudioConnected -> "● Canlı ses bağlı • Dinliyorsun"
+                                else -> "○ Canlı ses bağlantısı bekleniyor"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (liveAudioConnected) Color(0xFF7EE0B8) else Color(0xFFFFD166),
+                            maxLines = 1
                         )
                     }
                 }

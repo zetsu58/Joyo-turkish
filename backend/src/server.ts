@@ -12,6 +12,9 @@ import { Prisma } from "@prisma/client";
 import { config } from "./config.js";
 import { prisma } from "./db.js";
 import { sendVerificationEmail } from "./email.js";
+import { registerVoiceRoutes } from "./voice.js";
+import { registerSocialRoutes } from "./social.js";
+import { registerAgencyRoutes } from "./agency.js";
 
 const app = Fastify({
   logger: { level: config.NODE_ENV === "production" ? "info" : "debug", redact: ["req.headers.authorization","req.body.password","req.body.idToken","req.body.refreshToken"] },
@@ -22,14 +25,14 @@ const accessKey = new TextEncoder().encode(config.JWT_ACCESS_SECRET);
 const hash = (v: string) => createHash("sha256").update(v).digest("hex");
 const code = () => String(randomBytes(4).readUInt32BE(0) % 1_000_000).padStart(6,"0");
 const adult = (date: Date) => { const d = new Date(); d.setFullYear(d.getFullYear()-18); return date <= d; };
-async function accessToken(userId: string) {
-  return new SignJWT({ typ:"access" }).setProtectedHeader({alg:"HS256"}).setSubject(userId).setIssuedAt().setExpirationTime(`${config.ACCESS_TOKEN_TTL_SECONDS}s`).sign(accessKey);
+async function accessToken(userId: string, sessionId: string) {
+  return new SignJWT({ typ:"access", sid:sessionId }).setProtectedHeader({alg:"HS256"}).setSubject(userId).setIssuedAt().setExpirationTime(`${config.ACCESS_TOKEN_TTL_SECONDS}s`).sign(accessKey);
 }
 async function session(userId: string, deviceId: string) {
+  await prisma.refreshSession.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } });
   const token = randomBytes(48).toString("base64url");
-  await prisma.refreshSession.create({data:{userId,deviceId,tokenHash:hash(token),expiresAt:new Date(Date.now()+config.REFRESH_TOKEN_TTL_DAYS*86_400_000)}});
-  const profile = await prisma.profile.findUnique({where:{userId}});
-  return {userId,accessToken:await accessToken(userId),refreshToken:token,accessExpiresAtMillis:Date.now()+config.ACCESS_TOKEN_TTL_SECONDS*1000};
+  const refreshSession = await prisma.refreshSession.create({data:{userId,deviceId,tokenHash:hash(token),expiresAt:new Date(Date.now()+config.REFRESH_TOKEN_TTL_DAYS*86_400_000)}});
+  return {userId,accessToken:await accessToken(userId,refreshSession.id),refreshToken:token,accessExpiresAtMillis:Date.now()+config.ACCESS_TOKEN_TTL_SECONDS*1000};
 }
 async function complete(userId: string) {
   const p=await prisma.profile.findUnique({where:{userId}});
@@ -42,12 +45,16 @@ const device=z.string().min(8).max(128);
 await app.register(helmet,{contentSecurityPolicy:false});
 await app.register(cors,{origin:config.origins.length?config.origins:config.NODE_ENV!=="production",credentials:true});
 await app.register(rateLimit,{max:120,timeWindow:"1 minute"});
+await registerVoiceRoutes(app);
+await registerSocialRoutes(app);
+await registerAgencyRoutes(app);
+
 app.get("/health",async(_req,reply)=>{
   try { await prisma.$queryRaw`SELECT 1`; return {status:"ok",database:"connected",timestamp:new Date().toISOString()}; }
   catch { return reply.code(503).send({status:"degraded",database:"unavailable"}); }
 });
 
-app.post("/api/v1/auth/register",async(req,reply)=>{
+app.post("/api/v1/auth/register", { config: { rateLimit: { max: 5, timeWindow: "15 minutes" } } }, async(req,reply)=>{
   const parsed=register.safeParse(req.body);
   if(!parsed.success) return reply.code(400).send({error:"INVALID_INPUT",details:parsed.error.flatten()});
   const b=parsed.data, birth=new Date(`${b.birthDateIso}T00:00:00.000Z`), email=b.email.toLowerCase();
@@ -65,12 +72,15 @@ app.post("/api/v1/auth/register",async(req,reply)=>{
   }
 });
 
-app.post("/api/v1/auth/login",async(req,reply)=>{
+app.post("/api/v1/auth/login", { config: { rateLimit: { max: 10, timeWindow: "15 minutes" } } }, async(req,reply)=>{
   const p=login.safeParse(req.body); if(!p.success) return reply.code(400).send({error:"INVALID_INPUT"});
-  const b=p.data,u=await prisma.user.findUnique({where:{email:b.email.toLowerCase()}});
+  let u=await prisma.user.findUnique({where:{email:p.data.email.toLowerCase()}}); const b=p.data;
   if(!u?.passwordHash || !(await argon2.verify(u.passwordHash,b.password))) return reply.code(401).send({error:"INVALID_CREDENTIALS"});
-  if(u.status!=="ACTIVE") return reply.code(403).send({error:"ACCOUNT_UNAVAILABLE"});
-  await prisma.user.update({where:{id:u.id},data:{lastSeenAt:new Date()}});
+  if(u.status==="BANNED") return reply.code(403).send({error:"ACCOUNT_UNAVAILABLE"});
+  const deletionExpired = u.status==="PENDING_DELETION" && (!u.deletionRequestedAt || u.deletionRequestedAt.getTime() <= Date.now() - 30*24*60*60*1000);
+  if(deletionExpired) return reply.code(403).send({error:"ACCOUNT_UNAVAILABLE"});
+  if(u.status==="FROZEN" || u.status==="PENDING_DELETION") u=await prisma.user.update({where:{id:u.id},data:{status:"ACTIVE",deletionRequestedAt:null,lastSeenAt:new Date()}});
+  else await prisma.user.update({where:{id:u.id},data:{lastSeenAt:new Date()}});
   return {...await session(u.id,b.deviceId),emailVerified:Boolean(u.emailVerifiedAt),profileComplete:await complete(u.id)};
 });
 
@@ -89,7 +99,10 @@ app.post("/api/v1/auth/google",async(req,reply)=>{
     if(!adult(birth)) return reply.code(403).send({error:"AGE_RESTRICTED"});
     user=await prisma.user.create({data:{email:claims.email.toLowerCase(),googleSubject:claims.sub,birthDate:birth,kvkkAcceptedAt:new Date(),emailVerifiedAt:new Date(),profile:{create:{country:"TR"}}}});
   } else if(!user.googleSubject) user=await prisma.user.update({where:{id:user.id},data:{googleSubject:claims.sub,emailVerifiedAt:user.emailVerifiedAt??new Date()}});
-  if(user.status!=="ACTIVE") return reply.code(403).send({error:"ACCOUNT_UNAVAILABLE"});
+  if(user.status==="BANNED") return reply.code(403).send({error:"ACCOUNT_UNAVAILABLE"});
+  const deletionExpired = user.status==="PENDING_DELETION" && (!user.deletionRequestedAt || user.deletionRequestedAt.getTime() <= Date.now() - 30*24*60*60*1000);
+  if(deletionExpired) return reply.code(403).send({error:"ACCOUNT_UNAVAILABLE"});
+  if(user.status==="FROZEN" || user.status==="PENDING_DELETION") user=await prisma.user.update({where:{id:user.id},data:{status:"ACTIVE",deletionRequestedAt:null,lastSeenAt:new Date()}});
   return {...await session(user.id,p.data.deviceId),emailVerified:Boolean(user.emailVerifiedAt),profileComplete:await complete(user.id)};
 });
 
@@ -123,17 +136,55 @@ app.post("/api/v1/auth/verify-email",async(req,reply)=>{
 });
 
 
-async function authenticatedUser(req: any, reply: any): Promise<string | null> {
+app.post("/api/v1/auth/password-reset/request", { config: { rateLimit: { max: 5, timeWindow: "15 minutes" } } }, async (req, reply) => {
+  const p = z.object({ email: z.string().trim().email().max(320) }).safeParse(req.body);
+  if (!p.success) return reply.code(400).send({ error: "INVALID_INPUT" });
+  const user = await prisma.user.findUnique({ where: { email: p.data.email.toLowerCase() } });
+  if (user && user.status === "ACTIVE") {
+    const resetCode = code();
+    await prisma.verificationCode.create({ data: { userId: user.id, purpose: "PASSWORD_RESET", codeHash: hash(resetCode), expiresAt: new Date(Date.now() + 600_000) } });
+    try { await sendVerificationEmail(user.email, resetCode); }
+    catch (error) { req.log.error(error, "password reset email failed"); }
+  }
+  return { accepted: true };
+});
+
+app.post("/api/v1/auth/password-reset/confirm", { config: { rateLimit: { max: 8, timeWindow: "15 minutes" } } }, async (req, reply) => {
+  const p = z.object({ email: z.string().trim().email().max(320), code: z.string().regex(/^\d{6}$/), newPassword: z.string().min(10).max(128) }).safeParse(req.body);
+  if (!p.success) return reply.code(400).send({ error: "INVALID_INPUT" });
+  const user = await prisma.user.findUnique({ where: { email: p.data.email.toLowerCase() } });
+  if (!user) return reply.code(400).send({ error: "INVALID_OR_EXPIRED_CODE" });
+  const record = await prisma.verificationCode.findFirst({ where: { userId: user.id, purpose: "PASSWORD_RESET", consumedAt: null, expiresAt: { gt: new Date() } }, orderBy: { createdAt: "desc" } });
+  if (!record || record.attempts >= 5 || record.codeHash !== hash(p.data.code)) {
+    if (record) await prisma.verificationCode.update({ where: { id: record.id }, data: { attempts: { increment: 1 } } });
+    return reply.code(400).send({ error: "INVALID_OR_EXPIRED_CODE" });
+  }
+  await prisma.$transaction([
+    prisma.verificationCode.update({ where: { id: record.id }, data: { consumedAt: new Date() } }),
+    prisma.user.update({ where: { id: user.id }, data: { passwordHash: await argon2.hash(p.data.newPassword, { type: argon2.argon2id }) } }),
+    prisma.refreshSession.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } })
+  ]);
+  return { reset: true };
+});
+
+async function authenticatedUser(req: any, reply: any, allowUnverified = false): Promise<string | null> {
   const header=req.headers.authorization;
   if(typeof header!=="string" || !header.startsWith("Bearer ")) {
     reply.code(401).send({error:"UNAUTHORIZED"}); return null;
   }
   try {
     const verified=await jwtVerify(header.slice(7),accessKey);
-    if(verified.payload.typ!=="access" || typeof verified.payload.sub!=="string") throw new Error("bad token");
-    const user=await prisma.user.findUnique({where:{id:verified.payload.sub},select:{status:true}});
-    if(!user || user.status!=="ACTIVE") {
+    if(verified.payload.typ!=="access" || typeof verified.payload.sub!=="string" || typeof verified.payload.sid!=="string") throw new Error("bad token");
+    const [user,activeSession]=await Promise.all([
+      prisma.user.findUnique({where:{id:verified.payload.sub},select:{status:true,emailVerifiedAt:true}}),
+      prisma.refreshSession.findFirst({where:{id:verified.payload.sid,userId:verified.payload.sub,revokedAt:null,expiresAt:{gt:new Date()}}})
+    ]);
+    if(!user || !activeSession || user.status!=="ACTIVE") {
       reply.code(403).send({error:"ACCOUNT_UNAVAILABLE"});
+      return null;
+    }
+    if (!allowUnverified && !user.emailVerifiedAt) {
+      reply.code(403).send({error:"EMAIL_NOT_VERIFIED"});
       return null;
     }
     return verified.payload.sub;
@@ -143,8 +194,32 @@ async function authenticatedUser(req: any, reply: any): Promise<string | null> {
 }
 
 
+
+app.post("/api/v1/auth/resend-verification", { config: { rateLimit: { max: 3, timeWindow: "15 minutes" } } }, async (req, reply) => {
+  const userId = await authenticatedUser(req, reply, true); if (!userId) return;
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user) return reply.code(404).send({ error: "USER_NOT_FOUND" });
+  if (user.emailVerifiedAt) return { sent: true };
+  const verifyCode = code();
+  await prisma.verificationCode.create({ data: { userId, purpose: "EMAIL_VERIFY", codeHash: hash(verifyCode), expiresAt: new Date(Date.now() + 600_000) } });
+  try { await sendVerificationEmail(user.email, verifyCode); }
+  catch (error) { req.log.error(error, "verification email failed"); return reply.code(502).send({ error: "EMAIL_DELIVERY_FAILED" }); }
+  return { sent: true };
+});
+
+app.post("/api/v1/auth/logout", async (req, reply) => {
+  const p = z.object({ refreshToken: z.string().min(40), deviceId: device }).safeParse(req.body);
+  if (!p.success) return reply.code(400).send({ error: "INVALID_INPUT" });
+  await prisma.refreshSession.updateMany({
+    where: { tokenHash: hash(p.data.refreshToken), deviceId: p.data.deviceId, revokedAt: null },
+    data: { revokedAt: new Date() }
+  });
+  return reply.code(204).send();
+});
+
+
 app.get("/api/v1/users/me",async(req,reply)=>{
-  const userId=await authenticatedUser(req,reply); if(!userId) return;
+  const userId=await authenticatedUser(req,reply,true); if(!userId) return;
   const user=await prisma.user.findUnique({where:{id:userId},include:{profile:true}});
   if(!user) return reply.code(404).send({error:"USER_NOT_FOUND"});
   const profile=user.profile;
@@ -157,7 +232,8 @@ app.get("/api/v1/users/me",async(req,reply)=>{
     status:user.status,interests:profile?.interests??[]
   };
 });
-\napp.put("/api/v1/users/me/profile",async(req,reply)=>{
+
+app.put("/api/v1/users/me/profile",async(req,reply)=>{
   const userId=await authenticatedUser(req,reply); if(!userId) return;
   const p=z.object({
     username:z.string().trim().min(3).max(32).regex(/^[a-zA-Z0-9_.]+$/),
@@ -193,11 +269,29 @@ app.post("/api/v1/users/me/freeze",async(req,reply)=>{
 
 app.delete("/api/v1/users/me",async(req,reply)=>{
   const userId=await authenticatedUser(req,reply); if(!userId) return;
-  await prisma.user.update({where:{id:userId},data:{status:"PENDING_DELETION"}});
+  await prisma.user.update({where:{id:userId},data:{status:"PENDING_DELETION",deletionRequestedAt:new Date()}});
   await prisma.refreshSession.updateMany({where:{userId,revokedAt:null},data:{revokedAt:new Date()}});
   return reply.code(204).send();
 });
-\napp.setErrorHandler((error,req,reply)=>{
+
+
+
+async function purgeExpiredAccounts() {
+  const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+  try {
+    const result = await prisma.user.deleteMany({
+      where: { status: "PENDING_DELETION", deletionRequestedAt: { lte: cutoff } }
+    });
+    if (result.count > 0) app.log.info({ count: result.count }, "expired accounts purged");
+  } catch (error) {
+    app.log.error({ err: error }, "account purge failed");
+  }
+}
+void purgeExpiredAccounts();
+const purgeTimer = setInterval(purgeExpiredAccounts, 24 * 60 * 60 * 1000);
+purgeTimer.unref();
+
+app.setErrorHandler((error,req,reply)=>{
   req.log.error({err:error},"request failed");
   const status=error.statusCode && error.statusCode>=400?error.statusCode:500;
   return reply.code(status).send({error:status>=500?"INTERNAL_SERVER_ERROR":"REQUEST_FAILED",requestId:req.id});

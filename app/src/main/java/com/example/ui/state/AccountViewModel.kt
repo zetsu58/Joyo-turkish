@@ -10,6 +10,9 @@ import com.example.data.local.SessionDataStore
 import com.example.data.local.StoredSessionState
 import com.example.data.repository.AccountRepository
 import com.example.data.repository.LocalAccountRepository
+import com.example.data.repository.RemoteAccountRepository
+import com.example.data.remote.KarsimaApiClient
+import com.example.BuildConfig
 import com.example.domain.model.Gender
 import com.example.domain.model.UserProfile
 import com.example.security.GoogleCredentialAccount
@@ -99,7 +102,7 @@ class AccountViewModel(
                     _uiState.update {
                         it.copy(
                             isLoading = false,
-                            devVerificationCode = result.pendingVerificationCode,
+                            devVerificationCode = result.pendingVerificationCode.takeIf { it.matches(Regex("^\\d{6}$")) },
                             stepOverride = AppStep.EMAIL_VERIFY,
                             infoMessage = "Kayıt tamamlandı. E-postanı doğrula."
                         )
@@ -121,7 +124,9 @@ class AccountViewModel(
             _uiState.update { it.copy(isLoading = true, errorMessage = null, infoMessage = null) }
             repository.loginWithEmail(email, password)
                 .onSuccess { profile ->
-                    val nextStep = if (profile.isProfileComplete) {
+                    val nextStep = if (!profile.emailVerified) {
+                        AppStep.EMAIL_VERIFY
+                    } else if (profile.isProfileComplete) {
                         AppStep.MAIN_SHELL
                     } else {
                         AppStep.PROFILE_SETUP
@@ -178,8 +183,8 @@ class AccountViewModel(
                     _uiState.update {
                         it.copy(
                             isLoading = false,
-                            devVerificationCode = code,
-                            infoMessage = "Yeni doğrulama kodu gönderildi."
+                            devVerificationCode = code.takeIf { it.matches(Regex("^\\d{6}$")) },
+                            infoMessage = if (code.matches(Regex("^\\d{6}$"))) "Yeni doğrulama kodu gönderildi." else code
                         )
                     }
                 }
@@ -192,6 +197,10 @@ class AccountViewModel(
     }
 
     fun skipEmailVerificationForNow() {
+        if (!BuildConfig.DEBUG) {
+            _uiState.update { it.copy(errorMessage = "Devam etmek için e-posta adresini doğrulamalısın.") }
+            return
+        }
         val profile = currentUser.value
         val nextStep = if (profile?.isProfileComplete == true) AppStep.MAIN_SHELL else AppStep.PROFILE_SETUP
         _uiState.update { it.copy(stepOverride = nextStep, errorMessage = null) }
@@ -212,8 +221,8 @@ class AccountViewModel(
                         it.copy(
                             isLoading = false,
                             passwordResetEmailSentTo = email.trim(),
-                            devResetCode = code,
-                            infoMessage = "Şifre sıfırlama kodu oluşturuldu."
+                            devResetCode = code.takeIf { it.matches(Regex("^\\d{6}$")) },
+                            infoMessage = code
                         )
                     }
                 }
@@ -506,7 +515,12 @@ class AccountViewModel(
             val appContext = context.applicationContext
             val db = KarsimaDatabase.getInstance(appContext)
             val sessionStore = SessionDataStore(appContext)
-            val repo = LocalAccountRepository(db.accountDao(), sessionStore, db.featureDao())
+            val api = KarsimaApiClient.createOrNull()
+            val repo = when {
+                api != null -> RemoteAccountRepository(db.accountDao(), sessionStore, db.featureDao(), api)
+                BuildConfig.DEBUG -> LocalAccountRepository(db.accountDao(), sessionStore, db.featureDao())
+                else -> error("Üretim sürümü için KARSIMA_API_BASE_URL tanımlanmalıdır.")
+            }
             return AccountViewModel(repo) as T
         }
     }

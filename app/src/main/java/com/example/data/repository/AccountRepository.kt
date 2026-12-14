@@ -108,7 +108,7 @@ interface AccountRepository {
     suspend fun logout(userId: String?)
 }
 
-class LocalAccountRepository(
+open class LocalAccountRepository(
     private val dao: AccountDao,
     private val sessionDataStore: SessionDataStore,
     private val featureDao: FeatureDao? = null,

@@ -1,24 +1,90 @@
-# Joyo API foundation
+# Joyo API
 
-Additive backend for the existing Kotlin/Jetpack Compose app. Stack: Node.js 22, Fastify, PostgreSQL, Prisma, Argon2id and Google ID-token verification.
+Additive production API for the existing Kotlin/Jetpack Compose Android application. Stack: Node.js 22, Fastify, PostgreSQL, Prisma and Argon2id.
 
-## Local run
-1. Copy `.env.example` to `.env`; generate two independent secrets of at least 32 characters.
-2. Start PostgreSQL and set `DATABASE_URL`.
-3. Run `npm install`, `npm run db:generate`, `npm run db:push`, `npm run dev`.
+## Local development
 
-## Endpoints
-- `GET /health`
-- `POST /api/v1/auth/register` — 18+ gate, KVKK acceptance timestamp, Argon2id, email verification dispatch.
-- `POST /api/v1/auth/login`
-- `POST /api/v1/auth/google` — server-side Google ID token verification.
-- `POST /api/v1/auth/refresh` — opaque device-bound refresh token rotation.
-- `POST /api/v1/auth/verify-email`
+1. Copy `.env.example` to `.env`; generate a unique `JWT_ACCESS_SECRET` with at least 32 random bytes.
+2. Start PostgreSQL and configure `DATABASE_URL`.
+3. Run `npm install`, `npm run db:generate`, `npm run db:push`, then `npm run dev`.
+4. For a database created from migrations, use `npm run db:migrate:deploy` instead of `db:push`.
 
-The Android app currently instantiates `LocalAccountRepository`; this backend is not yet wired into the Android repository. That integration must be completed before real accounts are used. The remaining feature APIs (profile, rooms, messaging, economy, agency and moderation) are not implemented in this foundation.
+## Implemented API
 
-## Production secrets
-Set `DATABASE_URL`, `JWT_ACCESS_SECRET`, `GOOGLE_WEB_CLIENT_ID`, `RESEND_API_KEY`, `EMAIL_FROM` and `APP_ORIGINS` in the hosting environment. Never commit real secrets.
+- `GET /health` — API and database readiness.
+- `POST /api/v1/auth/register` — 18+ validation, KVKK acceptance timestamp, Argon2id password hashing and verification email.
+- `POST /api/v1/auth/login` and `POST /api/v1/auth/google` — server-side account authentication and Google ID-token verification.
+- `POST /api/v1/auth/refresh` — one-time opaque refresh-token rotation bound to device ID; access JWTs are also bound to a revocable server-side session.
+- `POST /api/v1/auth/verify-email` and authenticated `POST /api/v1/auth/resend-verification`.
+- `POST /api/v1/auth/password-reset/request` and `POST /api/v1/auth/password-reset/confirm` — generic request response, expiring one-time codes, attempt limits and session revocation.
+- Authenticated `POST /api/v1/auth/logout`, `GET /api/v1/users/me`, `PUT /api/v1/users/me/profile`, `POST /api/v1/users/me/freeze`, and `DELETE /api/v1/users/me`. Profile bootstrap is allowed before email verification; profile mutations require a verified email.
+- Frozen accounts and deletion requests can be cancelled by authenticating again during the 30-day grace period. Expired deletion requests are purged by the API worker.
 
-## Migration safety
-The current schema is a starting point. Use reviewed Prisma migrations for production; do not use destructive schema changes against a live database.
+## Android integration
+
+When `KARSIMA_API_BASE_URL` is set as a Gradle property or environment variable, the Android app uses `RemoteAccountRepository` for account registration, login, Google login, profile reads/updates, email verification, password reset, token rotation, freeze, deletion and logout. Room remains a profile cache for the existing UI. A release build fails closed when the API URL is missing; the local repository is retained for debug builds only.
+
+Phone verification and avatar upload are intentionally not presented as production-ready: they require an SMS provider and object storage respectively. The remote account adapter refuses to simulate SMS verification.
+
+## Required production configuration
+
+Set `DATABASE_URL`, `JWT_ACCESS_SECRET`, `GOOGLE_WEB_CLIENT_ID`, `RESEND_API_KEY`, `EMAIL_FROM`, `APP_ORIGINS`, `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` in the hosting environment. Verify the Resend sender domain. The Google Web Client ID must match the Android Credential Manager server client ID. Set `KARSIMA_API_BASE_URL` during Android release builds.
+
+## Remaining platform work
+
+This API is the account foundation, not the entire Joyo social platform. Voice-room media/signaling, room membership and moderation, direct messaging, moments/feed, friends, gifts, wallet ledger, VIP/Club, Play Billing, agency/host workflows, payout settlement, media uploads and end-to-end device tests still require implementation. Do not enable real-money purchases or payouts until ledger reconciliation, fraud controls, store validation and compliance review are complete.
+
+## Safety
+
+Never commit real secrets. Use reviewed Prisma migrations for production; do not run destructive schema changes against a live database.
+
+
+## Live voice rooms (LiveKit)
+
+The API now persists room metadata and memberships in PostgreSQL and issues short-lived LiveKit access tokens only to authenticated, email-verified users.
+
+Configure all three values together in the backend environment:
+
+- `LIVEKIT_URL`: your LiveKit server URL (for example, `wss://your-project.livekit.cloud`)
+- `LIVEKIT_API_KEY`
+- `LIVEKIT_API_SECRET`
+
+If the values are absent, room discovery and room creation remain available but joining a room returns `503 VOICE_MEDIA_NOT_CONFIGURED`. The backend never fabricates a media token.
+
+Endpoints:
+
+- `GET /api/v1/rooms` — list active rooms and member counts.
+- `POST /api/v1/rooms` — create a room; capacities are restricted to the supported Joyo tiers (8–48 seats); optional 4–8 digit PIN is stored as an Argon2 hash.
+- `POST /api/v1/rooms/:roomId/join` — validates room access/capacity and returns a 10-minute LiveKit token.
+- `POST /api/v1/rooms/:roomId/leave` — removes the current user's membership.
+
+Apply the new migration with `npm run db:migrate:deploy`. The Android app now includes LiveKit Android SDK 2.32.0, requests microphone permission at runtime, fetches its room token from the Joyo API, connects the active room, publishes the host microphone, subscribes to remote audio, and disconnects on exit/ViewModel cleanup. The room lobby refreshes server rooms and remote rooms can be joined as listeners. Host microphone state follows the existing local seat/mute controls. Full multi-speaker seat promotion, remote participant/seat synchronization, realtime room chat, foreground audio service and device-level audio/reconnect verification remain required before production.
+
+
+## Social API foundation
+
+The backend also includes PostgreSQL-backed social primitives:
+
+- `GET/POST /api/v1/moments` — text-only feed and post creation.
+- `POST/DELETE /api/v1/moments/:postId/like` — idempotent like/unlike.
+- `GET/POST /api/v1/moments/:postId/comments` — comment list and creation.
+- `GET /api/v1/messages/:peerId` and `POST /api/v1/messages/:peerId` — persisted direct messages with read timestamps.
+- `GET /api/v1/friends`, `GET /api/v1/friends/requests`, `POST /api/v1/friends/:peerId/request`, `POST /api/v1/friends/:peerId/accept` — friend requests and accepted contacts.
+- `POST /api/v1/reports/:targetUserId` — create a moderation report.
+
+These endpoints require a valid active session and verified email. Text is length-limited and stripped of markup/control characters. This is a REST persistence layer, not realtime chat: push delivery, typing/presence, block lists, media uploads, automated moderation review and moderator/admin workflows are not yet connected.
+
+## Agency commission and publisher weekly bonus
+
+The agency policy API exposes the supplied SoMatch table as server-owned rules:
+
+- Agency diamond bands: N 0–1M = 40%, F 1–5M = 42%, E 5–10M = 45%, D 10–30M = 48%, C 30–50M = 51%, B 50–100M = 54%, A 100–200M = 57%, S 200M+ = 60%.
+- Active publisher weekly bonus: the 18 supplied thresholds from 5,000 through 50,000,000 eligible diamonds; the bonus is 80% of the eligible weekly diamonds once the minimum threshold is reached.
+
+Endpoints:
+- `GET /api/v1/agency/policies` — public commission and weekly bonus rules.
+- `GET /api/v1/agency/me` — current membership, recorded agency periods and weekly bonus statements.
+- `POST /api/v1/agency` — create an agency and owner membership.
+- `POST /api/v1/agency/:agencyId/members` — owner/admin adds a publisher or admin.
+
+The source images do not define a calendar period for agency targets, an operational definition of an “active publisher”, or the gift-to-diamond settlement rules. Therefore agency periods and publisher weekly bonus statements are persisted as auditable records but are not fabricated from client input. The 80% calculation applies only when the platform's trusted gift/ledger pipeline records an active publisher's eligible weekly diamond total. Gift settlement, bonus approval/payment, fraud controls and admin review must be connected before real balances or payouts are enabled.

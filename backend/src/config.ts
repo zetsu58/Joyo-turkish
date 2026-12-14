@@ -10,8 +10,14 @@ const schema = z.object({
   APP_ORIGINS: z.string().default(""),
   GOOGLE_WEB_CLIENT_ID: z.string().optional(),
   RESEND_API_KEY: z.string().optional(),
-  EMAIL_FROM: z.string().default("Joyo <no-reply@example.com>")
+  EMAIL_FROM: z.string().default("Joyo <no-reply@example.com>"),
+  LIVEKIT_URL: z.preprocess(value => value === "" ? undefined : value, z.string().url().optional()),
+  LIVEKIT_API_KEY: z.preprocess(value => value === "" ? undefined : value, z.string().min(1).optional()),
+  LIVEKIT_API_SECRET: z.preprocess(value => value === "" ? undefined : value, z.string().min(32).optional())
 });
 const result = schema.safeParse(process.env);
 if (!result.success) throw new Error("Invalid environment configuration: " + result.error.issues.map(i => i.path.join(".")).join(", "));
+if ([result.data.LIVEKIT_URL, result.data.LIVEKIT_API_KEY, result.data.LIVEKIT_API_SECRET].some(Boolean) && ![result.data.LIVEKIT_URL, result.data.LIVEKIT_API_KEY, result.data.LIVEKIT_API_SECRET].every(Boolean)) {
+  throw new Error("LIVEKIT_URL, LIVEKIT_API_KEY and LIVEKIT_API_SECRET must be configured together");
+}
 export const config = { ...result.data, origins: result.data.APP_ORIGINS.split(",").map(v => v.trim()).filter(Boolean) };
