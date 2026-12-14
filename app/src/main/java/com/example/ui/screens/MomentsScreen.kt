@@ -87,7 +87,7 @@ fun MomentsTab(
         when (selectedFilter) {
             MomentFilter.POPULER -> posts.sortedByDescending { it.likesCount + it.commentsCount }
             MomentFilter.YENI -> posts.sortedByDescending { it.createdAtMillis }
-            MomentFilter.TAKIP -> posts.filter { it.authorId in friendIds || it.authorId.startsWith("demo_") }
+            MomentFilter.TAKIP -> posts.filter { it.authorId in friendIds }
         }
     }
 
