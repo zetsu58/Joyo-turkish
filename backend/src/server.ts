@@ -26,6 +26,7 @@ async function accessToken(userId: string) {
   return new SignJWT({ typ:"access" }).setProtectedHeader({alg:"HS256"}).setSubject(userId).setIssuedAt().setExpirationTime(`${config.ACCESS_TOKEN_TTL_SECONDS}s`).sign(accessKey);
 }
 async function session(userId: string, deviceId: string) {
+  await prisma.refreshSession.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } });
   const token = randomBytes(48).toString("base64url");
   await prisma.refreshSession.create({data:{userId,deviceId,tokenHash:hash(token),expiresAt:new Date(Date.now()+config.REFRESH_TOKEN_TTL_DAYS*86_400_000)}});
   const profile = await prisma.profile.findUnique({where:{userId}});
@@ -47,7 +48,7 @@ app.get("/health",async(_req,reply)=>{
   catch { return reply.code(503).send({status:"degraded",database:"unavailable"}); }
 });
 
-app.post("/api/v1/auth/register",async(req,reply)=>{
+app.post("/api/v1/auth/register", { config: { rateLimit: { max: 5, timeWindow: "15 minutes" } } }, async(req,reply)=>{
   const parsed=register.safeParse(req.body);
   if(!parsed.success) return reply.code(400).send({error:"INVALID_INPUT",details:parsed.error.flatten()});
   const b=parsed.data, birth=new Date(`${b.birthDateIso}T00:00:00.000Z`), email=b.email.toLowerCase();
@@ -65,12 +66,14 @@ app.post("/api/v1/auth/register",async(req,reply)=>{
   }
 });
 
-app.post("/api/v1/auth/login",async(req,reply)=>{
+app.post("/api/v1/auth/login", { config: { rateLimit: { max: 10, timeWindow: "15 minutes" } } }, async(req,reply)=>{
   const p=login.safeParse(req.body); if(!p.success) return reply.code(400).send({error:"INVALID_INPUT"});
   let u=await prisma.user.findUnique({where:{email:p.data.email.toLowerCase()}}); const b=p.data;
   if(!u?.passwordHash || !(await argon2.verify(u.passwordHash,b.password))) return reply.code(401).send({error:"INVALID_CREDENTIALS"});
-  if(u.status==="BANNED" || u.status==="PENDING_DELETION") return reply.code(403).send({error:"ACCOUNT_UNAVAILABLE"});
-  if(u.status==="FROZEN") u=await prisma.user.update({where:{id:u.id},data:{status:"ACTIVE",deletionRequestedAt:null,lastSeenAt:new Date()}});
+  if(u.status==="BANNED") return reply.code(403).send({error:"ACCOUNT_UNAVAILABLE"});
+  const deletionExpired = u.status==="PENDING_DELETION" && (!u.deletionRequestedAt || u.deletionRequestedAt.getTime() <= Date.now() - 30*24*60*60*1000);
+  if(deletionExpired) return reply.code(403).send({error:"ACCOUNT_UNAVAILABLE"});
+  if(u.status==="FROZEN" || u.status==="PENDING_DELETION") u=await prisma.user.update({where:{id:u.id},data:{status:"ACTIVE",deletionRequestedAt:null,lastSeenAt:new Date()}});
   else await prisma.user.update({where:{id:u.id},data:{lastSeenAt:new Date()}});
   return {...await session(u.id,b.deviceId),emailVerified:Boolean(u.emailVerifiedAt),profileComplete:await complete(u.id)};
 });
@@ -90,8 +93,10 @@ app.post("/api/v1/auth/google",async(req,reply)=>{
     if(!adult(birth)) return reply.code(403).send({error:"AGE_RESTRICTED"});
     user=await prisma.user.create({data:{email:claims.email.toLowerCase(),googleSubject:claims.sub,birthDate:birth,kvkkAcceptedAt:new Date(),emailVerifiedAt:new Date(),profile:{create:{country:"TR"}}}});
   } else if(!user.googleSubject) user=await prisma.user.update({where:{id:user.id},data:{googleSubject:claims.sub,emailVerifiedAt:user.emailVerifiedAt??new Date()}});
-  if(user.status==="BANNED" || user.status==="PENDING_DELETION") return reply.code(403).send({error:"ACCOUNT_UNAVAILABLE"});
-  if(user.status==="FROZEN") user=await prisma.user.update({where:{id:user.id},data:{status:"ACTIVE",deletionRequestedAt:null,lastSeenAt:new Date()}});
+  if(user.status==="BANNED") return reply.code(403).send({error:"ACCOUNT_UNAVAILABLE"});
+  const deletionExpired = user.status==="PENDING_DELETION" && (!user.deletionRequestedAt || user.deletionRequestedAt.getTime() <= Date.now() - 30*24*60*60*1000);
+  if(deletionExpired) return reply.code(403).send({error:"ACCOUNT_UNAVAILABLE"});
+  if(user.status==="FROZEN" || user.status==="PENDING_DELETION") user=await prisma.user.update({where:{id:user.id},data:{status:"ACTIVE",deletionRequestedAt:null,lastSeenAt:new Date()}});
   return {...await session(user.id,p.data.deviceId),emailVerified:Boolean(user.emailVerifiedAt),profileComplete:await complete(user.id)};
 });
 
@@ -177,7 +182,7 @@ async function authenticatedUser(req: any, reply: any): Promise<string | null> {
 
 
 
-app.post("/api/v1/auth/resend-verification", async (req, reply) => {
+app.post("/api/v1/auth/resend-verification", { config: { rateLimit: { max: 3, timeWindow: "15 minutes" } } }, async (req, reply) => {
   const userId = await authenticatedUser(req, reply); if (!userId) return;
   const user = await prisma.user.findUnique({ where: { id: userId } });
   if (!user) return reply.code(404).send({ error: "USER_NOT_FOUND" });
