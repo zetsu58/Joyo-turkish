@@ -107,14 +107,12 @@ class PlayBillingCoordinator(
 
             override fun onBillingServiceDisconnected() {
                 billingConnected.set(false)
-                connectionError = "Google Play bağlantısı kesildi. Yeniden bağlanılıyor."
-                connectToPlayStore()
+                connectionError = "Google Play bağlantısı kesildi. Otomatik yeniden bağlantı bekleniyor."
             }
         })
     }
 
     private fun queryStoreProducts() {
-        if (!billingClient.isReady) return
         val products = PlayBillingCatalog.products.map { spec ->
             QueryProductDetailsParams.Product.newBuilder()
                 .setProductId(spec.productId)
@@ -127,6 +125,7 @@ class PlayBillingCoordinator(
         val params = QueryProductDetailsParams.newBuilder().setProductList(products).build()
         billingClient.queryProductDetailsAsync(params) { result, response ->
             if (result.responseCode == BillingClient.BillingResponseCode.OK) {
+                billingConnected.set(true)
                 queriedProducts = response.productDetailsList.associateBy { it.productId }
                 val missing = PlayBillingCatalog.products.map { it.productId }.filterNot(queriedProducts::containsKey)
                 connectionError = if (missing.isEmpty()) null else
@@ -195,8 +194,8 @@ class PlayBillingCoordinator(
                 "Sunucu fiş doğrulama servisi (KARSIMA_API_BASE_URL) yapılandırılmadığı için satın alma açılamaz."
             )
         }
-        if (!billingClient.isReady || !billingConnected.get()) {
-            connectToPlayStore()
+        if (!billingConnected.get()) {
+            queryStoreProducts()
             return BillingAvailability.Blocked(connectionError ?: "Google Play Billing bağlantısı kuruluyor.")
         }
         val missing = PlayBillingCatalog.products.map { it.productId }.filterNot(queriedProducts::containsKey)
