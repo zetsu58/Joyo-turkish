@@ -214,8 +214,31 @@ class PlayBillingCoordinator(
                 connectionError ?: "Play Console ürünleri eksik: ${missing.joinToString(", ")}"
             )
         }
+        val missingPrices = PlayBillingCatalog.products.map { it.productId }.filterNot(getStorePriceDisplays()::containsKey)
+        if (missingPrices.isNotEmpty()) {
+            return BillingAvailability.Blocked(
+                "Play Store yerelleştirilmiş fiyatları alınamadı: ${missingPrices.joinToString(", ")}"
+            )
+        }
         return BillingAvailability.Ready
     }
+
+    fun getStorePriceDisplays(): Map<String, String> = queriedProducts.mapNotNull { (productId, details) ->
+        val formattedPrice = if (details.productType == BillingClient.ProductType.SUBS) {
+            details.subscriptionOfferDetails
+                ?.firstOrNull()
+                ?.pricingPhases
+                ?.pricingPhaseList
+                ?.lastOrNull()
+                ?.formattedPrice
+        } else {
+            details.oneTimePurchaseOfferDetailsList
+                ?.firstOrNull()
+                ?.formattedPrice
+                ?: details.oneTimePurchaseOfferDetails?.formattedPrice
+        }
+        formattedPrice?.takeIf { it.isNotBlank() }?.let { productId to it }
+    }.toMap()
 
     fun getLoadedStoreProductIds(): Set<String> = queriedProducts.keys
 
