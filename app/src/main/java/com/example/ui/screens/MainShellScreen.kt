@@ -457,7 +457,7 @@ fun MainShellScreen(
             WalletAndVipScreen(
                 wallet = wallet,
                 transactions = transactions,
-                onPurchasePackage = joyoViewModel::purchaseCoinPackage,
+                onPurchasePackage = { pack -> joyoViewModel.purchaseCoinPackage(pack, billingActivity) },
                 onUpgradeVip = joyoViewModel::upgradeToVip,
                 onBack = { activeSubScreen = ShellSubScreen.NONE },
                 modifier = modifier,
