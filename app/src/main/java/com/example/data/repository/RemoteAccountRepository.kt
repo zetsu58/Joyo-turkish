@@ -7,6 +7,9 @@ import com.example.data.local.UserEntity
 import com.example.data.remote.*
 import com.example.domain.model.*
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import org.json.JSONObject
 
 /** Server-authoritative account adapter with Room profile caching for the existing Compose UI. */
@@ -80,6 +83,43 @@ class RemoteAccountRepository(
         )
     }
 
+    private suspend fun validAccessToken(): String {
+        val session = sessionStore.sessionFlow.first()
+        val token = session.accessToken ?: throw IllegalStateException("Oturum bulunamadı.")
+        if (session.accessExpiresAtMillis <= System.currentTimeMillis() + 60_000L) {
+            val userId = session.userId ?: throw IllegalStateException("Oturum sahibi bulunamadı.")
+            return refreshAccessTokenIfNeeded(userId).getOrThrow().accessToken
+        }
+        return token
+    }
+
+    private suspend fun syncProfile(userId: String) {
+        val session = sessionStore.sessionFlow.first()
+        if (session.userId != userId) return
+        runCatching {
+            var token = validAccessToken()
+            var response = api.getCurrentUser("Bearer " + token)
+            if (response.code() == 401) {
+                token = refreshAccessTokenIfNeeded(userId).getOrThrow().accessToken
+                response = api.getCurrentUser("Bearer " + token)
+            }
+            cache(body(response) as UserProfileDto)
+        }
+    }
+
+    override fun observeUser(userId: String): Flow<UserProfile?> {
+        val cached = super.observeUser(userId)
+        return flow {
+            syncProfile(userId)
+            emitAll(cached)
+        }
+    }
+
+    override suspend fun getUser(userId: String): UserProfile? {
+        syncProfile(userId)
+        return super.getUser(userId)
+    }
+
     private fun countryName(code: String) = when (code.uppercase()) {
         "TR" -> "Türkiye"; "DE" -> "Almanya"; "GB" -> "İngiltere"; "NL" -> "Hollanda"; "US" -> "ABD"; else -> code
     }
@@ -105,7 +145,7 @@ class RemoteAccountRepository(
     }
 
     override suspend fun resendEmailVerificationCode(userId: String): Result<String> = runCatching {
-        val token = sessionStore.sessionFlow.first().accessToken ?: throw IllegalStateException("Oturum bulunamadı.")
+        val token = validAccessToken()
         body(api.resendEmailVerification("Bearer " + token))
         "Doğrulama e-postası gönderildiyse gelen kutunu kontrol et."
     }
@@ -126,7 +166,7 @@ class RemoteAccountRepository(
     }
 
     override suspend fun saveProfile(userId: String, username: String, birthDateIso: String, gender: Gender, country: String, city: String, bio: String, avatarUri: String?, interests: List<String>): Result<UserProfile> = runCatching {
-        val token = sessionStore.sessionFlow.first().accessToken ?: throw IllegalStateException("Oturum bulunamadı.")
+        val token = validAccessToken()
         val avatarUrl = avatarUri?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
         val dto = ProfileUpdateRequestDto(username.trim(), birthDateIso, gender.name, countryCode(country), city.trim(), bio.trim(), avatarUrl, interests.distinct().take(5))
         val profile = body(api.updateProfile("Bearer " + token, dto)) as UserProfileDto
@@ -151,13 +191,13 @@ class RemoteAccountRepository(
         Result.failure(IllegalStateException("Telefon SMS sağlayıcısı bağlanmadan telefon doğrulaması kullanılamaz."))
 
     override suspend fun freezeAccount(userId: String): Result<Unit> = runCatching {
-        val token = sessionStore.sessionFlow.first().accessToken ?: throw IllegalStateException("Oturum bulunamadı.")
+        val token = validAccessToken()
         body(api.freezeAccount("Bearer " + token))
         sessionStore.clearSession()
     }
 
     override suspend fun requestAccountDeletion(userId: String): Result<Long> = runCatching {
-        val token = sessionStore.sessionFlow.first().accessToken ?: throw IllegalStateException("Oturum bulunamadı.")
+        val token = validAccessToken()
         body(api.deleteAccount("Bearer " + token))
         sessionStore.clearSession()
         System.currentTimeMillis() + 30L * 24 * 60 * 60 * 1000
