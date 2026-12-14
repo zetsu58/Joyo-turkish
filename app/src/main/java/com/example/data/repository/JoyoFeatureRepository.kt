@@ -902,131 +902,13 @@ class JoyoFeatureRepository(
         recipientId: String,
         gift: GiftType,
         idempotencyKey: String = UUID.randomUUID().toString()
-    ): Result<Long> = runCatching {
-        val nonceKey = "gift_1v1:$idempotencyKey"
-        if (featureDao.getClaimedNonce(nonceKey) != null) {
-            throw IllegalStateException("Bu hediye isteği zaten işlendi (yinelenen gönderim engellendi).")
-        }
-        ensureWalletInitialized(senderId)
-        ensureWalletInitialized(recipientId)
-        val senderWallet = featureDao.getWallet(senderId)!!
-        if (senderWallet.coinBalance < gift.coinCost) {
-            throw IllegalStateException("Yetersiz jeton bakiyesi. ${gift.coinCost} jeton gerekli.")
-        }
-        val recipientWallet = featureDao.getWallet(recipientId)!!
-        val senderName = featureDao.getUserById(senderId)?.username ?: "kullanıcı"
-        val recipientName = featureDao.getUserById(recipientId)?.username ?: "yayıncı"
-        val now = clock()
-        val updatedSenderBalance = senderWallet.coinBalance - gift.coinCost
-        val updatedRecipientBalance = recipientWallet.coinBalance + gift.coinCost
-        val updatedRecipientDiamonds = recipientWallet.diamondBalance + gift.diamondReward
+    ): Result<Long> = Result.failure(
+        IllegalStateException("Hediye gönderimi sunucu cüzdan defterine bağlanana kadar geçici olarak kapalı. Yerel cihazda jeton veya elmas hareketi oluşturulmaz.")
+    )
 
-        featureDao.insertClaimedNonce(
-            ClaimedNonceEntity(nonceKey = nonceKey, userId = senderId, purpose = "GIFT_1V1", createdAtMillis = now)
-        )
-        featureDao.upsertWallet(senderWallet.copy(coinBalance = updatedSenderBalance, updatedAtMillis = now))
-        featureDao.upsertWallet(
-            recipientWallet.copy(
-                coinBalance = updatedRecipientBalance,
-                diamondBalance = updatedRecipientDiamonds,
-                updatedAtMillis = now
-            )
-        )
-        featureDao.getUserById(recipientId)?.agencyId?.let { agencyId ->
-            featureDao.getAgencyById(agencyId)?.let { agency ->
-                featureDao.upsertAgency(
-                    agency.copy(totalDiamondsEarned = agency.totalDiamondsEarned + gift.diamondReward)
-                )
-            }
-        }
-
-        val txRef = "GFT-${UUID.randomUUID().toString().take(8).uppercase()}"
-        featureDao.insertTransaction(
-            TransactionEntity(
-                id = UUID.randomUUID().toString(),
-                userId = senderId,
-                peerId = recipientId,
-                type = "GIFT_SENT",
-                amount = -gift.coinCost,
-                description = "${gift.emoji} ${gift.labelTr} hediyesi gönderildi",
-                status = TransactionStatus.COMPLETED.name,
-                referenceCode = txRef,
-                createdAtMillis = now
-            )
-        )
-        featureDao.insertTransaction(
-            TransactionEntity(
-                id = UUID.randomUUID().toString(),
-                userId = recipientId,
-                peerId = senderId,
-                type = "GIFT_RECEIVED",
-                amount = gift.diamondReward,
-                description = "${gift.emoji} ${gift.labelTr} hediyesinden +${gift.diamondReward} Elmas",
-                status = TransactionStatus.COMPLETED.name,
-                referenceCode = txRef,
-                createdAtMillis = now
-            )
-        )
-        featureDao.insertGiftHistory(
-            GiftHistoryEntity(
-                id = UUID.randomUUID().toString(),
-                roomId = null,
-                senderId = senderId,
-                senderUsername = senderName,
-                recipientId = recipientId,
-                recipientUsername = recipientName,
-                giftName = gift.name,
-                coinCost = gift.coinCost,
-                diamondReward = gift.diamondReward,
-                createdAtMillis = now
-            )
-        )
-        updatedSenderBalance
-    }
-
-    suspend fun upgradeToVip(userId: String): Result<WalletSummary> = runCatching {
-        ensureWalletInitialized(userId)
-        val wallet = featureDao.getWallet(userId)!!
-        if (wallet.isVip) {
-            return@runCatching WalletSummary(
-                userId = userId,
-                coinBalance = wallet.coinBalance,
-                diamondBalance = wallet.diamondBalance,
-                isVip = true,
-                vipExpiresAtMillis = wallet.vipExpiresAtMillis
-            )
-        }
-        if (wallet.coinBalance < CoinCatalog.VIP_MONTHLY_COST_COINS) {
-            throw IllegalStateException("VIP üyelik için ${CoinCatalog.VIP_MONTHLY_COST_COINS} jeton gerekir.")
-        }
-        val now = clock()
-        val vipExpires = now + 30L * 24L * 60L * 60L * 1000L
-        val newBalance = wallet.coinBalance - CoinCatalog.VIP_MONTHLY_COST_COINS
-        featureDao.upsertWallet(
-            wallet.copy(
-                coinBalance = newBalance,
-                isVip = true,
-                vipExpiresAtMillis = vipExpires,
-                updatedAtMillis = now
-            )
-        )
-        featureDao.getUserById(userId)?.let { user ->
-            featureDao.updateUser(user.copy(isVip = true))
-        }
-        featureDao.insertTransaction(
-            TransactionEntity(
-                id = UUID.randomUUID().toString(),
-                userId = userId,
-                type = "VIP_UPGRADE",
-                amount = -CoinCatalog.VIP_MONTHLY_COST_COINS,
-                description = "30 günlük VIP üyelik (cüzdan jeton bakiyesi)",
-                status = TransactionStatus.COMPLETED.name,
-                referenceCode = "VIP-${UUID.randomUUID().toString().take(8).uppercase()}",
-                createdAtMillis = now
-            )
-        )
-        WalletSummary(userId, newBalance, wallet.diamondBalance, true, vipExpires)
-    }
+    suspend fun upgradeToVip(userId: String): Result<WalletSummary> = Result.failure(
+        IllegalStateException("VIP üyelik yalnızca doğrulanmış Google Play aboneliğiyle etkinleştirilebilir. Cihazdaki yerel jetonlarla VIP açma kapalı.")
+    )
 
     private fun orderedPair(u1: String, u2: String): Pair<String, String> =
         if (u1 <= u2) u1 to u2 else u2 to u1
