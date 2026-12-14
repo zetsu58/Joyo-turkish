@@ -14,10 +14,10 @@ Additive production API for the existing Kotlin/Jetpack Compose Android applicat
 - `GET /health` — API and database readiness.
 - `POST /api/v1/auth/register` — 18+ validation, KVKK acceptance timestamp, Argon2id password hashing and verification email.
 - `POST /api/v1/auth/login` and `POST /api/v1/auth/google` — server-side account authentication and Google ID-token verification.
-- `POST /api/v1/auth/refresh` — one-time opaque refresh-token rotation bound to device ID.
+- `POST /api/v1/auth/refresh` — one-time opaque refresh-token rotation bound to device ID; access JWTs are also bound to a revocable server-side session.
 - `POST /api/v1/auth/verify-email` and authenticated `POST /api/v1/auth/resend-verification`.
 - `POST /api/v1/auth/password-reset/request` and `POST /api/v1/auth/password-reset/confirm` — generic request response, expiring one-time codes, attempt limits and session revocation.
-- Authenticated `POST /api/v1/auth/logout`, `GET /api/v1/users/me`, `PUT /api/v1/users/me/profile`, `POST /api/v1/users/me/freeze`, and `DELETE /api/v1/users/me`.
+- Authenticated `POST /api/v1/auth/logout`, `GET /api/v1/users/me`, `PUT /api/v1/users/me/profile`, `POST /api/v1/users/me/freeze`, and `DELETE /api/v1/users/me`. Profile bootstrap is allowed before email verification; profile mutations require a verified email.
 - Frozen accounts and deletion requests can be cancelled by authenticating again during the 30-day grace period. Expired deletion requests are purged by the API worker.
 
 ## Android integration
