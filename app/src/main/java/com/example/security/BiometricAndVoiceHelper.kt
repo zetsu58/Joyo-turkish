@@ -20,9 +20,10 @@ data class BiometricCapability(
 )
 
 object BiometricAuthHelper {
+    // BIOMETRIC_WEAK already includes BIOMETRIC_STRONG. Combining both flags is
+    // unsupported by BiometricPrompt on some Android versions.
     private const val AUTHENTICATORS =
-        BiometricManager.Authenticators.BIOMETRIC_STRONG or
-            BiometricManager.Authenticators.BIOMETRIC_WEAK or
+        BiometricManager.Authenticators.BIOMETRIC_WEAK or
             BiometricManager.Authenticators.DEVICE_CREDENTIAL
 
     fun checkCapability(context: Context): BiometricCapability {
