@@ -2,6 +2,9 @@
     <string name="app_name">Joyo</string>
     <string name="welcome_tagline">Verbinde dich nur über deine Stimme, wie ein Gespräch am Nebentisch im Café.</string>
     <string name="welcome_subtitle">Finde Sprachpartner mit einem Tipp, tritt Live-Sprachräumen bei und begegne anderen sicher mit biometrischer Verifizierung.</string>
+    <string name="welcome_safety_note">Eine Community ab 18 Jahren. Respektvolle Gespräche sowie Melden und Blockieren mit einem Fingertipp.</string>
+    <string name="welcome_logo_description">Joyo-Logo</string>
+    <string name="welcome_hero_description">Illustration von zwei Personen im freundlichen Gespräch in einem Café</string>
     <string name="action_start">Loslegen</string>
     <string name="action_continue">Weiter</string>
     <string name="action_register">Registrieren</string>
