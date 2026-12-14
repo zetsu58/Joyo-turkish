@@ -71,6 +71,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.border
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -224,6 +225,14 @@ fun ProfileAndSettingsTab(
                         color = MaterialTheme.colorScheme.surfaceVariant,
                         modifier = Modifier
                             .size(72.dp)
+                            .border(
+                                width = 2.dp,
+                                brush = Brush.linearGradient(
+                                    listOf(Color(0xFFFFE2A3), Color(0xFF9B72C8), Color(0xFFFFD479))
+                                ),
+                                shape = CircleShape
+                            )
+                            .padding(3.dp)
                             .clip(CircleShape)
                     ) {
                         if (!profile.avatarUri.isNullOrBlank()) {
