@@ -4,6 +4,7 @@ import com.squareup.moshi.JsonClass
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
+import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.POST
 import retrofit2.http.PUT
@@ -49,6 +50,21 @@ data class AuthResponseDto(
 )
 
 @JsonClass(generateAdapter = true)
+data class VerifyEmailRequestDto(val email: String, val code: String)
+
+@JsonClass(generateAdapter = true)
+data class PasswordResetRequestDto(val email: String)
+
+@JsonClass(generateAdapter = true)
+data class PasswordResetConfirmRequestDto(val email: String, val code: String, val newPassword: String)
+
+@JsonClass(generateAdapter = true)
+data class LogoutRequestDto(val refreshToken: String)
+
+@JsonClass(generateAdapter = true)
+data class ActionResponseDto(val accepted: Boolean = false, val sent: Boolean = false, val verified: Boolean = false, val reset: Boolean = false)
+
+@JsonClass(generateAdapter = true)
 data class ProfileUpdateRequestDto(
     val username: String,
     val birthDateIso: String,
@@ -82,6 +98,24 @@ data class UserProfileDto(
  * Harici sunucu URL'si (KARSIMA_API_BASE_URL) tanımlandığında uzak API ile senkronize çalışır.
  */
 interface KarsimaApiService {
+    @GET("api/v1/users/me")
+    suspend fun getCurrentUser(@retrofit2.http.Header("Authorization") bearerToken: String): Response<UserProfileDto>
+
+    @POST("api/v1/auth/verify-email")
+    suspend fun verifyEmail(@Body body: VerifyEmailRequestDto): Response<ActionResponseDto>
+
+    @POST("api/v1/auth/resend-verification")
+    suspend fun resendEmailVerification(@retrofit2.http.Header("Authorization") bearerToken: String): Response<ActionResponseDto>
+
+    @POST("api/v1/auth/password-reset/request")
+    suspend fun requestPasswordReset(@Body body: PasswordResetRequestDto): Response<ActionResponseDto>
+
+    @POST("api/v1/auth/password-reset/confirm")
+    suspend fun confirmPasswordReset(@Body body: PasswordResetConfirmRequestDto): Response<ActionResponseDto>
+
+    @POST("api/v1/auth/logout")
+    suspend fun logout(@retrofit2.http.Header("Authorization") bearerToken: String, @Body body: LogoutRequestDto): Response<Unit>
+
     @POST("api/v1/auth/register")
     suspend fun register(@Body body: RegisterRequestDto): Response<AuthResponseDto>
 
