@@ -136,6 +136,48 @@ data class VoiceRoomJoinResponseDto(
     val liveKit: LiveKitJoinDto
 )
 
+@JsonClass(generateAdapter = true)
+data class ReportUserRequestDto(val reason: String, val details: String = "")
+
+@JsonClass(generateAdapter = true)
+data class CreateMomentRequestDto(val body: String)
+
+@JsonClass(generateAdapter = true)
+data class MomentDto(
+    val id: String,
+    val authorId: String,
+    val authorUsername: String?,
+    val body: String,
+    val likesCount: Int,
+    val commentsCount: Int,
+    val createdAt: String
+)
+
+@JsonClass(generateAdapter = true)
+data class MomentListResponseDto(val moments: List<MomentDto>)
+
+@JsonClass(generateAdapter = true)
+data class SendDirectMessageRequestDto(val body: String)
+
+@JsonClass(generateAdapter = true)
+data class DirectMessageDto(
+    val id: String,
+    val senderId: String,
+    val recipientId: String,
+    val body: String,
+    val createdAt: String,
+    val readAt: String?
+)
+
+@JsonClass(generateAdapter = true)
+data class DirectMessageListResponseDto(val messages: List<DirectMessageDto>)
+
+@JsonClass(generateAdapter = true)
+data class FriendDto(val userId: String, val username: String?, val status: String)
+
+@JsonClass(generateAdapter = true)
+data class FriendListResponseDto(val friends: List<FriendDto>)
+
 /**
  * Node.js + PostgreSQL backend REST API sözleşmesi (Section 4.1 & 6).
  * Harici sunucu URL'si (KARSIMA_API_BASE_URL) tanımlandığında uzak API ile senkronize çalışır.
@@ -143,6 +185,62 @@ data class VoiceRoomJoinResponseDto(
 interface KarsimaApiService {
     @GET("api/v1/users/me")
     suspend fun getCurrentUser(@retrofit2.http.Header("Authorization") bearerToken: String): Response<UserProfileDto>
+
+    @GET("api/v1/moments")
+    suspend fun listMoments(@Header("Authorization") bearerToken: String): Response<MomentListResponseDto>
+
+    @POST("api/v1/moments")
+    suspend fun createMoment(
+        @Header("Authorization") bearerToken: String,
+        @Body body: CreateMomentRequestDto
+    ): Response<MomentDto>
+
+    @POST("api/v1/moments/{postId}/like")
+    suspend fun likeMoment(
+        @Header("Authorization") bearerToken: String,
+        @Path("postId") postId: String
+    ): Response<Unit>
+
+    @retrofit2.http.DELETE("api/v1/moments/{postId}/like")
+    suspend fun unlikeMoment(
+        @Header("Authorization") bearerToken: String,
+        @Path("postId") postId: String
+    ): Response<Unit>
+
+    @POST("api/v1/messages/{peerId}")
+    suspend fun sendDirectMessage(
+        @Header("Authorization") bearerToken: String,
+        @Path("peerId") peerId: String,
+        @Body body: SendDirectMessageRequestDto
+    ): Response<DirectMessageDto>
+
+    @GET("api/v1/messages/{peerId}")
+    suspend fun getDirectMessages(
+        @Header("Authorization") bearerToken: String,
+        @Path("peerId") peerId: String
+    ): Response<DirectMessageListResponseDto>
+
+    @GET("api/v1/friends")
+    suspend fun listFriends(@Header("Authorization") bearerToken: String): Response<FriendListResponseDto>
+
+    @POST("api/v1/friends/{peerId}/request")
+    suspend fun requestFriend(
+        @Header("Authorization") bearerToken: String,
+        @Path("peerId") peerId: String
+    ): Response<ActionResponseDto>
+
+    @POST("api/v1/friends/{peerId}/accept")
+    suspend fun acceptFriend(
+        @Header("Authorization") bearerToken: String,
+        @Path("peerId") peerId: String
+    ): Response<ActionResponseDto>
+
+    @POST("api/v1/reports/{targetUserId}")
+    suspend fun reportUser(
+        @Header("Authorization") bearerToken: String,
+        @Path("targetUserId") targetUserId: String,
+        @Body body: ReportUserRequestDto
+    ): Response<ActionResponseDto>
 
     @GET("api/v1/rooms")
     suspend fun listVoiceRooms(@Header("Authorization") bearerToken: String): Response<VoiceRoomListResponseDto>
