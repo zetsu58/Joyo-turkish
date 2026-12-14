@@ -81,7 +81,7 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
   app.get("/api/v1/agencies/tier-policy", async () => AGENCY_COMMISSION_TIERS.map(item => ({
     grade: item.tier,
     commissionPercent: item.rate,
-    minWeeklyDiamonds: asString(item.minDiamonds)
+    minWeeklyDiamonds: Number(item.minDiamonds)
   })));
 
   // Read-only weekly state. Claim/credit remains disabled until a server-side
@@ -97,7 +97,8 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
     const bonus = await prisma.publisherWeeklyBonus.findUnique({
       where: { userId_weekStartsAt_weekEndsAt: { userId, weekStartsAt, weekEndsAt } }
     });
-    const currentWeekDiamonds = bonus ? Number(bonus.eligibleDiamonds) : 0;
+    const currentWeekDiamondsBigInt = bonus?.eligibleDiamonds ?? 0n;
+    const currentWeekDiamonds = Number(currentWeekDiamondsBigInt);
     const claimableBonusDiamonds = bonus?.status === "APPROVED" ? Number(bonus.bonusDiamonds) : 0;
     return {
       periodId: weekStartsAt.toISOString().slice(0, 10),
@@ -109,7 +110,7 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
         stepIndex: index + 1,
         requiredDiamonds: Number(threshold),
         rewardLabel: `%80 bonus — ${threshold.toString()} elmas eşiği`,
-        isReached: BigInt(currentWeekDiamonds) >= threshold
+        isReached: currentWeekDiamondsBigInt >= threshold
       }))
     };
   });
