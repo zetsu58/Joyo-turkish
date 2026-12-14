@@ -15,6 +15,7 @@ import { sendVerificationEmail } from "./email.js";
 import { registerVoiceRoutes } from "./voice.js";
 import { registerSocialRoutes } from "./social.js";
 import { registerAgencyRoutes } from "./agency.js";
+import { registerWalletRoutes } from "./wallet.js";
 
 const app = Fastify({
   logger: { level: config.NODE_ENV === "production" ? "info" : "debug", redact: ["req.headers.authorization","req.body.password","req.body.idToken","req.body.refreshToken"] },
@@ -48,6 +49,7 @@ await app.register(rateLimit,{max:120,timeWindow:"1 minute"});
 await registerVoiceRoutes(app);
 await registerSocialRoutes(app);
 await registerAgencyRoutes(app);
+await registerWalletRoutes(app, authenticatedUser);
 
 app.get("/health",async(_req,reply)=>{
   try { await prisma.$queryRaw`SELECT 1`; return {status:"ok",database:"connected",timestamp:new Date().toISOString()}; }
