@@ -53,6 +53,7 @@ import com.example.domain.model.PkBattleMode
 import com.example.domain.model.PkDurationOption
 import com.example.domain.model.PkHistoryEntry
 import com.example.domain.model.PlayBillingProductSpec
+import com.example.domain.model.PlayBillingCatalog
 import com.example.domain.model.ReportItem
 import com.example.domain.model.ReportReason
 import com.example.domain.model.RoomAuditLogItem
@@ -1588,22 +1589,15 @@ class JoyoViewModel(
         }
     }
 
-    fun purchaseCoinPackage(pack: CoinPackage) {
-        viewModelScope.launch {
-            repository.purchaseCoinPackage(currentUserId, pack)
-                .onSuccess { newBalance ->
-                    _uiState.update {
-                        it.copy(
-                            bannerMessage = "${pack.coins} jeton eklendi. Yeni bakiye: $newBalance jeton.",
-                            bannerIsError = false,
-                            showInsufficientCoinPrompt = false
-                        )
-                    }
-                }
-                .onFailure { err ->
-                    _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) }
-                }
+    fun purchaseCoinPackage(pack: CoinPackage, activity: Activity?) {
+        val product = PlayBillingCatalog.products.firstOrNull {
+            !it.isVipSubscription && it.coinAmount == pack.coins
         }
+        if (product == null) {
+            _uiState.update { it.copy(bannerMessage = "Bu jeton paketi Google Play ürün kataloğunda tanımlı değil.", bannerIsError = true) }
+            return
+        }
+        requestPlayProductPurchase(product, activity)
     }
 
     fun upgradeToVip() {
