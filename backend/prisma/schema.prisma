@@ -1,0 +1,65 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+enum AccountStatus {
+  ACTIVE
+  FROZEN
+  PENDING_DELETION
+  BANNED
+}
+model User {
+  id String @id @default(uuid()) @db.Uuid
+  email String @unique @db.VarChar(320)
+  passwordHash String?
+  googleSubject String? @unique
+  birthDate DateTime @db.Date
+  kvkkAcceptedAt DateTime
+  emailVerifiedAt DateTime?
+  status AccountStatus @default(ACTIVE)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  lastSeenAt DateTime @default(now())
+  profile Profile?
+  refreshSessions RefreshSession[]
+  verificationCodes VerificationCode[]
+}
+model Profile {
+  userId String @id @db.Uuid
+  username String? @unique @db.VarChar(32)
+  gender String @default("UNSPECIFIED") @db.VarChar(24)
+  country String @default("TR") @db.VarChar(2)
+  city String @default("") @db.VarChar(80)
+  bio String @default("") @db.VarChar(300)
+  avatarUrl String?
+  interests String[] @default([])
+  phoneVerified Boolean @default(false)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+model RefreshSession {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  deviceId String @db.VarChar(128)
+  tokenHash String @unique @db.VarChar(128)
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime @default(now())
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, deviceId, revokedAt])
+  @@index([expiresAt])
+}
+model VerificationCode {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  purpose String @db.VarChar(32)
+  codeHash String @db.VarChar(128)
+  attempts Int @default(0)
+  expiresAt DateTime
+  consumedAt DateTime?
+  createdAt DateTime @default(now())
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, purpose, createdAt])
+}

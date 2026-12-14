@@ -18,7 +18,8 @@ import kotlinx.coroutines.CancellationException
 data class GoogleCredentialAccount(
     val googleId: String,
     val email: String,
-    val displayName: String?
+    val displayName: String?,
+    val idToken: String
 )
 
 sealed interface GoogleSignInOutcome {
@@ -66,7 +67,8 @@ object GoogleAuthHelper {
                     GoogleCredentialAccount(
                         googleId = googleCred.id,
                         email = googleCred.id,
-                        displayName = googleCred.displayName
+                        displayName = googleCred.displayName,
+                        idToken = googleCred.idToken
                     )
                 )
             } else {

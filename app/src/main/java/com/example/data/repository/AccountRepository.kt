@@ -81,7 +81,8 @@ interface AccountRepository {
         googleId: String,
         email: String,
         birthDateIso: String?,
-        kvkkAccepted: Boolean
+        kvkkAccepted: Boolean,
+        idToken: String? = null
     ): Result<UserProfile>
 
     suspend fun saveProfile(
@@ -387,7 +388,8 @@ class LocalAccountRepository(
         googleId: String,
         email: String,
         birthDateIso: String?,
-        kvkkAccepted: Boolean
+        kvkkAccepted: Boolean,
+        idToken: String?
     ): Result<UserProfile> = runCatching {
         val normalizedEmail = email.trim().lowercase()
         val now = clock()

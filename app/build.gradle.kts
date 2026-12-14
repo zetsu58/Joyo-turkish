@@ -8,6 +8,10 @@ plugins {
   alias(libs.plugins.google.services)
 }
 
+val karsimaApiBaseUrl = providers.gradleProperty("KARSIMA_API_BASE_URL")
+  .orElse(providers.environmentVariable("KARSIMA_API_BASE_URL"))
+  .getOrElse("")
+
 android {
   namespace = "com.example"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
@@ -18,6 +22,7 @@ android {
     targetSdk = 36
     versionCode = 2
     versionName = "2.0"
+    buildConfigField("String", "KARSIMA_API_BASE_URL", "\"${karsimaApiBaseUrl}\"")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
