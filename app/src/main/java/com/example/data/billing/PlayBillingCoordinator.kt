@@ -230,7 +230,13 @@ class PlayBillingCoordinator(
 
         val tokenDigest = MessageDigest.getInstance("SHA-256").digest(cleanToken.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
         val nonceKey = "play_purchase:$tokenDigest"
-        if (featureDao.getClaimedNonce(nonceKey) != null) {
+        val priorClaim = featureDao.getClaimedNonce(nonceKey)
+        val isSubscription = PlayBillingCatalog.products
+            .firstOrNull { it.productId == productId }
+            ?.isVipSubscription == true
+        // A subscription token is reused across renewals; the backend must re-check it
+        // to refresh the authoritative expiry even when this device has seen the token.
+        if (priorClaim != null && !isSubscription) {
             return PlayPurchaseOutcome.DuplicateIgnored(
                 "Bu satın alma fişi daha önce işlendi (Yinelenen işlem koruması)."
             )
@@ -264,14 +270,16 @@ class PlayBillingCoordinator(
             )
         }
 
-        featureDao.insertClaimedNonce(
-            ClaimedNonceEntity(
-                nonceKey = nonceKey,
-                userId = userId,
-                purpose = "PLAY_BILLING:$productId",
-                createdAtMillis = clock()
+        if (priorClaim == null) {
+            featureDao.insertClaimedNonce(
+                ClaimedNonceEntity(
+                    nonceKey = nonceKey,
+                    userId = userId,
+                    purpose = "PLAY_BILLING:$productId",
+                    createdAtMillis = clock()
+                )
             )
-        )
+        }
 
         val vipStatus = body.vipTier?.let { tier ->
             VipMembershipStatus(
