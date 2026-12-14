@@ -132,6 +132,7 @@ data class JoyoFeatureUiState(
     val weeklyHostBonus: WeeklyHostBonusState = WeeklyHostBonusState(),
     val backendStatus: BackendConnectionStatus = NetworkClient.getConnectionStatus(),
     val billingAvailability: BillingAvailability = BillingAvailability.Blocked("Kontrol ediliyor"),
+    val billingPriceDisplays: Map<String, String> = emptyMap(),
     val isBluetoothAvailable: Boolean = false,
     val bannerMessage: String? = null,
     val bannerIsError: Boolean = false
@@ -151,6 +152,7 @@ class JoyoViewModel(
         JoyoFeatureUiState(
             backendStatus = NetworkClient.getConnectionStatus(),
             billingAvailability = repository.getPlayBillingAvailability(),
+            billingPriceDisplays = repository.getPlayStorePriceDisplays(),
             isBluetoothAvailable = audioController?.isBluetoothAudioAvailable() ?: false
         )
     )
@@ -276,7 +278,8 @@ class JoyoViewModel(
         viewModelScope.launch {
             repeat(15) {
                 val availability = repository.getPlayBillingAvailability()
-                _uiState.update { it.copy(billingAvailability = availability) }
+                val prices = repository.getPlayStorePriceDisplays()
+                _uiState.update { it.copy(billingAvailability = availability, billingPriceDisplays = prices) }
                 if (availability is BillingAvailability.Ready) return@launch
                 delay(1_000L)
             }
@@ -935,7 +938,8 @@ class JoyoViewModel(
         viewModelScope.launch {
             repeat(10) {
                 val availability = repository.getPlayBillingAvailability()
-                _uiState.update { it.copy(billingAvailability = availability) }
+                val prices = repository.getPlayStorePriceDisplays()
+                _uiState.update { it.copy(billingAvailability = availability, billingPriceDisplays = prices) }
                 if (availability is BillingAvailability.Ready) return@launch
                 delay(1_000L)
             }
