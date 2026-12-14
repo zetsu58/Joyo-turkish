@@ -97,3 +97,12 @@ Create a Pub/Sub topic and configure the Play Console Real-time developer notifi
 ## Google Play voided-purchase reconciliation
 
 RTDN `voidedPurchaseNotification` messages are persisted as `PlayVoidedPurchase` records and do not change balances on webhook receipt. Configure `WALLET_RECONCILIATION_ADMIN_USER_IDS` as a comma-separated allowlist of trusted Joyo administrator UUIDs. Authorized admins can list pending notices at `GET /api/v1/admin/billing/play/voided-purchases` and reconcile an item with `POST /api/v1/admin/billing/play/voided-purchases/{id}/reconcile` using `{"action":"REVERSE"}`, `{"action":"REVIEW"}`, or `{"action":"IGNORE"}`. REVERSE is restricted to a matched, completed Google Play coin credit and writes a compensating ledger entry in the same serializable transaction as the wallet adjustment. If the refunded coins were already spent, the wallet may become negative to represent the outstanding balance rather than silently losing the debt. VIP and unmatched purchase notices require manual review. Protect the allowlist as a production secret and apply migration `202612140008_play_voided_reconciliation` before enabling these routes.
+
+## Withdrawal review and manual payout confirmation
+
+The same server-side `WALLET_RECONCILIATION_ADMIN_USER_IDS` allowlist protects:
+- `GET /api/v1/admin/wallet/withdrawals?status=PENDING` — lists pending requests and decrypts IBAN only for allowlisted admins.
+- `POST /api/v1/admin/wallet/withdrawals/{id}/review` with `{"action":"APPROVE"}` or `{"action":"REJECT"}`.
+- `POST /api/v1/admin/wallet/withdrawals/{id}/mark-paid` with a real bank transfer reference after the transfer is completed externally.
+
+Rejecting a request returns the reserved diamonds with a compensating ledger entry in one serializable transaction. Approval keeps the reservation in place; marking PAID is a separate explicit confirmation and does not initiate a bank transfer. Never mark a request paid before verifying the external transfer. Migration `202612140009_withdrawal_review_settlement` adds audit and settlement fields.
