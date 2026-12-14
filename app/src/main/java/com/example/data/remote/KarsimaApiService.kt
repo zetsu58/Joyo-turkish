@@ -196,11 +196,64 @@ data class FriendDto(val userId: String, val username: String?, val status: Stri
 @JsonClass(generateAdapter = true)
 data class FriendListResponseDto(val friends: List<FriendDto>)
 
+
+@JsonClass(generateAdapter = true)
+data class AgencyCreateRequestDto(val name: String)
+
+@JsonClass(generateAdapter = true)
+data class AgencyAddMemberRequestDto(val userId: String, val role: String = "PUBLISHER")
+
+@JsonClass(generateAdapter = true)
+data class AgencyCommissionTierDto(val tier: String, val minDiamonds: String, val commissionRate: Int)
+
+@JsonClass(generateAdapter = true)
+data class PublisherWeeklyBonusPolicyDto(val bonusRate: Int, val minimumDiamonds: String, val thresholds: List<String>)
+
+@JsonClass(generateAdapter = true)
+data class AgencyPolicyResponseDto(
+    val agencyCommission: List<AgencyCommissionTierDto>,
+    val publisherWeeklyBonus: PublisherWeeklyBonusPolicyDto
+)
+
+@JsonClass(generateAdapter = true)
+data class AgencyPeriodDto(
+    val id: String, val startsAt: String, val endsAt: String, val totalDiamonds: String,
+    val tier: String, val commissionRate: Int, val commissionDiamonds: String, val status: String
+)
+
+@JsonClass(generateAdapter = true)
+data class PublisherWeeklyBonusDto(
+    val id: String, val weekStartsAt: String, val weekEndsAt: String, val eligibleDiamonds: String,
+    val bonusDiamonds: String, val isActivePublisher: Boolean, val status: String
+)
+
+@JsonClass(generateAdapter = true)
+data class AgencyMembershipDto(val agencyId: String, val agencyName: String, val role: String, val joinedAt: String)
+
+@JsonClass(generateAdapter = true)
+data class AgencyDashboardDto(
+    val membership: AgencyMembershipDto?,
+    val agencyPeriods: List<AgencyPeriodDto>,
+    val publisherWeeklyBonuses: List<PublisherWeeklyBonusDto>
+)
+
 /**
  * Node.js + PostgreSQL backend REST API sözleşmesi (Section 4.1 & 6).
  * Harici sunucu URL'si (KARSIMA_API_BASE_URL) tanımlandığında uzak API ile senkronize çalışır.
  */
-interface KarsimaApiService {\n    @GET("api/v1/agency/policies")\n    suspend fun getAgencyPolicies(): Response<AgencyPolicyResponseDto>\n\n    @GET("api/v1/agency/me")\n    suspend fun getAgencyDashboard(@Header("Authorization") bearerToken: String): Response<AgencyDashboardDto>\n\n    @POST("api/v1/agency")\n    suspend fun createAgency(@Header("Authorization") bearerToken: String, @Body body: AgencyCreateRequestDto): Response<AgencyMembershipDto>\n\n    @POST("api/v1/agency/{agencyId}/members")\n    suspend fun addAgencyMember(@Header("Authorization") bearerToken: String, @Path("agencyId") agencyId: String, @Body body: AgencyAddMemberRequestDto): Response<ActionResponseDto>\n
+interface KarsimaApiService {
+    @GET("api/v1/agency/policies")
+    suspend fun getAgencyPolicies(): Response<AgencyPolicyResponseDto>
+
+    @GET("api/v1/agency/me")
+    suspend fun getAgencyDashboard(@Header("Authorization") bearerToken: String): Response<AgencyDashboardDto>
+
+    @POST("api/v1/agency")
+    suspend fun createAgency(@Header("Authorization") bearerToken: String, @Body body: AgencyCreateRequestDto): Response<AgencyMembershipDto>
+
+    @POST("api/v1/agency/{agencyId}/members")
+    suspend fun addAgencyMember(@Header("Authorization") bearerToken: String, @Path("agencyId") agencyId: String, @Body body: AgencyAddMemberRequestDto): Response<ActionResponseDto>
+
     @GET("api/v1/users/me")
     suspend fun getCurrentUser(@retrofit2.http.Header("Authorization") bearerToken: String): Response<UserProfileDto>
 
