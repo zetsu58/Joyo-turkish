@@ -53,6 +53,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
@@ -458,16 +459,27 @@ fun DirectChatScreen(
     val timeFormatter = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
 
     Surface(
-        color = MaterialTheme.colorScheme.background,
+        color = Color(0xFF120F20),
+        contentColor = Color.White,
         modifier = modifier
             .fillMaxSize()
             .imePadding()
+            .testTag("joyo_direct_chat_screen")
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        listOf(Color(0xFF120F20), Color(0xFF1D142B), Color(0xFF120F20))
+                    )
+                )
+        ) {
             // Üst sohbet çubuğu
             Surface(
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                color = Color(0xFF21172F),
+                contentColor = Color.White,
+                border = BorderStroke(1.dp, Color(0xFF493458))
             ) {
                 Row(
                     modifier = Modifier
@@ -526,13 +538,14 @@ fun DirectChatScreen(
                         horizontalArrangement = if (isMine) Arrangement.End else Arrangement.Start
                     ) {
                         Surface(
-                            color = if (isMine) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.surface
-                            },
-                            shape = RoundedCornerShape(16.dp),
-                            border = if (isMine) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            color = if (isMine) Color(0xFF75418D) else Color(0xFF292035),
+                            shape = RoundedCornerShape(
+                                topStart = 18.dp,
+                                topEnd = 18.dp,
+                                bottomEnd = if (isMine) 5.dp else 18.dp,
+                                bottomStart = if (isMine) 18.dp else 5.dp
+                            ),
+                            border = if (isMine) null else BorderStroke(1.dp, Color(0xFF493458)),
                             modifier = Modifier.widthIn(max = 280.dp)
                         ) {
                             Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
@@ -542,7 +555,7 @@ fun DirectChatScreen(
                                     color = if (isMine) {
                                         MaterialTheme.colorScheme.onPrimary
                                     } else {
-                                        MaterialTheme.colorScheme.onSurface
+                                        Color(0xFFF0E8F5)
                                     }
                                 )
                                 Row(
@@ -579,8 +592,9 @@ fun DirectChatScreen(
 
             // Hızlı emoji barı + metin girişi
             Surface(
-                color = MaterialTheme.colorScheme.surface,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+                color = Color(0xFF21172F),
+                contentColor = Color.White,
+                border = BorderStroke(1.dp, Color(0xFF493458))
             ) {
                 Column(modifier = Modifier.padding(10.dp)) {
                     LazyRow(
