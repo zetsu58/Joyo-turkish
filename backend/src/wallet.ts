@@ -363,7 +363,7 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
         if (!purchaseToken || !productId || !vipProducts[productId]) {
           throw new Error("UNSUPPORTED_SUBSCRIPTION_NOTIFICATION");
         }
-        const ownedPurchase = await prisma.playPurchase.findUnique({ where: { purchaseTokenHash } });
+        const ownedPurchase = await prisma.playPurchase.findUnique({ where: { purchaseTokenHash: sha256(purchaseToken) } });
         if (!ownedPurchase || ownedPurchase.productId !== productId) {
           // Retry delivery: the client may not yet have submitted its first receipt.
           throw new Error("SUBSCRIPTION_PURCHASE_NOT_YET_LINKED");
