@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">Joyo</string>
     <string name="welcome_tagline">Общайтесь только голосом — как за соседним столиком в уютном кафе.</string>
-    <string name="welcome_subtitle">Находите голосовые пары в одно касание, заходите в голосовые комнаты и общайтесь безопасно с биометрической проверкой.</string>
+    <string name="welcome_subtitle">Находите голосовые пары в одно касание и заходите в голосовые комнаты.</string>
     <string name="welcome_safety_note">Сообщество только для пользователей от 18 лет. Уважительное общение, жалоба и блокировка одним нажатием.</string>
     <string name="welcome_logo_description">Логотип Joyo</string>
     <string name="welcome_hero_description">Иллюстрация дружеской беседы двух людей в кафе</string>
@@ -13,7 +13,7 @@
     <string name="action_save_profile">Сохранить профиль</string>
     <string name="action_allow_permissions">Разрешить микрофон</string>
     <string name="action_open_settings">Открыть настройки</string>
-    <string name="permission_rationale_single">Нам нужен доступ к микрофону для голосовых знакомств, голосовых комнат и голосовой биометрии.</string>
+    <string name="permission_rationale_single">Нам нужен доступ к микрофону для голосовых знакомств и голосовых комнат.</string>
     <string name="permission_denied_message">Нет доступа к микрофону. Включите разрешение в настройках приложения.</string>
     <string name="age_gate_error">Joyo предназначен только для пользователей старше 18 лет.</string>
     <string name="kvkk_consent_label">Я прочитал(а) и принимаю правила сообщества, политику конфиденциальности и уведомление о защите данных.</string>
