@@ -173,9 +173,12 @@ class JoyoViewModel(
     val voiceRooms: StateFlow<List<VoiceRoomSummary>> = combine(
         voiceAgencyRepository.observeVoiceRooms(), remoteVoiceRooms
     ) { localRooms, remoteRooms ->
-        val linkedRemoteIds = remoteRoomIds.values.toSet()
-        val local = localRooms.filterNot { it.id in remoteRoomIds.keys }
-        val remote = remoteRooms.filterNot { it.id in linkedRemoteIds }.map { room ->
+        val locallyMirroredRemoteIds = remoteRoomIds
+            .filter { (localId, remoteId) -> localId != remoteId }
+            .values
+            .toSet()
+        val local = localRooms
+        val remote = remoteRooms.filterNot { it.id in locallyMirroredRemoteIds }.map { room ->
             VoiceRoomSummary(
                 id = room.id,
                 title = room.title,
