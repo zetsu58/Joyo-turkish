@@ -322,6 +322,9 @@ interface FeatureDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertTransaction(transaction: TransactionEntity)
 
+    @Query("DELETE FROM transactions WHERE userId = :userId")
+    suspend fun clearTransactions(userId: String)
+
     @Query("SELECT * FROM transactions WHERE userId = :userId ORDER BY createdAtMillis DESC LIMIT 50")
     fun observeTransactions(userId: String): Flow<List<TransactionEntity>>
 
