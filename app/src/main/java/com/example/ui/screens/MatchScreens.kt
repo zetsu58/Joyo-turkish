@@ -71,6 +71,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
@@ -201,6 +203,67 @@ fun HomeMatchTab(
                             imageVector = Icons.Outlined.Notifications,
                             contentDescription = "Bildirimler"
                         )
+                    }
+                }
+            }
+        }
+
+        Surface(
+            onClick = onStartMatch,
+            color = Color(0xFF20152F),
+            shape = RoundedCornerShape(26.dp),
+            border = BorderStroke(1.dp, Color(0xFF5A3A70)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("home_hero_match_card")
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.linearGradient(
+                            listOf(Color(0xFF24153F), Color(0xFF60305E), Color(0xFF9A456B))
+                        )
+                    )
+                    .padding(20.dp)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    Surface(
+                        color = Color(0x33FFFFFF),
+                        shape = RoundedCornerShape(100.dp)
+                    ) {
+                        Text(
+                            "JOYO • SOSYAL KEŞİF",
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
+                    Text(
+                        text = "Yeni insanlarla\ntanışmaya hazır mısın?",
+                        color = Color.White,
+                        style = MaterialTheme.typography.headlineSmall
+                    )
+                    Text(
+                        text = "Sesli eşleşmeye katıl, canlı odaları keşfet ve yeni arkadaşlıklar kur.",
+                        color = Color(0xFFEADDEC),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        Icon(Icons.Outlined.Bolt, contentDescription = null, tint = Color(0xFFFFD479), modifier = Modifier.size(17.dp))
+                        Text(
+                            text = "Hemen eşleşmeye başla",
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                        Spacer(modifier = Modifier.weight(1f))
+                        Icon(Icons.Outlined.GraphicEq, contentDescription = null, tint = Color(0x66FFFFFF), modifier = Modifier.size(34.dp))
                     }
                 }
             }
