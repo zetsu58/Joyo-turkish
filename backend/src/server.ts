@@ -22,15 +22,14 @@ const accessKey = new TextEncoder().encode(config.JWT_ACCESS_SECRET);
 const hash = (v: string) => createHash("sha256").update(v).digest("hex");
 const code = () => String(randomBytes(4).readUInt32BE(0) % 1_000_000).padStart(6,"0");
 const adult = (date: Date) => { const d = new Date(); d.setFullYear(d.getFullYear()-18); return date <= d; };
-async function accessToken(userId: string) {
-  return new SignJWT({ typ:"access" }).setProtectedHeader({alg:"HS256"}).setSubject(userId).setIssuedAt().setExpirationTime(`${config.ACCESS_TOKEN_TTL_SECONDS}s`).sign(accessKey);
+async function accessToken(userId: string, sessionId: string) {
+  return new SignJWT({ typ:"access", sid:sessionId }).setProtectedHeader({alg:"HS256"}).setSubject(userId).setIssuedAt().setExpirationTime(`${config.ACCESS_TOKEN_TTL_SECONDS}s`).sign(accessKey);
 }
 async function session(userId: string, deviceId: string) {
   await prisma.refreshSession.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } });
   const token = randomBytes(48).toString("base64url");
-  await prisma.refreshSession.create({data:{userId,deviceId,tokenHash:hash(token),expiresAt:new Date(Date.now()+config.REFRESH_TOKEN_TTL_DAYS*86_400_000)}});
-  const profile = await prisma.profile.findUnique({where:{userId}});
-  return {userId,accessToken:await accessToken(userId),refreshToken:token,accessExpiresAtMillis:Date.now()+config.ACCESS_TOKEN_TTL_SECONDS*1000};
+  const refreshSession = await prisma.refreshSession.create({data:{userId,deviceId,tokenHash:hash(token),expiresAt:new Date(Date.now()+config.REFRESH_TOKEN_TTL_DAYS*86_400_000)}});
+  return {userId,accessToken:await accessToken(userId,refreshSession.id),refreshToken:token,accessExpiresAtMillis:Date.now()+config.ACCESS_TOKEN_TTL_SECONDS*1000};
 }
 async function complete(userId: string) {
   const p=await prisma.profile.findUnique({where:{userId}});
@@ -168,9 +167,12 @@ async function authenticatedUser(req: any, reply: any, allowUnverified = false):
   }
   try {
     const verified=await jwtVerify(header.slice(7),accessKey);
-    if(verified.payload.typ!=="access" || typeof verified.payload.sub!=="string") throw new Error("bad token");
-    const user=await prisma.user.findUnique({where:{id:verified.payload.sub},select:{status:true,emailVerifiedAt:true}});
-    if(!user || user.status!=="ACTIVE") {
+    if(verified.payload.typ!=="access" || typeof verified.payload.sub!=="string" || typeof verified.payload.sid!=="string") throw new Error("bad token");
+    const [user,activeSession]=await Promise.all([
+      prisma.user.findUnique({where:{id:verified.payload.sub},select:{status:true,emailVerifiedAt:true}}),
+      prisma.refreshSession.findFirst({where:{id:verified.payload.sid,userId:verified.payload.sub,revokedAt:null,expiresAt:{gt:new Date()}}})
+    ]);
+    if(!user || !activeSession || user.status!=="ACTIVE") {
       reply.code(403).send({error:"ACCOUNT_UNAVAILABLE"});
       return null;
     }
