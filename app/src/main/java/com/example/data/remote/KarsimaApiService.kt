@@ -157,6 +157,24 @@ data class MomentDto(
 data class MomentListResponseDto(val moments: List<MomentDto>)
 
 @JsonClass(generateAdapter = true)
+data class CreateMomentCommentRequestDto(val body: String)
+
+@JsonClass(generateAdapter = true)
+data class MomentCommentDto(
+    val id: String, val postId: String, val userId: String,
+    val username: String?, val body: String, val createdAt: String
+)
+
+@JsonClass(generateAdapter = true)
+data class MomentCommentListResponseDto(val comments: List<MomentCommentDto>)
+
+@JsonClass(generateAdapter = true)
+data class FriendRequestDto(val userId: String, val username: String?, val createdAt: String)
+
+@JsonClass(generateAdapter = true)
+data class FriendRequestListResponseDto(val requests: List<FriendRequestDto>)
+
+@JsonClass(generateAdapter = true)
 data class SendDirectMessageRequestDto(val body: String)
 
 @JsonClass(generateAdapter = true)
@@ -195,6 +213,19 @@ interface KarsimaApiService {
         @Body body: CreateMomentRequestDto
     ): Response<MomentDto>
 
+    @GET("api/v1/moments/{postId}/comments")
+    suspend fun listMomentComments(
+        @Header("Authorization") bearerToken: String,
+        @Path("postId") postId: String
+    ): Response<MomentCommentListResponseDto>
+
+    @POST("api/v1/moments/{postId}/comments")
+    suspend fun addMomentComment(
+        @Header("Authorization") bearerToken: String,
+        @Path("postId") postId: String,
+        @Body body: CreateMomentCommentRequestDto
+    ): Response<MomentCommentDto>
+
     @POST("api/v1/moments/{postId}/like")
     suspend fun likeMoment(
         @Header("Authorization") bearerToken: String,
@@ -222,6 +253,9 @@ interface KarsimaApiService {
 
     @GET("api/v1/friends")
     suspend fun listFriends(@Header("Authorization") bearerToken: String): Response<FriendListResponseDto>
+
+    @GET("api/v1/friends/requests")
+    suspend fun listFriendRequests(@Header("Authorization") bearerToken: String): Response<FriendRequestListResponseDto>
 
     @POST("api/v1/friends/{peerId}/request")
     suspend fun requestFriend(
