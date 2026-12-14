@@ -16,6 +16,7 @@ Additive production API for the existing Kotlin/Jetpack Compose Android applicat
 - `POST /api/v1/auth/login` and `POST /api/v1/auth/google` — server-side account authentication and Google ID-token verification.
 - `POST /api/v1/auth/refresh` — one-time opaque refresh-token rotation bound to device ID; access JWTs are also bound to a revocable server-side session.
 - `POST /api/v1/auth/verify-email` and authenticated `POST /api/v1/auth/resend-verification`.
+- `POST /api/v1/billing/play/rtdn` — authenticated Google Pub/Sub push receiver for Play subscription lifecycle notifications. Configure `GOOGLE_PLAY_RTDN_PUSH_AUDIENCE` and `GOOGLE_PLAY_RTDN_PUSH_SERVICE_ACCOUNT_EMAIL`; the handler verifies the OIDC push token, persists message IDs idempotently, and re-reads subscriptionsv2 before refreshing VIP expiry. Voided-purchase notices are recorded for manual reconciliation and do not automatically debit balances.
 - `POST /api/v1/auth/password-reset/request` and `POST /api/v1/auth/password-reset/confirm` — generic request response, expiring one-time codes, attempt limits and session revocation.
 - Authenticated `POST /api/v1/auth/logout`, `GET /api/v1/users/me`, `PUT /api/v1/users/me/profile`, `POST /api/v1/users/me/freeze`, and `DELETE /api/v1/users/me`. Profile bootstrap is allowed before email verification; profile mutations require a verified email.
 - Frozen accounts and deletion requests can be cancelled by authenticating again during the 30-day grace period. Expired deletion requests are purged by the API worker.
@@ -88,3 +89,7 @@ Endpoints:
 - `POST /api/v1/agency/:agencyId/members` — owner/admin adds a publisher or admin.
 
 The source images do not define a calendar period for agency targets, an operational definition of an “active publisher”, or the gift-to-diamond settlement rules. Therefore agency periods and publisher weekly bonus statements are persisted as auditable records but are not fabricated from client input. The 80% calculation applies only when the platform's trusted gift/ledger pipeline records an active publisher's eligible weekly diamond total. Gift settlement, bonus approval/payment, fraud controls and admin review must be connected before real balances or payouts are enabled.
+
+## Google Play RTDN setup
+
+Create a Pub/Sub topic and configure the Play Console Real-time developer notifications integration to publish to it. Create an authenticated push subscription targeting `/api/v1/billing/play/rtdn`, select a dedicated service account, and set its exact email plus the configured OIDC audience in the backend environment. Grant the Play publishing identity the minimum required topic permissions. Apply migration `202612140007_play_rtdn` before enabling delivery. Delivery is at-least-once; message IDs are stored uniquely and failed/unlinked subscription events return 503 so Pub/Sub can retry. Voided-purchase events are durably recorded but require a reviewed refund/chargeback reconciliation workflow before any balance adjustment.
