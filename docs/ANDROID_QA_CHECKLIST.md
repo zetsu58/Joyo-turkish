@@ -7,6 +7,7 @@ This checklist covers the Android client only. Backend/API integration, payment 
 ### Biometric app-lock security regression checks
 
 - [ ] With app lock enabled, a successful biometric or device-credential prompt is the only path that unlocks the session.
+- [ ] Confirm that local device unlock, audio SHA-256 capture, and selfie capture never set `biometricVerified` or `voiceVerified`; only a trusted server verification result may grant those flags.
 - [ ] If the Activity cannot be resolved, keep the app locked and show a recoverable error; never bypass authentication.
 - [ ] If no supported authenticator is enrolled or the sensor is unavailable, keep the app locked and allow the user to sign out.
 - [ ] Verify the prompt supports the combined weak-biometric and device-credential authenticator policy on the minimum supported Android version and current Android.
