@@ -228,7 +228,7 @@ fun BiometricVerificationScreen(
                     stepNumber = "Adım 2",
                     title = "Ses İmzası (Voiceprint) Kaydı",
                     description = buildString {
-                        append("Mikrofona net biçimde \"Ben Joyo topluluğunda gerçek ve 18 yaş üstü bir üyeyim\" cümlesini oku.")
+                        append("Kısa bir ses örneği kaydet. Bu kayıt yalnızca örnek yakalandığını gösterir; sesin kime ait olduğunu veya yaşını doğrulamaz.")
                         if (status.voiceprintDigestShort != null) {
                             append("\nKayıtlı ses imzası: ${status.voiceprintDigestShort}…")
                         }
@@ -267,8 +267,8 @@ fun BiometricVerificationScreen(
             item {
                 BiometricStepCard(
                     stepNumber = "Adım 3",
-                    title = "Canlılık & Yüz Doğrulaması",
-                    description = "Profilinle eşleşen gerçek bir üye olduğunu doğrulamak için ön kamerayla anlık doğrulama yap veya Fotoğraf Seçici ile net selfie ekle.",
+                    title = "Selfie Kaydı (Doğrulama Bekliyor)",
+                    description = "Ön kamerayla selfie kaydedebilir veya Fotoğraf Seçici kullanabilirsin. Bu adım tek başına yüz eşleşmesi ya da canlılık doğrulaması yapmaz; güvenilir doğrulama sunucu entegrasyonu gerektirir.",
                     completed = status.livenessSelfieCaptured
                 ) {
                     if (showCameraLiveness) {
