@@ -51,6 +51,28 @@ function encryptPayout(value: string): string {
   const ciphertext = Buffer.concat([cipher.update(value, "utf8"), cipher.final()]);
   return [iv.toString("base64"), cipher.getAuthTag().toString("base64"), ciphertext.toString("base64")].join(".");
 }
+function decryptPayout(value: string): string {
+  const rawKey = process.env.WALLET_PAYOUT_ENCRYPTION_KEY;
+  if (!rawKey) throw new Error("PAYOUT_ENCRYPTION_NOT_CONFIGURED");
+  const key = Buffer.from(rawKey, "base64");
+  if (key.length !== 32) throw new Error("PAYOUT_ENCRYPTION_KEY_MUST_BE_32_BYTES_BASE64");
+  const [ivPart, tagPart, ciphertextPart] = value.split(".");
+  if (!ivPart || !tagPart || !ciphertextPart) throw new Error("INVALID_ENCRYPTED_PAYOUT");
+  const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(ivPart, "base64"));
+  decipher.setAuthTag(Buffer.from(tagPart, "base64"));
+  return Buffer.concat([
+    decipher.update(Buffer.from(ciphertextPart, "base64")),
+    decipher.final()
+  ]).toString("utf8");
+}
+function isValidTurkishIban(iban: string): boolean {
+  if (!/^TR[0-9]{24}$/.test(iban)) return false;
+  const rearranged = iban.slice(4) + iban.slice(0, 4);
+  const expanded = rearranged.replace(/[A-Z]/g, (letter) => String(letter.charCodeAt(0) - 55));
+  let remainder = 0;
+  for (const digit of expanded) remainder = (remainder * 10 + Number(digit)) % 97;
+  return remainder === 1;
+}
 function effectiveVip(wallet: { vipTier: string; vipExpiresAt: Date | null } | null) {
   if (!wallet || wallet.vipTier === "STANDARD") return { vipTier: null, vipExpiresAtMillis: null };
   if (wallet.vipExpiresAt && wallet.vipExpiresAt.getTime() <= Date.now()) {
@@ -196,7 +218,7 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
     const iban = typeof body?.ibanOrAccount === "string" ? body.ibanOrAccount.replace(/\s/g, "").toUpperCase() : "";
     const amount = Number(body?.diamondsAmount);
     const idempotencyKey = req.headers["x-idempotency-key"];
-    if (!/^TR[0-9]{24}$/.test(iban) || !Number.isSafeInteger(amount) || amount < 1000 ||
+    if (!isValidTurkishIban(iban) || !Number.isSafeInteger(amount) || amount < 1000 ||
         typeof idempotencyKey !== "string" || idempotencyKey.length < 8 || idempotencyKey.length > 128) {
       return reply.code(400).send({ error: "INVALID_WITHDRAWAL_INPUT" });
     }
@@ -212,7 +234,10 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
       const result = await prisma.$transaction(async (tx) => {
         const prior = await tx.withdrawalRequest.findUnique({ where: { idempotencyKey } });
         if (prior) {
-          if (prior.userId !== userId) throw new Error("IDEMPOTENCY_KEY_CONFLICT");
+          if (prior.userId !== userId || prior.amountDiamonds !== BigInt(amount) ||
+              decryptPayout(prior.encryptedIban) !== iban) {
+            throw new Error("IDEMPOTENCY_KEY_CONFLICT");
+          }
           return prior;
         }
         const wallet = await tx.walletAccount.findUnique({ where: { userId } });
