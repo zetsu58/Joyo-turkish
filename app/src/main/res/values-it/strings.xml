@@ -2,6 +2,9 @@
     <string name="app_name">Joyo</string>
     <string name="welcome_tagline">Connettiti solo con la tua voce, come chiacchierare al tavolo accanto in un bar.</string>
     <string name="welcome_subtitle">Trova affinità vocali con un tocco, entra nelle stanze vocali live e conosci persone in sicurezza con la verifica biometrica.</string>
+    <string name="welcome_safety_note">Una community riservata ai maggiori di 18 anni. Conversazioni rispettose, con segnalazione e blocco in un tocco.</string>
+    <string name="welcome_logo_description">Logo Joyo</string>
+    <string name="welcome_hero_description">Illustrazione di due persone che conversano amichevolmente in un bar</string>
     <string name="action_start">Inizia</string>
     <string name="action_continue">Continua</string>
     <string name="action_register">Registrati</string>
@@ -13,5 +16,5 @@
     <string name="permission_rationale_single">Abbiamo bisogno del permesso del microfono per i match vocali, le stanze live e la verifica vocale.</string>
     <string name="permission_denied_message">Impossibile accedere al microfono. Abilita il permesso nelle impostazioni.</string>
     <string name="age_gate_error">Joyo è riservato esclusivamente agli utenti maggiorenni (18+).</string>
-    <string name="kvkk_consent_label">Ho letto e accetto le regole della community, l\'informativa sulla privacy e la tutela dei dati.</string>
+    <string name="kvkk_consent_label">Ho letto e accetto le regole della community, l'informativa sulla privacy e la tutela dei dati.</string>
 </resources>
