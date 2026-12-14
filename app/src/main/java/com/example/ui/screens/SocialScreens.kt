@@ -371,9 +371,10 @@ fun MessagesTab(
                     items(liveRooms, key = { it.id }) { room ->
                         Surface(
                             onClick = { onEnterRoom(room.id) },
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            color = Color(0xFF30203F),
+                            contentColor = Color.White,
+                            shape = RoundedCornerShape(18.dp),
+                            border = BorderStroke(1.dp, Color(0xFF654579)),
                             modifier = Modifier
                                 .widthIn(min = 170.dp, max = 220.dp)
                                 .testTag("party_carousel_${room.id}")
@@ -409,9 +410,10 @@ fun MessagesTab(
             items(accepted, key = { it.friendshipId }) { item ->
                 Surface(
                     onClick = { onOpenConversation(item.peer) },
-                    color = MaterialTheme.colorScheme.surface,
-                    shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    color = Color(0xFF241B30),
+                    contentColor = Color.White,
+                    shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(1.dp, Color(0xFF493458)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("conversation_row_${item.peer.username}")
