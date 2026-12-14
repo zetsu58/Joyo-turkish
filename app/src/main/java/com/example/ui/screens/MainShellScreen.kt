@@ -32,6 +32,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -669,7 +670,7 @@ fun MainShellScreen(
                                 )
                             },
                             label = { Text(tab.label) },
-                            colors = NavigationBarItemDefaults.colors(
+                            colors = NavigationRailItemDefaults.colors(
                                 selectedIconColor = Color(0xFFFFE0A3),
                                 selectedTextColor = Color(0xFFFFE0A3),
                                 indicatorColor = Color(0xFF493263),
