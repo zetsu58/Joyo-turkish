@@ -833,6 +833,9 @@ class JoyoFeatureRepository(
                 "Google Play BillingClient SDK ve sunucu fiş doğrulama servisi (KARSIMA_API_BASE_URL) yapılandırılmadı."
             )
 
+    fun getPlayStorePriceDisplays(): Map<String, String> =
+        playBillingCoordinator?.getStorePriceDisplays().orEmpty()
+
     fun setPlayPurchaseUpdateHandler(handler: (List<Purchase>) -> Unit) {
         playBillingCoordinator?.setPurchaseUpdateHandler(handler)
     }
