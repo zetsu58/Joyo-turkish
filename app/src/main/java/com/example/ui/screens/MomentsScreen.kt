@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Favorite
@@ -207,15 +208,27 @@ private fun MomentPostCard(
                     ) {
                         Text("@${post.authorUsername}", style = MaterialTheme.typography.titleMedium)
                         Surface(
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            shape = RoundedCornerShape(8.dp)
+                            color = Color(0xFF342444),
+                            shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(1.dp, Color(0xFFD7AE68))
                         ) {
-                            Text(
-                                text = "R${post.authorVipLevel}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.WorkspacePremium,
+                                    contentDescription = "Zengin Club seviyesi",
+                                    tint = Color(0xFFFFD98E),
+                                    modifier = Modifier.size(12.dp)
+                                )
+                                Text(
+                                    text = "R${post.authorVipLevel.coerceIn(1, 10)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color(0xFFFFD98E)
+                                )
+                            }
                         }
                     }
                     Text(
