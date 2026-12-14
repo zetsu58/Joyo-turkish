@@ -59,7 +59,7 @@ data class PasswordResetRequestDto(val email: String)
 data class PasswordResetConfirmRequestDto(val email: String, val code: String, val newPassword: String)
 
 @JsonClass(generateAdapter = true)
-data class LogoutRequestDto(val refreshToken: String)
+data class LogoutRequestDto(val refreshToken: String, val deviceId: String)
 
 @JsonClass(generateAdapter = true)
 data class ActionResponseDto(val accepted: Boolean = false, val sent: Boolean = false, val verified: Boolean = false, val reset: Boolean = false)
@@ -114,7 +114,7 @@ interface KarsimaApiService {
     suspend fun confirmPasswordReset(@Body body: PasswordResetConfirmRequestDto): Response<ActionResponseDto>
 
     @POST("api/v1/auth/logout")
-    suspend fun logout(@retrofit2.http.Header("Authorization") bearerToken: String, @Body body: LogoutRequestDto): Response<Unit>
+    suspend fun logout(@Body body: LogoutRequestDto): Response<Unit>
 
     @POST("api/v1/auth/register")
     suspend fun register(@Body body: RegisterRequestDto): Response<AuthResponseDto>
