@@ -169,7 +169,7 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
   app.post("/api/v1/wallet/withdrawals", { config: { rateLimit: { max: 3, timeWindow: "1 hour" } } }, async (req, reply) => {
     const userId = await authenticate(req, reply); if (!userId) return;
     const body = req.body as any;
-    const iban = typeof body?.ibanOrAccount === "string" ? body.ibanOrAccount.replace(/\\s/g, "").toUpperCase() : "";
+    const iban = typeof body?.ibanOrAccount === "string" ? body.ibanOrAccount.replace(/\s/g, "").toUpperCase() : "";
     const amount = Number(body?.diamondsAmount);
     const idempotencyKey = req.headers["x-idempotency-key"];
     if (!/^TR[0-9]{24}$/.test(iban) || !Number.isSafeInteger(amount) || amount < 1000 ||
