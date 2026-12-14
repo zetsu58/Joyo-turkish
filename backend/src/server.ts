@@ -12,6 +12,7 @@ import { Prisma } from "@prisma/client";
 import { config } from "./config.js";
 import { prisma } from "./db.js";
 import { sendVerificationEmail } from "./email.js";
+import { registerVoiceRoutes } from "./voice.js";
 
 const app = Fastify({
   logger: { level: config.NODE_ENV === "production" ? "info" : "debug", redact: ["req.headers.authorization","req.body.password","req.body.idToken","req.body.refreshToken"] },
@@ -42,6 +43,8 @@ const device=z.string().min(8).max(128);
 await app.register(helmet,{contentSecurityPolicy:false});
 await app.register(cors,{origin:config.origins.length?config.origins:config.NODE_ENV!=="production",credentials:true});
 await app.register(rateLimit,{max:120,timeWindow:"1 minute"});
+await registerVoiceRoutes(app);
+
 app.get("/health",async(_req,reply)=>{
   try { await prisma.$queryRaw`SELECT 1`; return {status:"ok",database:"connected",timestamp:new Date().toISOString()}; }
   catch { return reply.code(503).send({status:"degraded",database:"unavailable"}); }
