@@ -200,7 +200,7 @@ data class FriendListResponseDto(val friends: List<FriendDto>)
  * Node.js + PostgreSQL backend REST API sözleşmesi (Section 4.1 & 6).
  * Harici sunucu URL'si (KARSIMA_API_BASE_URL) tanımlandığında uzak API ile senkronize çalışır.
  */
-interface KarsimaApiService {
+interface KarsimaApiService {\n    @GET("api/v1/agency/policies")\n    suspend fun getAgencyPolicies(): Response<AgencyPolicyResponseDto>\n\n    @GET("api/v1/agency/me")\n    suspend fun getAgencyDashboard(@Header("Authorization") bearerToken: String): Response<AgencyDashboardDto>\n\n    @POST("api/v1/agency")\n    suspend fun createAgency(@Header("Authorization") bearerToken: String, @Body body: AgencyCreateRequestDto): Response<AgencyMembershipDto>\n\n    @POST("api/v1/agency/{agencyId}/members")\n    suspend fun addAgencyMember(@Header("Authorization") bearerToken: String, @Path("agencyId") agencyId: String, @Body body: AgencyAddMemberRequestDto): Response<ActionResponseDto>\n
     @GET("api/v1/users/me")
     suspend fun getCurrentUser(@retrofit2.http.Header("Authorization") bearerToken: String): Response<UserProfileDto>
 
