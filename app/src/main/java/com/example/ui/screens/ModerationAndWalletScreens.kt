@@ -526,11 +526,10 @@ fun WalletAndVipScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         if (!wallet.isVip) {
-                            KarsimaPrimaryButton(
-                                text = "${CoinCatalog.VIP_MONTHLY_COST_COINS} Jeton ile 30 Gün VIP'e geç",
-                                onClick = onUpgradeVip,
-                                enabled = wallet.coinBalance >= CoinCatalog.VIP_MONTHLY_COST_COINS,
-                                testTag = "wallet_upgrade_vip_button"
+                            Text(
+                                "VIP üyelik yerel jeton bakiyesiyle açılamaz. Yalnızca Google Play aboneliği doğrulandıktan sonra etkinleşir.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                         vipPlayPlans.forEach { plan ->
@@ -554,6 +553,7 @@ fun WalletAndVipScreen(
                                     }
                                     OutlinedButton(
                                         onClick = { onRequestPlayProduct(plan) },
+                                        enabled = billingAvailability is BillingAvailability.Ready,
                                         modifier = Modifier.heightIn(min = 44.dp)
                                     ) {
                                         Text("Play Abone")
@@ -606,6 +606,7 @@ fun WalletAndVipScreen(
                         }
                         Button(
                             onClick = { onPurchasePackage(pack) },
+                            enabled = billingAvailability is BillingAvailability.Ready,
                             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                             modifier = Modifier
                                 .heightIn(min = 48.dp)
