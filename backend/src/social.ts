@@ -30,7 +30,7 @@ async function requireVerifiedUser(req: any, reply: any): Promise<string | null>
     reply.code(401).send({ error: "INVALID_ACCESS_TOKEN" }); return null;
   }
 }
-const cleanText = (value: string) => value.replace(/<[^>]*>/g, "").replace(/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F]/g, "").trim();
+const cleanText = (value: string) => value.replace(/<[^>]*>/g, "").replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, "").trim();
 
 export async function registerSocialRoutes(app: FastifyInstance) {
   app.get("/api/v1/moments", async (req, reply) => {
@@ -133,6 +133,11 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     if (!p.success || p.data.peerId === userId) return reply.code(400).send({ error: "INVALID_PEER" });
     const peer = await prisma.user.findUnique({ where: { id: p.data.peerId }, select: { id: true, status: true } });
     if (!peer || peer.status !== "ACTIVE") return reply.code(404).send({ error: "USER_NOT_FOUND" });
+    const existing = await prisma.friendship.findUnique({
+      where: { requesterId_recipientId: { requesterId: userId, recipientId: peer.id } }
+    });
+    if (existing?.status === "ACCEPTED") return { accepted: true };
+    if (existing?.status === "PENDING") return { sent: true };
     const reverse = await prisma.friendship.findUnique({
       where: { requesterId_recipientId: { requesterId: peer.id, recipientId: userId } }
     });
@@ -141,12 +146,53 @@ export async function registerSocialRoutes(app: FastifyInstance) {
       return { accepted: true };
     }
     if (reverse?.status === "ACCEPTED") return { accepted: true };
-    await prisma.friendship.upsert({
-      where: { requesterId_recipientId: { requesterId: userId, recipientId: peer.id } },
-      create: { requesterId: userId, recipientId: peer.id },
-      update: { status: "PENDING" }
-    });
+    await prisma.friendship.create({ data: { requesterId: userId, recipientId: peer.id } });
     return { sent: true };
+  });
+
+  app.get("/api/v1/friends/requests", async (req, reply) => {
+    const userId = await requireVerifiedUser(req, reply); if (!userId) return;
+    const requests = await prisma.friendship.findMany({
+      where: { recipientId: userId, status: "PENDING" },
+      include: { requester: { include: { profile: true } } },
+      orderBy: { createdAt: "desc" }, take: 100
+    });
+    return { requests: requests.map(row => ({
+      userId: row.requesterId, username: row.requester.profile?.username ?? null,
+      createdAt: row.createdAt.toISOString()
+    })) };
+  });
+
+  app.post("/api/v1/moments/:postId/comments", async (req, reply) => {
+    const userId = await requireVerifiedUser(req, reply); if (!userId) return;
+    const p = z.object({ postId: z.string().uuid() }).safeParse(req.params);
+    const b = z.object({ body: z.string().min(1).max(300) }).safeParse(req.body);
+    if (!p.success || !b.success) return reply.code(400).send({ error: "INVALID_INPUT" });
+    const body = cleanText(b.data.body).slice(0, 300);
+    if (!body) return reply.code(400).send({ error: "EMPTY_CONTENT" });
+    const post = await prisma.momentPost.findUnique({ where: { id: p.data.postId }, select: { id: true } });
+    if (!post) return reply.code(404).send({ error: "POST_NOT_FOUND" });
+    const comment = await prisma.momentComment.create({ data: { postId: post.id, userId, body } });
+    const profile = await prisma.profile.findUnique({ where: { userId }, select: { username: true } });
+    return reply.code(201).send({
+      id: comment.id, postId: comment.postId, userId, username: profile?.username ?? null,
+      body: comment.body, createdAt: comment.createdAt.toISOString()
+    });
+  });
+
+  app.get("/api/v1/moments/:postId/comments", async (req, reply) => {
+    const userId = await requireVerifiedUser(req, reply); if (!userId) return;
+    const p = z.object({ postId: z.string().uuid() }).safeParse(req.params);
+    if (!p.success) return reply.code(400).send({ error: "INVALID_INPUT" });
+    const comments = await prisma.momentComment.findMany({
+      where: { postId: p.data.postId }, include: { user: { include: { profile: true } } },
+      orderBy: { createdAt: "asc" }, take: 100
+    });
+    return { comments: comments.map(comment => ({
+      id: comment.id, postId: comment.postId, userId: comment.userId,
+      username: comment.user.profile?.username ?? null, body: comment.body,
+      createdAt: comment.createdAt.toISOString()
+    })) };
   });
 
   app.post("/api/v1/friends/:peerId/accept", async (req, reply) => {
