@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">Joyo</string>
+    <string name="welcome_tagline">Connect purely with your voice, like chatting at the next table in a cafe.</string>
+    <string name="welcome_subtitle">Match by voice in one tap, join live voice rooms, and meet safely with biometric verification.</string>
+    <string name="action_start">Get Started</string>
+    <string name="action_continue">Continue</string>
+    <string name="action_register">Sign Up</string>
+    <string name="action_login">Sign In</string>
+    <string name="action_google_signin">Continue with Google</string>
+    <string name="action_save_profile">Save Profile</string>
+    <string name="action_allow_permissions">Allow Microphone</string>
+    <string name="action_open_settings">Open Settings</string>
+    <string name="permission_rationale_single">We need microphone permission for voice matches, live voice rooms, and voiceprint verification.</string>
+    <string name="permission_denied_message">Could not access the microphone. Enable permission in settings for voice chat.</string>
+    <string name="age_gate_error">Joyo is only for users aged 18 and older.</string>
+    <string name="kvkk_consent_label">I have read and accept the community rules, privacy policy, and data protection notice.</string>
+</resources>

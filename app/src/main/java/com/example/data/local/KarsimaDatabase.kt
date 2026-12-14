@@ -36,9 +36,14 @@ import androidx.room.RoomDatabase
         BannedIdentifierEntity::class,
         WalletEntity::class,
         TransactionEntity::class,
-        NotificationEntity::class
+        NotificationEntity::class,
+        SpeakerRequestEntity::class,
+        RoomMemberStateEntity::class,
+        PkHistoryEntity::class,
+        GiftHistoryEntity::class,
+        ClaimedNonceEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class KarsimaDatabase : RoomDatabase() {

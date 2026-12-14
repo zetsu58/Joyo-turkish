@@ -30,7 +30,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.material.icons.automirrored.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.BluetoothAudio
 import androidx.compose.material.icons.outlined.Bookmark
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.BusinessCenter
@@ -38,8 +40,12 @@ import androidx.compose.material.icons.outlined.CardGiftcard
 import androidx.compose.material.icons.outlined.Chair
 import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.CloseFullscreen
+import androidx.compose.material.icons.outlined.FrontHand
 import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.Headphones
+import androidx.compose.material.icons.outlined.Hearing
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.Mic
@@ -53,6 +59,8 @@ import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material.icons.outlined.Whatshot
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -74,7 +82,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -84,15 +94,23 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.domain.model.AudioOutputRoute
+import com.example.domain.model.GiftHistoryEntry
+import com.example.domain.model.GiftLeaderboardRow
 import com.example.domain.model.GiftType
 import com.example.domain.model.MiniGameType
 import com.example.domain.model.PkBattleMode
 import com.example.domain.model.PkDurationOption
+import com.example.domain.model.PkHistoryEntry
+import com.example.domain.model.ReportReason
 import com.example.domain.model.RoomAuditLogItem
+import com.example.domain.model.RoomAuthorityRole
 import com.example.domain.model.RoomEffectsSettings
 import com.example.domain.model.RoomMusicCatalog
+import com.example.domain.model.RoomParticipantInfo
 import com.example.domain.model.RoomPkState
 import com.example.domain.model.RoomSeatMode
+import com.example.domain.model.SpeakerRequestItem
 import com.example.domain.model.UserEconomyProgress
 import com.example.domain.model.UserProfile
 import com.example.domain.model.VoiceRoomCategory
@@ -101,10 +119,12 @@ import com.example.domain.model.VoiceRoomSeat
 import com.example.domain.model.VoiceRoomSummary
 import com.example.domain.model.WalletSummary
 import com.example.ui.components.KarsimaInfoCallout
+import com.example.ui.components.KarsimaMessageBanner
 import com.example.ui.theme.KarsimaCallBackground
 import com.example.ui.theme.KarsimaCoral
 import com.example.ui.theme.KarsimaError
 import com.example.ui.theme.KarsimaSuccess
+import kotlinx.coroutines.delay
 
 private enum class RoomLobbyFilter(val labelTr: String) {
     POPULER("Popüler"),
@@ -409,6 +429,27 @@ fun ActiveVoiceRoomScreen(
     auditLogs: List<RoomAuditLogItem>,
     effects: RoomEffectsSettings,
     wallet: WalletSummary,
+    audioRoute: AudioOutputRoute = AudioOutputRoute.SPEAKER,
+    speakerRequests: List<SpeakerRequestItem> = emptyList(),
+    participants: List<RoomParticipantInfo> = emptyList(),
+    pkHistory: List<PkHistoryEntry> = emptyList(),
+    giftHistory: List<GiftHistoryEntry> = emptyList(),
+    giftLeaderboard: List<GiftLeaderboardRow> = emptyList(),
+    bannerMessage: String? = null,
+    bannerIsError: Boolean = false,
+    onDismissBanner: () -> Unit = {},
+    onToggleAudioRoute: () -> Unit = {},
+    onRequestToSpeak: () -> Unit = {},
+    onReviewSpeakerRequest: (String, Boolean) -> Unit = { _, _ -> },
+    onSetMemberRole: (String, String, RoomAuthorityRole) -> Unit = { _, _, _ -> },
+    onDemoteSeat: (Int) -> Unit = {},
+    onKickOrBanMember: (String, String, Boolean, Boolean) -> Unit = { _, _, _, _ -> },
+    onToggleRoomLock: () -> Unit = {},
+    onUpdateRoomRules: (String) -> Unit = {},
+    onRequestLiveKitSync: (RoomAuthorityRole) -> Unit = {},
+    onCloseRoom: () -> Unit = {},
+    onReportUser: (String, ReportReason, String) -> Unit = { _, _, _ -> },
+    onSendEmojiReaction: (String) -> Unit = {},
     onTakeOrLeaveSeat: (Int) -> Unit,
     onToggleSeatMute: (Int) -> Unit,
     onToggleSeatLock: (Int) -> Unit,
@@ -433,15 +474,29 @@ fun ActiveVoiceRoomScreen(
     var chatInput by remember { mutableStateOf("") }
     var giftTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
     var showPluginsSheet by remember { mutableStateOf(false) }
+    var showParticipantsSheet by remember { mutableStateOf(false) }
+    var showRoomInfoDialog by remember { mutableStateOf(false) }
     var showPkDialog by remember { mutableStateOf(false) }
     var activeMiniGameDialog by remember { mutableStateOf<MiniGameType?>(null) }
+    var reportTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
 
     val isCurrentUserHost = room.hostId == currentUser.id
+    val isCurrentUserMod = remember(participants, currentUser.id) {
+        participants.any { it.userId == currentUser.id && it.role == RoomAuthorityRole.MODERATOR }
+    }
     val currentUserSeat = remember(seats, currentUser.id) {
         seats.firstOrNull { it.occupantId == currentUser.id }
     }
     val playingTrack = remember(effects.playingTrackId) {
         RoomMusicCatalog.tracks.firstOrNull { it.id == effects.playingTrackId }
+    }
+
+    var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(pkState.isActive, pkState.endsAtMillis) {
+        while (pkState.isActive && pkState.endsAtMillis != null) {
+            nowMillis = System.currentTimeMillis()
+            delay(1_000L)
+        }
     }
 
     Box(
@@ -455,9 +510,9 @@ fun ActiveVoiceRoomScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Üst oda başlığı + küçült (Floating Mini-Player) & Eklentiler
+            // Üst oda başlığı + Katılımcılar, Kurallar, Ses Yönlendirme, PK, Eklentiler, Küçült
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -470,7 +525,7 @@ fun ActiveVoiceRoomScreen(
                     IconButton(
                         onClick = onLeaveRoom,
                         modifier = Modifier
-                            .size(44.dp)
+                            .size(42.dp)
                             .testTag("voice_room_leave_button")
                     ) {
                         Icon(
@@ -480,13 +535,27 @@ fun ActiveVoiceRoomScreen(
                         )
                     }
                     Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = room.title,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = room.title,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
+                            if (room.isRoomLocked) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Lock,
+                                    contentDescription = "Kilitli oda",
+                                    tint = Color(0xFFFFD166),
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                        }
                         Text(
                             text = "${room.category.labelTr} • Lv.${room.roomLevel} • ${room.seatCapacity} koltuk",
                             style = MaterialTheme.typography.bodySmall,
@@ -509,33 +578,81 @@ fun ActiveVoiceRoomScreen(
 
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     IconButton(
+                        onClick = onToggleAudioRoute,
+                        modifier = Modifier
+                            .size(38.dp)
+                            .background(Color.White.copy(alpha = 0.14f), CircleShape)
+                            .testTag("voice_room_audio_route_button")
+                    ) {
+                        val routeIcon = when (audioRoute) {
+                            AudioOutputRoute.BLUETOOTH -> Icons.Outlined.BluetoothAudio
+                            AudioOutputRoute.EARPIECE -> Icons.Outlined.Hearing
+                            AudioOutputRoute.SPEAKER -> Icons.AutoMirrored.Outlined.VolumeUp
+                        }
+                        Icon(routeIcon, contentDescription = audioRoute.labelTr, tint = Color.White, modifier = Modifier.size(18.dp))
+                    }
+                    BadgedBox(
+                        badge = {
+                            if (speakerRequests.isNotEmpty() && (isCurrentUserHost || isCurrentUserMod)) {
+                                Badge { Text(speakerRequests.size.toString()) }
+                            }
+                        }
+                    ) {
+                        IconButton(
+                            onClick = { showParticipantsSheet = true },
+                            modifier = Modifier
+                                .size(38.dp)
+                                .background(Color.White.copy(alpha = 0.14f), CircleShape)
+                                .testTag("voice_room_participants_button")
+                        ) {
+                            Icon(Icons.Outlined.Group, contentDescription = "Katılımcılar ve mikrofon istekleri", tint = Color.White, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                    IconButton(
+                        onClick = { showRoomInfoDialog = true },
+                        modifier = Modifier
+                            .size(38.dp)
+                            .background(Color.White.copy(alpha = 0.14f), CircleShape)
+                            .testTag("voice_room_info_button")
+                    ) {
+                        Icon(Icons.Outlined.Info, contentDescription = "Oda kuralları ve detaylar", tint = Color.White, modifier = Modifier.size(18.dp))
+                    }
+                    IconButton(
                         onClick = { showPkDialog = true },
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(38.dp)
                             .background(Color.White.copy(alpha = 0.14f), CircleShape)
                             .testTag("voice_room_pk_button")
                     ) {
-                        Icon(Icons.Outlined.Whatshot, contentDescription = "Oda PK", tint = Color(0xFFFFD166))
+                        Icon(Icons.Outlined.Whatshot, contentDescription = "Oda PK", tint = Color(0xFFFFD166), modifier = Modifier.size(18.dp))
                     }
                     IconButton(
                         onClick = { showPluginsSheet = true },
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(38.dp)
                             .background(Color.White.copy(alpha = 0.14f), CircleShape)
                             .testTag("voice_room_plugins_button")
                     ) {
-                        Icon(Icons.Outlined.Tune, contentDescription = "Oda eklentileri", tint = Color.White)
+                        Icon(Icons.Outlined.Tune, contentDescription = "Oda eklentileri", tint = Color.White, modifier = Modifier.size(18.dp))
                     }
                     IconButton(
                         onClick = onMinimizeRoom,
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(38.dp)
                             .background(Color.White.copy(alpha = 0.14f), CircleShape)
                             .testTag("voice_room_minimize_button")
                     ) {
-                        Icon(Icons.Outlined.CloseFullscreen, contentDescription = "Odayı küçült", tint = Color.White)
+                        Icon(Icons.Outlined.CloseFullscreen, contentDescription = "Odayı küçült", tint = Color.White, modifier = Modifier.size(18.dp))
                     }
                 }
+            }
+
+            if (bannerMessage != null) {
+                KarsimaMessageBanner(
+                    message = bannerMessage,
+                    isError = bannerIsError,
+                    onDismiss = onDismissBanner
+                )
             }
 
             // Aktif Müzik veya PK Barı
@@ -574,6 +691,10 @@ fun ActiveVoiceRoomScreen(
             if (pkState.isActive) {
                 val total = (pkState.redScore + pkState.blueScore).coerceAtLeast(1L)
                 val redRatio = if (pkState.redScore == 0L && pkState.blueScore == 0L) 0.5f else pkState.redScore.toFloat() / total.toFloat()
+                val remainingText = pkState.endsAtMillis?.let { endMs ->
+                    val diffSec = ((endMs - nowMillis) / 1000L).coerceAtLeast(0L)
+                    String.format(java.util.Locale.US, "%02d:%02d", diffSec / 60, diffSec % 60)
+                } ?: pkState.durationLabel
                 Surface(
                     color = Color(0xCC22152E),
                     shape = RoundedCornerShape(14.dp),
@@ -597,7 +718,7 @@ fun ActiveVoiceRoomScreen(
                                 color = Color(0xFFFF758F)
                             )
                             Text(
-                                text = "⚔️ ${pkState.mode.labelTr} • ${pkState.durationLabel}",
+                                text = "⚔️ ${pkState.mode.labelTr} • $remainingText",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = Color(0xFFFFD166)
                             )
@@ -635,7 +756,7 @@ fun ActiveVoiceRoomScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 180.dp, max = 260.dp)
+                    .heightIn(min = 168.dp, max = 240.dp)
             ) {
                 LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -651,7 +772,7 @@ fun ActiveVoiceRoomScreen(
                                 VoiceSeatTile(
                                     seat = seat,
                                     isMe = seat.occupantId == currentUser.id,
-                                    canHostManage = isCurrentUserHost && !seat.isHostSeat,
+                                    canHostManage = (isCurrentUserHost || isCurrentUserMod) && !seat.isHostSeat,
                                     isCompact = seats.size > 12,
                                     onClick = { onTakeOrLeaveSeat(seat.seatIndex) },
                                     onToggleLock = { onToggleSeatLock(seat.seatIndex) },
@@ -690,6 +811,43 @@ fun ActiveVoiceRoomScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = if (msg.isGiftSystem) Color(0xFFFFD166) else Color.White
                         )
+                    }
+                }
+            }
+
+            // Hızlı Emoji Tepkileri & Dinleyiciler için Mikrofon İsteği Butonu
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("👏", "🔥", "❤️", "😂", "💎", "🎉").forEach { emoji ->
+                        Surface(
+                            onClick = { onSendEmojiReaction(emoji) },
+                            color = Color.White.copy(alpha = 0.12f),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text(
+                                text = emoji,
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                }
+                if (currentUserSeat == null) {
+                    OutlinedButton(
+                        onClick = onRequestToSpeak,
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                        border = BorderStroke(1.dp, Color(0xFF7AD7F0)),
+                        modifier = Modifier
+                            .height(34.dp)
+                            .testTag("room_request_speak_button")
+                    ) {
+                        Icon(Icons.Outlined.FrontHand, contentDescription = null, tint = Color(0xFF7AD7F0), modifier = Modifier.size(15.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Mikrofon İste", style = MaterialTheme.typography.labelSmall, color = Color(0xFF7AD7F0))
                     }
                 }
             }
@@ -760,17 +918,20 @@ fun ActiveVoiceRoomScreen(
                     Icon(Icons.Outlined.SportsEsports, contentDescription = "Oda içi mini oyun", tint = Color.White)
                 }
 
-                val hostSeat = seats.firstOrNull { it.isHostSeat && it.occupantId != null }
-                if (hostSeat?.occupantId != null && hostSeat.occupantUsername != null) {
-                    IconButton(
-                        onClick = { giftTarget = hostSeat.occupantId to hostSeat.occupantUsername },
-                        modifier = Modifier
-                            .size(46.dp)
-                            .background(KarsimaCoral, CircleShape)
-                            .testTag("room_gift_host_button")
-                    ) {
-                        Icon(Icons.Outlined.CardGiftcard, contentDescription = "Oda yayıncısına hediye gönder", tint = Color.White)
-                    }
+                val defaultTarget = seats.firstOrNull { it.isHostSeat && it.occupantId != null }
+                    ?: seats.firstOrNull { it.occupantId != null }
+                IconButton(
+                    onClick = {
+                        val uid = defaultTarget?.occupantId ?: room.hostId
+                        val uname = defaultTarget?.occupantUsername ?: room.hostUsername
+                        giftTarget = uid to uname
+                    },
+                    modifier = Modifier
+                        .size(46.dp)
+                        .background(KarsimaCoral, CircleShape)
+                        .testTag("room_gift_host_button")
+                ) {
+                    Icon(Icons.Outlined.CardGiftcard, contentDescription = "Oda yayıncısına hediye gönder", tint = Color.White)
                 }
             }
         }
@@ -778,12 +939,70 @@ fun ActiveVoiceRoomScreen(
 
     val target = giftTarget
     if (target != null) {
-        GiftBottomSheet(
+        RoomGiftSheetWithLeaderboard(
             coinBalance = wallet.coinBalance,
-            onDismiss = { giftTarget = null },
-            onSendGift = { gift ->
+            seats = seats,
+            initialTarget = target,
+            giftHistory = giftHistory,
+            leaderboard = giftLeaderboard,
+            onSendGift = { uid, uname, gift ->
                 giftTarget = null
-                onSendGiftToSpeaker(target.first, target.second, gift)
+                onSendGiftToSpeaker(uid, uname, gift)
+            },
+            onDismiss = { giftTarget = null }
+        )
+    }
+
+    if (showParticipantsSheet) {
+        SpeakerQueueAndParticipantsSheet(
+            room = room,
+            currentUserId = currentUser.id,
+            isHost = isCurrentUserHost,
+            isModerator = isCurrentUserMod,
+            speakerRequests = speakerRequests,
+            participants = participants,
+            seats = seats,
+            onReviewRequest = onReviewSpeakerRequest,
+            onSetRole = onSetMemberRole,
+            onDemoteSeat = onDemoteSeat,
+            onToggleMuteSeat = onToggleSeatMute,
+            onKickOrBan = onKickOrBanMember,
+            onReportParticipant = { uid, uname ->
+                showParticipantsSheet = false
+                reportTarget = uid to uname
+            },
+            onDismiss = { showParticipantsSheet = false }
+        )
+    }
+
+    if (showRoomInfoDialog) {
+        RoomRulesAndDetailsDialog(
+            room = room,
+            isHostOrMod = isCurrentUserHost || isCurrentUserMod,
+            pkHistory = pkHistory,
+            onUpdateRules = onUpdateRoomRules,
+            onRequestLiveKitSync = {
+                val role = when {
+                    isCurrentUserHost -> RoomAuthorityRole.HOST
+                    isCurrentUserMod -> RoomAuthorityRole.MODERATOR
+                    currentUserSeat != null -> RoomAuthorityRole.SPEAKER
+                    else -> RoomAuthorityRole.LISTENER
+                }
+                onRequestLiveKitSync(role)
+            },
+            onCloseRoom = onCloseRoom,
+            onDismiss = { showRoomInfoDialog = false }
+        )
+    }
+
+    val rTarget = reportTarget
+    if (rTarget != null) {
+        ReportUserDialog(
+            targetUsername = rTarget.second,
+            onDismiss = { reportTarget = null },
+            onSubmit = { reason, note ->
+                reportTarget = null
+                onReportUser(rTarget.first, reason, note)
             }
         )
     }
@@ -801,12 +1020,13 @@ fun ActiveVoiceRoomScreen(
     if (showPluginsSheet) {
         RoomPluginsBottomSheet(
             room = room,
-            isHost = isCurrentUserHost,
+            isHost = isCurrentUserHost || isCurrentUserMod,
             effects = effects,
             auditLogs = auditLogs,
             onChangeSeatMode = onChangeSeatMode,
             onToggleMusicTrack = onToggleMusicTrack,
             onUpdateEffects = onUpdateEffects,
+            onToggleRoomLock = onToggleRoomLock,
             onClearChat = onClearChat,
             onInviteMembersDaily = onInviteMembersDaily,
             onLaunchMiniGame = { game ->
@@ -1008,6 +1228,7 @@ private fun RoomPluginsBottomSheet(
     onChangeSeatMode: (RoomSeatMode) -> Unit,
     onToggleMusicTrack: (String?) -> Unit,
     onUpdateEffects: (Boolean?, Boolean?, Boolean?) -> Unit,
+    onToggleRoomLock: () -> Unit,
     onClearChat: () -> Unit,
     onInviteMembersDaily: () -> Unit,
     onLaunchMiniGame: (MiniGameType) -> Unit,
@@ -1027,6 +1248,27 @@ private fun RoomPluginsBottomSheet(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text("Oda Eklentileri & Yönetim", style = MaterialTheme.typography.titleLarge)
+
+            if (isHost) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Odayı Kilitle (Yeni Konuşmacı Onaylı)", style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            text = if (room.isRoomLocked) "Kilitli: dinleyiciler konuşmak için izin istemeli" else "Açık: boş koltuklara oturulabilir",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = room.isRoomLocked,
+                        onCheckedChange = { onToggleRoomLock() }
+                    )
+                }
+            }
 
             // 1. Dinamik Koltuk Modları (8–48)
             Text("Koltuk Modu (Oda Seviyesi: Lv.${room.roomLevel})", style = MaterialTheme.typography.titleSmall)

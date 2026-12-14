@@ -324,4 +324,53 @@ interface FeatureDao {
 
     @Query("SELECT * FROM transactions WHERE userId = :userId ORDER BY createdAtMillis DESC LIMIT 50")
     fun observeTransactions(userId: String): Flow<List<TransactionEntity>>
+
+    // --- Konuşmacı İstekleri, Oda Üye Yetkileri, PK Geçmişi, Hediye Geçmişi & Anti-Replay ---
+    @Query("SELECT * FROM room_speaker_requests WHERE roomId = :roomId AND status = 'PENDING' ORDER BY createdAtMillis ASC")
+    fun observePendingSpeakerRequests(roomId: String): Flow<List<SpeakerRequestEntity>>
+
+    @Query("SELECT * FROM room_speaker_requests WHERE id = :requestId LIMIT 1")
+    suspend fun getSpeakerRequestById(requestId: String): SpeakerRequestEntity?
+
+    @Query("SELECT * FROM room_speaker_requests WHERE roomId = :roomId AND userId = :userId AND status = 'PENDING' LIMIT 1")
+    suspend fun getPendingSpeakerRequestForUser(roomId: String, userId: String): SpeakerRequestEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertSpeakerRequest(request: SpeakerRequestEntity)
+
+    @Query("UPDATE room_speaker_requests SET status = :status WHERE id = :requestId")
+    suspend fun updateSpeakerRequestStatus(requestId: String, status: String)
+
+    @Query("SELECT * FROM room_member_states WHERE roomId = :roomId ORDER BY updatedAtMillis DESC")
+    fun observeRoomMemberStates(roomId: String): Flow<List<RoomMemberStateEntity>>
+
+    @Query("SELECT * FROM room_member_states WHERE roomId = :roomId AND userId = :userId LIMIT 1")
+    suspend fun getRoomMemberState(roomId: String, userId: String): RoomMemberStateEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertRoomMemberState(state: RoomMemberStateEntity)
+
+    @Query("SELECT * FROM room_pk_history WHERE roomId = :roomId ORDER BY endedAtMillis DESC LIMIT 30")
+    fun observePkHistory(roomId: String): Flow<List<PkHistoryEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertPkHistory(history: PkHistoryEntity)
+
+    @Query("SELECT * FROM gift_history WHERE roomId = :roomId ORDER BY createdAtMillis DESC LIMIT 100")
+    fun observeRoomGiftHistory(roomId: String): Flow<List<GiftHistoryEntity>>
+
+    @Query("SELECT * FROM gift_history WHERE senderId = :userId OR recipientId = :userId ORDER BY createdAtMillis DESC LIMIT 100")
+    fun observeUserGiftHistory(userId: String): Flow<List<GiftHistoryEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertGiftHistory(gift: GiftHistoryEntity)
+
+    @Query("SELECT * FROM claimed_nonces WHERE nonceKey = :nonceKey LIMIT 1")
+    suspend fun getClaimedNonce(nonceKey: String): ClaimedNonceEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertClaimedNonce(nonce: ClaimedNonceEntity)
+
+    @Query("SELECT * FROM users WHERE agencyId = :agencyId ORDER BY lastSeenAtMillis DESC")
+    fun observeUsersInAgency(agencyId: String): Flow<List<UserEntity>>
 }

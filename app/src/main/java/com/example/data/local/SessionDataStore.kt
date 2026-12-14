@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.domain.model.AppThemeMode
 import com.example.domain.model.CallMode
 import com.example.domain.model.GenderFilter
 import com.example.domain.model.MatchFilter
@@ -62,7 +63,10 @@ class SessionDataStore(private val context: Context) {
             blockScreenshotsInCall = prefs[KEY_BLOCK_SCREENSHOTS] ?: true,
             autoSafetyModerationEnabled = prefs[KEY_AUTO_SAFETY] ?: true,
             biometricAppLockEnabled = prefs[KEY_BIOMETRIC_LOCK] ?: false,
-            voiceNoiseSuppressionEnabled = prefs[KEY_NOISE_SUPPRESSION] ?: true
+            voiceNoiseSuppressionEnabled = prefs[KEY_NOISE_SUPPRESSION] ?: true,
+            themeMode = AppThemeMode.fromNameOrDefault(prefs[KEY_THEME_MODE]),
+            languageCode = prefs[KEY_LANGUAGE_CODE] ?: "tr",
+            soundEffectsEnabled = prefs[KEY_SOUND_EFFECTS] ?: true
         )
     }
 
@@ -110,6 +114,9 @@ class SessionDataStore(private val context: Context) {
             prefs[KEY_AUTO_SAFETY] = settings.autoSafetyModerationEnabled
             prefs[KEY_BIOMETRIC_LOCK] = settings.biometricAppLockEnabled
             prefs[KEY_NOISE_SUPPRESSION] = settings.voiceNoiseSuppressionEnabled
+            prefs[KEY_THEME_MODE] = settings.themeMode.name
+            prefs[KEY_LANGUAGE_CODE] = settings.languageCode
+            prefs[KEY_SOUND_EFFECTS] = settings.soundEffectsEnabled
         }
     }
 
@@ -145,5 +152,8 @@ class SessionDataStore(private val context: Context) {
         val KEY_AUTO_SAFETY = booleanPreferencesKey("auto_safety")
         val KEY_BIOMETRIC_LOCK = booleanPreferencesKey("biometric_lock")
         val KEY_NOISE_SUPPRESSION = booleanPreferencesKey("voice_noise_suppression")
+        val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
+        val KEY_LANGUAGE_CODE = stringPreferencesKey("language_code")
+        val KEY_SOUND_EFFECTS = booleanPreferencesKey("sound_effects")
     }
 }

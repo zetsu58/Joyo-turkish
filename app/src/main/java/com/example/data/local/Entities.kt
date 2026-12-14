@@ -181,6 +181,8 @@ data class VoiceRoomEntity(
     val listenerCount: Int = 1,
     val isSimulatedRoom: Boolean = false,
     val isActive: Boolean = true,
+    val rulesText: String = "Saygılı iletişim, taciz/hakaret yasağı ve +18 topluluk kuralları geçerlidir.",
+    val isRoomLocked: Boolean = false,
     val createdAtMillis: Long
 )
 
@@ -455,6 +457,8 @@ data class TransactionEntity(
     val type: String,
     val amount: Long,
     val description: String,
+    val status: String = "COMPLETED",
+    val referenceCode: String? = null,
     val createdAtMillis: Long
 )
 
@@ -469,5 +473,77 @@ data class NotificationEntity(
     val title: String,
     val body: String,
     val isRead: Boolean = false,
+    val createdAtMillis: Long
+)
+
+@Entity(
+    tableName = "room_speaker_requests",
+    indices = [Index(value = ["roomId", "status", "createdAtMillis"])]
+)
+data class SpeakerRequestEntity(
+    @PrimaryKey val id: String,
+    val roomId: String,
+    val userId: String,
+    val username: String,
+    val desiredSeatIndex: Int? = null,
+    val status: String = "PENDING", // PENDING, APPROVED, REJECTED
+    val createdAtMillis: Long
+)
+
+@Entity(
+    tableName = "room_member_states",
+    primaryKeys = ["roomId", "userId"]
+)
+data class RoomMemberStateEntity(
+    val roomId: String,
+    val userId: String,
+    val username: String,
+    val role: String = "LISTENER", // HOST, MODERATOR, SPEAKER, LISTENER
+    val isBannedFromChat: Boolean = false,
+    val isKicked: Boolean = false,
+    val updatedAtMillis: Long
+)
+
+@Entity(
+    tableName = "room_pk_history",
+    indices = [Index(value = ["roomId", "endedAtMillis"])]
+)
+data class PkHistoryEntity(
+    @PrimaryKey val id: String,
+    val roomId: String,
+    val mode: String,
+    val durationLabel: String,
+    val redScore: Long,
+    val blueScore: Long,
+    val winnerSummaryTr: String,
+    val endedAtMillis: Long
+)
+
+@Entity(
+    tableName = "gift_history",
+    indices = [
+        Index(value = ["roomId", "createdAtMillis"]),
+        Index(value = ["senderId", "createdAtMillis"]),
+        Index(value = ["recipientId", "createdAtMillis"])
+    ]
+)
+data class GiftHistoryEntity(
+    @PrimaryKey val id: String,
+    val roomId: String? = null,
+    val senderId: String,
+    val senderUsername: String,
+    val recipientId: String,
+    val recipientUsername: String,
+    val giftName: String,
+    val coinCost: Long,
+    val diamondReward: Long,
+    val createdAtMillis: Long
+)
+
+@Entity(tableName = "claimed_nonces")
+data class ClaimedNonceEntity(
+    @PrimaryKey val nonceKey: String,
+    val userId: String,
+    val purpose: String,
     val createdAtMillis: Long
 )

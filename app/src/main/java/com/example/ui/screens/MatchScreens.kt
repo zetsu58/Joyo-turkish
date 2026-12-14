@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import android.animation.ValueAnimator
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -705,7 +706,8 @@ fun SearchingOverlayScreen(
 ) {
     BackHandler(onBack = onCancel)
 
-    val animatorsEnabled = !LocalInspectionMode.current && ValueAnimator.areAnimatorsEnabled()
+    val animatorsEnabled = !LocalInspectionMode.current &&
+        (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || ValueAnimator.areAnimatorsEnabled())
     val pulseScale = if (animatorsEnabled) {
         val infiniteTransition = rememberInfiniteTransition(label = "search_pulse")
         infiniteTransition.animateFloat(

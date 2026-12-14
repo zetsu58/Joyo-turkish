@@ -85,7 +85,8 @@ enum class ConnectionQuality(val labelTr: String, val bitrateLabel: String) {
 
 enum class AudioOutputRoute(val labelTr: String) {
     SPEAKER("Hoparlör"),
-    EARPIECE("Kulaklık / Ahize")
+    EARPIECE("Kulaklık / Ahize"),
+    BLUETOOTH("Bluetooth Kulaklık")
 }
 
 data class PeerCandidate(
@@ -161,7 +162,9 @@ data class VoiceRoomSummary(
     val listenerCount: Int,
     val occupiedSeatsCount: Int,
     val isSimulatedRoom: Boolean,
-    val isActive: Boolean
+    val isActive: Boolean,
+    val rulesText: String = "Saygılı iletişim, taciz/hakaret yasağı ve +18 topluluk kuralları geçerlidir.",
+    val isRoomLocked: Boolean = false
 )
 
 data class VoiceRoomMessage(
@@ -321,7 +324,9 @@ enum class GiftType(
     COFFEE("Kahve ikramı", 15L, 12L, "☕"),
     MICROPHONE("Altın Mikrofon", 40L, 32L, "🎙️"),
     SPARK("Sohbet kıvılcımı", 60L, 48L, "✨"),
-    CROWN("Oda Tacı", 150L, 120L, "👑")
+    CROWN("Oda Tacı", 150L, 120L, "👑"),
+    GALAXY_JET("Galaksi Jeti", 350L, 280L, "🚀"),
+    DIAMOND_HEART("Elmas Kalp", 500L, 400L, "💎")
 }
 
 data class CoinPackage(
@@ -354,7 +359,9 @@ data class WalletTransaction(
     val type: String,
     val amount: Long,
     val description: String,
-    val createdAtMillis: Long
+    val createdAtMillis: Long,
+    val status: String = "COMPLETED",
+    val referenceCode: String? = null
 )
 
 data class UserSettingsPreferences(
@@ -366,5 +373,8 @@ data class UserSettingsPreferences(
     val blockScreenshotsInCall: Boolean = true,
     val autoSafetyModerationEnabled: Boolean = true,
     val biometricAppLockEnabled: Boolean = false,
-    val voiceNoiseSuppressionEnabled: Boolean = true
+    val voiceNoiseSuppressionEnabled: Boolean = true,
+    val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
+    val languageCode: String = "tr",
+    val soundEffectsEnabled: Boolean = true
 )

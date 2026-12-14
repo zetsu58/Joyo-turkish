@@ -4,23 +4,22 @@ import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.audio.VoiceAudioController
+import com.example.audio.VoiceSessionForegroundService
+import com.example.data.billing.BillingAvailability
+import com.example.data.billing.PlayBillingCoordinator
+import com.example.data.billing.PlayPurchaseOutcome
 import com.example.data.local.KarsimaDatabase
 import com.example.data.local.SessionDataStore
+import com.example.data.remote.BackendConnectionStatus
+import com.example.data.remote.NetworkClient
 import com.example.data.repository.JoyoFeatureRepository
-import com.example.data.remote.KarsimaApiClient
-import com.example.data.remote.KarsimaApiService
-import com.example.data.remote.CreateVoiceRoomRequestDto
-import com.example.data.remote.JoinVoiceRoomRequestDto
-import com.example.data.remote.VoiceRoomDto
-import com.example.data.remote.AuthResponseDto
-import com.example.domain.model.SessionTokens
-import io.livekit.android.LiveKit
-import io.livekit.android.room.Room
 import com.example.data.repository.SoMatchRepository
 import com.example.data.repository.VoiceAgencyRepository
 import com.example.domain.matching.NextSwipeDecision
 import com.example.domain.model.ActiveCallSession
 import com.example.domain.model.AgencySummary
+import com.example.domain.model.AgencyTierConfig
 import com.example.domain.model.AudioOutputRoute
 import com.example.domain.model.BiometricVerificationStatus
 import com.example.domain.model.CallMode
@@ -30,6 +29,8 @@ import com.example.domain.model.DiamondPayoutRequest
 import com.example.domain.model.DirectMessage
 import com.example.domain.model.FilterRelaxLevel
 import com.example.domain.model.FriendItem
+import com.example.domain.model.GiftHistoryEntry
+import com.example.domain.model.GiftLeaderboardRow
 import com.example.domain.model.GiftType
 import com.example.domain.model.HostApplicationItem
 import com.example.domain.model.HostSpecialty
@@ -48,13 +49,18 @@ import com.example.domain.model.MomentPostItem
 import com.example.domain.model.NotificationItem
 import com.example.domain.model.PkBattleMode
 import com.example.domain.model.PkDurationOption
+import com.example.domain.model.PkHistoryEntry
+import com.example.domain.model.PlayBillingProductSpec
 import com.example.domain.model.ReportItem
 import com.example.domain.model.ReportReason
 import com.example.domain.model.RoomAuditLogItem
+import com.example.domain.model.RoomAuthorityRole
 import com.example.domain.model.RoomEffectsSettings
 import com.example.domain.model.RoomMusicCatalog
+import com.example.domain.model.RoomParticipantInfo
 import com.example.domain.model.RoomPkState
 import com.example.domain.model.RoomSeatMode
+import com.example.domain.model.SpeakerRequestItem
 import com.example.domain.model.StoreCatalogItem
 import com.example.domain.model.UserEconomyProgress
 import com.example.domain.model.UserProfile
@@ -66,6 +72,7 @@ import com.example.domain.model.VoiceRoomSummary
 import com.example.domain.model.VoiceVibe
 import com.example.domain.model.WalletSummary
 import com.example.domain.model.WalletTransaction
+import com.example.domain.model.WeeklyHostBonusState
 import com.example.notifications.JoyoNotificationHelper
 import com.example.safety.SafetyModerator
 import com.example.security.BiometricAuthHelper
@@ -73,8 +80,6 @@ import com.example.security.VoiceprintRecorder
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -120,10 +125,13 @@ data class JoyoFeatureUiState(
     val lastVoiceRmsPeak: Float? = null,
     val moderationStats: ModerationStats? = null,
     val searchedUsers: List<UserProfile> = emptyList(),
+    val agencyTiers: List<AgencyTierConfig> = emptyList(),
+    val weeklyHostBonus: WeeklyHostBonusState = WeeklyHostBonusState(),
+    val backendStatus: BackendConnectionStatus = NetworkClient.getConnectionStatus(),
+    val billingAvailability: BillingAvailability = BillingAvailability.Blocked("Kontrol ediliyor"),
+    val isBluetoothAvailable: Boolean = false,
     val bannerMessage: String? = null,
-    val bannerIsError: Boolean = false,
-    val liveAudioConnected: Boolean = false,
-    val liveAudioMicEnabled: Boolean = false
+    val bannerIsError: Boolean = false
 )
 
 class JoyoViewModel(
@@ -131,18 +139,18 @@ class JoyoViewModel(
     private val voiceAgencyRepository: VoiceAgencyRepository,
     private val soMatchRepository: SoMatchRepository,
     private val currentUserId: String,
-    private val appContext: Context? = null,
-    private val sessionStore: SessionDataStore? = null,
-    private val remoteApi: KarsimaApiService? = null
+    private val appContext: Context? = null
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(JoyoFeatureUiState())
-    private var liveKitRoom: Room? = null
-    private var liveKitLocalRoomId: String? = null
-    private val remoteRoomIds = mutableMapOf<String, String>()
-    private val remoteRoomPins = mutableMapOf<String, String?>()
-    private val remoteRoomOwners = mutableSetOf<String>()
-    private val remoteVoiceRooms = MutableStateFlow<List<VoiceRoomDto>>(emptyList())
+    private val audioController: VoiceAudioController? = appContext?.let { VoiceAudioController(it) }
+
+    private val _uiState = MutableStateFlow(
+        JoyoFeatureUiState(
+            backendStatus = NetworkClient.getConnectionStatus(),
+            billingAvailability = repository.getPlayBillingAvailability(),
+            isBluetoothAvailable = audioController?.isBluetoothAudioAvailable() ?: false
+        )
+    )
     val uiState: StateFlow<JoyoFeatureUiState> = _uiState.asStateFlow()
 
     val settings: StateFlow<UserSettingsPreferences> = repository.settingsFlow
@@ -170,52 +178,8 @@ class JoyoViewModel(
     val transactions: StateFlow<List<WalletTransaction>> = repository.observeTransactions(currentUserId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
 
-    val voiceRooms: StateFlow<List<VoiceRoomSummary>> = combine(
-        voiceAgencyRepository.observeVoiceRooms(), remoteVoiceRooms
-    ) { localRooms, remoteRooms ->
-        val locallyMirroredRemoteIds = remoteRoomIds
-            .filter { (localId, remoteId) -> localId != remoteId }
-            .values
-            .toSet()
-        val local = localRooms
-        val remote = remoteRooms.filterNot { it.id in locallyMirroredRemoteIds }.map { room ->
-            VoiceRoomSummary(
-                id = room.id,
-                title = room.title,
-                topic = room.topic,
-                category = when (room.category) {
-                    "TANISMA" -> VoiceRoomCategory.TANISMA
-                    "MUZIK" -> VoiceRoomCategory.MUZIK
-                    "GAMING" -> VoiceRoomCategory.OYUN
-                    "GURBET" -> VoiceRoomCategory.GURBET
-                    else -> VoiceRoomCategory.SOHBET
-                },
-                hostId = room.hostId,
-                hostUsername = if (room.hostId == currentUserId) "Sen" else "Joyo yayıncısı",
-                agencyName = null,
-                roomLevel = 1,
-                seatCapacity = room.capacity,
-                isPasswordLocked = room.isLocked,
-                listenerCount = room.memberCount,
-                occupiedSeatsCount = 0,
-                isSimulatedRoom = false,
-                isActive = true
-            )
-        }
-        (local + remote).sortedByDescending { it.isActive }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
-
-    fun refreshRemoteVoiceRooms() {
-        viewModelScope.launch {
-            runCatching {
-                val api = remoteApi ?: return@runCatching
-                val response = api.listVoiceRooms(authorizationHeader())
-                if (response.isSuccessful) {
-                    remoteVoiceRooms.value = response.body()?.rooms.orEmpty()
-                }
-            }
-        }
-    }
+    val voiceRooms: StateFlow<List<VoiceRoomSummary>> = voiceAgencyRepository.observeVoiceRooms()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
 
     val followedRoomIds: StateFlow<List<String>> = voiceAgencyRepository.observeFollowedRoomIds(currentUserId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
@@ -260,6 +224,9 @@ class JoyoViewModel(
     val moderationAudit: StateFlow<List<ModerationAuditEntry>> = repository.observeModerationActions()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
 
+    val userGiftHistory: StateFlow<List<GiftHistoryEntry>> = repository.observeUserGiftHistory(currentUserId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+
     private var searchJob: Job? = null
     private var cooldownJob: Job? = null
     private var reconnectJob: Job? = null
@@ -270,12 +237,58 @@ class JoyoViewModel(
             repository.ensureLocalTestQueueSeeded()
             voiceAgencyRepository.ensureVoiceAndAgencySeeded()
             soMatchRepository.ensureSoMatchSeeded(currentUserId)
+            refreshAgencyAndBonusPolicy()
             settings.collect { prefs ->
                 _uiState.update { state ->
                     if (state.stage == MatchFlowStage.IDLE) {
                         state.copy(activeFilter = prefs.defaultFilter)
                     } else state
                 }
+            }
+        }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        stopAudioSessionIfIdle(forceRelease = true)
+    }
+
+    private fun startAudioSessionFor(title: String, subtitle: String, isMuted: Boolean) {
+        audioController?.startVoiceSession(_uiState.value.audioRoute)
+        audioController?.setMicrophoneMuted(isMuted)
+        _uiState.update {
+            it.copy(isBluetoothAvailable = audioController?.isBluetoothAudioAvailable() ?: false)
+        }
+        appContext?.let { ctx ->
+            VoiceSessionForegroundService.startForSession(ctx, title, subtitle)
+        }
+    }
+
+    private fun stopAudioSessionIfIdle(forceRelease: Boolean = false) {
+        val state = _uiState.value
+        val hasActiveAudio = !forceRelease && (
+            state.activeCall != null ||
+                state.activeVoiceRoomId != null ||
+                state.minimizedVoiceRoomId != null
+            )
+        if (!hasActiveAudio) {
+            audioController?.release()
+            appContext?.let { VoiceSessionForegroundService.stop(it) }
+        }
+    }
+
+    fun refreshAgencyAndBonusPolicy() {
+        viewModelScope.launch {
+            val tiers = voiceAgencyRepository.fetchAgencyTierPolicy()
+            val bonus = voiceAgencyRepository.fetchWeeklyHostBonusState(currentUserId)
+            _uiState.update {
+                it.copy(
+                    agencyTiers = tiers,
+                    weeklyHostBonus = bonus,
+                    backendStatus = NetworkClient.getConnectionStatus(),
+                    billingAvailability = repository.getPlayBillingAvailability(),
+                    isBluetoothAvailable = audioController?.isBluetoothAudioAvailable() ?: false
+                )
             }
         }
     }
@@ -379,11 +392,12 @@ class JoyoViewModel(
                     )
                     val session = result.getOrNull()
                     if (session != null) {
+                        val mutedInitially = entryMode == MatchEntryMode.YAZILI
                         _uiState.update {
                             it.copy(
                                 stage = MatchFlowStage.IN_CALL,
                                 activeCall = session,
-                                isMicMuted = entryMode == MatchEntryMode.YAZILI,
+                                isMicMuted = mutedInitially,
                                 connectionQuality = ConnectionQuality.EXCELLENT,
                                 reconnectSecondsLeft = null,
                                 inCallMessages = if (entryMode == MatchEntryMode.YAZILI) {
@@ -397,6 +411,13 @@ class JoyoViewModel(
                                         )
                                     )
                                 } else emptyList()
+                            )
+                        }
+                        if (!mutedInitially) {
+                            startAudioSessionFor(
+                                title = "Joyo Sesli Görüşme",
+                                subtitle = "@${session.peer.username} ile sesli görüşme devam ediyor",
+                                isMuted = false
                             )
                         }
                         return@launch
@@ -440,11 +461,20 @@ class JoyoViewModel(
             ).getOrNull()
             if (match != null) {
                 searchJob?.cancel()
+                val mutedInitially = _uiState.value.matchEntryMode == MatchEntryMode.YAZILI
                 _uiState.update {
                     it.copy(
                         stage = MatchFlowStage.IN_CALL,
                         activeCall = match,
+                        isMicMuted = mutedInitially,
                         inCallMessages = emptyList()
+                    )
+                }
+                if (!mutedInitially) {
+                    startAudioSessionFor(
+                        title = "Joyo Sesli Görüşme",
+                        subtitle = "@${match.peer.username} ile sesli görüşme devam ediyor",
+                        isMuted = false
                     )
                 }
             }
@@ -486,6 +516,7 @@ class JoyoViewModel(
                     lastCallEndReason = reason
                 )
             }
+            stopAudioSessionIfIdle()
         }
     }
 
@@ -501,17 +532,24 @@ class JoyoViewModel(
     }
 
     fun toggleMic() {
-        _uiState.update { it.copy(isMicMuted = !it.isMicMuted) }
+        _uiState.update {
+            val nextMuted = !it.isMicMuted
+            audioController?.setMicrophoneMuted(nextMuted)
+            it.copy(isMicMuted = nextMuted)
+        }
     }
 
     fun toggleAudioRoute() {
-        _uiState.update {
-            val next = if (it.audioRoute == AudioOutputRoute.SPEAKER) {
-                AudioOutputRoute.EARPIECE
-            } else {
-                AudioOutputRoute.SPEAKER
-            }
-            it.copy(audioRoute = next)
+        val routes = audioController?.availableRoutes()
+            ?: listOf(AudioOutputRoute.SPEAKER, AudioOutputRoute.EARPIECE)
+        _uiState.update { state ->
+            val currentIdx = routes.indexOf(state.audioRoute)
+            val next = routes[(currentIdx + 1) % routes.size]
+            audioController?.applyRoute(next)
+            state.copy(
+                audioRoute = next,
+                isBluetoothAvailable = audioController?.isBluetoothAudioAvailable() ?: false
+            )
         }
     }
 
@@ -552,6 +590,7 @@ class JoyoViewModel(
                     bannerIsError = true
                 )
             }
+            stopAudioSessionIfIdle()
         }
     }
 
@@ -595,6 +634,7 @@ class JoyoViewModel(
                         bannerIsError = true
                     )
                 }
+                stopAudioSessionIfIdle()
             }
         } else if (result.reasonTr != null) {
             _uiState.update { it.copy(safetyWarningBanner = result.reasonTr) }
@@ -605,28 +645,10 @@ class JoyoViewModel(
 
     fun enterVoiceRoom(roomId: String, enteredPin: String? = null) {
         viewModelScope.launch {
-            if (remoteVoiceRooms.value.any { it.id == roomId }) {
-                remoteRoomIds[roomId] = roomId
-                remoteRoomPins[roomId] = enteredPin
-                if (remoteVoiceRooms.value.firstOrNull { it.id == roomId }?.hostId == currentUserId) {
-                    remoteRoomOwners.add(roomId)
-                } else {
-                    remoteRoomOwners.remove(roomId)
-                }
-                soMatchRepository.advanceRoomOrMicMission(currentUserId, "daily_room5")
-                _uiState.update {
-                    it.copy(
-                        activeVoiceRoomId = roomId,
-                        minimizedVoiceRoomId = null,
-                        bannerMessage = "Odaya katılıyorsun. Canlı ses bağlantısı kuruluyor…",
-                        bannerIsError = false
-                    )
-                }
-                return@launch
-            }
             voiceAgencyRepository.verifyRoomEntry(roomId, enteredPin)
                 .onSuccess {
                     soMatchRepository.advanceRoomOrMicMission(currentUserId, "daily_room5")
+                    val roomTitle = voiceRooms.value.firstOrNull { it.id == roomId }?.title ?: "Sesli Oda"
                     val econ = economyProgress.value
                     val ghostNotice = if (econ.invisibleRoomEntry) {
                         "👻 Hayalet Modu (R5+) ile odaya sessiz giriş yaptın."
@@ -641,6 +663,11 @@ class JoyoViewModel(
                             bannerIsError = false
                         )
                     }
+                    startAudioSessionFor(
+                        title = roomTitle,
+                        subtitle = "Joyo canlı sesli oda oturumu açık",
+                        isMuted = true
+                    )
                 }
                 .onFailure { err ->
                     _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) }
@@ -669,32 +696,8 @@ class JoyoViewModel(
     }
 
     fun leaveVoiceRoom() {
-        val localRoomId = _uiState.value.activeVoiceRoomId
-        val remoteRoomId = localRoomId?.let { remoteRoomIds.remove(it) }
-        val shouldCloseRemote = localRoomId != null && remoteRoomOwners.remove(localRoomId)
-        localRoomId?.let { remoteRoomPins.remove(it) }
-        val room = liveKitRoom
-        liveKitRoom = null
-        liveKitLocalRoomId = null
-        room?.disconnect()
-        room?.release()
-        if (remoteRoomId != null) {
-            viewModelScope.launch {
-                runCatching {
-                    val api = remoteApi ?: return@runCatching
-                    val auth = authorizationHeader()
-                    if (shouldCloseRemote) api.closeVoiceRoom(auth, remoteRoomId)
-                    api.leaveVoiceRoom(auth, remoteRoomId)
-                    refreshRemoteVoiceRooms()
-                }
-            }
-        }
-        _uiState.update {
-            it.copy(
-                activeVoiceRoomId = null, minimizedVoiceRoomId = null,
-                liveAudioConnected = false, liveAudioMicEnabled = false
-            )
-        }
+        _uiState.update { it.copy(activeVoiceRoomId = null, minimizedVoiceRoomId = null) }
+        stopAudioSessionIfIdle()
     }
 
     fun toggleFollowRoom(roomId: String) {
@@ -716,6 +719,198 @@ class JoyoViewModel(
     fun observeRoomAuditLogs(roomId: String): Flow<List<RoomAuditLogItem>> =
         voiceAgencyRepository.observeRoomAuditLogs(roomId)
 
+    fun observeSpeakerRequests(roomId: String): Flow<List<SpeakerRequestItem>> =
+        voiceAgencyRepository.observeSpeakerRequests(roomId)
+
+    fun observeRoomMembers(roomId: String): Flow<List<RoomParticipantInfo>> =
+        voiceAgencyRepository.observeRoomMembers(roomId)
+
+    fun observePkHistory(roomId: String): Flow<List<PkHistoryEntry>> =
+        voiceAgencyRepository.observePkHistory(roomId)
+
+    fun observeRoomGiftHistory(roomId: String): Flow<List<GiftHistoryEntry>> =
+        voiceAgencyRepository.observeRoomGiftHistory(roomId)
+
+    fun observeRoomGiftLeaderboard(roomId: String): Flow<List<GiftLeaderboardRow>> =
+        voiceAgencyRepository.observeRoomGiftLeaderboard(roomId)
+
+    fun observeAgencyMembers(agencyId: String): Flow<List<UserProfile>> =
+        voiceAgencyRepository.observeAgencyMembers(agencyId)
+
+    fun requestToSpeak(roomId: String, desiredSeatIndex: Int? = null) {
+        viewModelScope.launch {
+            voiceAgencyRepository.requestToSpeak(roomId, currentUserId, desiredSeatIndex)
+                .onSuccess { msg ->
+                    _uiState.update { it.copy(bannerMessage = msg, bannerIsError = false) }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) }
+                }
+        }
+    }
+
+    fun reviewSpeakerRequest(roomId: String, requestId: String, approve: Boolean) {
+        viewModelScope.launch {
+            voiceAgencyRepository.reviewSpeakerRequest(roomId, currentUserId, requestId, approve)
+                .onSuccess { msg ->
+                    _uiState.update { it.copy(bannerMessage = msg, bannerIsError = false) }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) }
+                }
+        }
+    }
+
+    fun demoteSeatToListener(roomId: String, seatIndex: Int) {
+        viewModelScope.launch {
+            voiceAgencyRepository.demoteSeatToListener(roomId, currentUserId, seatIndex)
+                .onSuccess { msg ->
+                    _uiState.update { it.copy(bannerMessage = msg, bannerIsError = false) }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) }
+                }
+        }
+    }
+
+    fun setRoomMemberRole(roomId: String, targetUserId: String, targetUsername: String, role: RoomAuthorityRole) {
+        viewModelScope.launch {
+            voiceAgencyRepository.setRoomMemberRole(roomId, currentUserId, targetUserId, targetUsername, role)
+                .onSuccess { msg ->
+                    _uiState.update { it.copy(bannerMessage = msg, bannerIsError = false) }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) }
+                }
+        }
+    }
+
+    fun kickOrBanRoomMember(
+        roomId: String,
+        targetUserId: String,
+        targetUsername: String,
+        kickFromRoom: Boolean,
+        banFromChat: Boolean
+    ) {
+        viewModelScope.launch {
+            voiceAgencyRepository.kickOrBanMember(roomId, currentUserId, targetUserId, targetUsername, kickFromRoom, banFromChat)
+                .onSuccess { msg ->
+                    _uiState.update { it.copy(bannerMessage = msg, bannerIsError = false) }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) }
+                }
+        }
+    }
+
+    fun toggleRoomLock(roomId: String) {
+        viewModelScope.launch {
+            voiceAgencyRepository.toggleRoomLock(roomId, currentUserId)
+                .onSuccess { locked ->
+                    _uiState.update {
+                        it.copy(
+                            bannerMessage = if (locked) "Oda kilitlendi." else "Oda kilidi açıldı.",
+                            bannerIsError = false
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) }
+                }
+        }
+    }
+
+    fun updateRoomRules(roomId: String, rawRules: String) {
+        viewModelScope.launch {
+            voiceAgencyRepository.updateRoomRules(roomId, currentUserId, rawRules)
+                .onSuccess {
+                    _uiState.update { it.copy(bannerMessage = "Oda kuralları güncellendi.", bannerIsError = false) }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) }
+                }
+        }
+    }
+
+    fun closeVoiceRoom(roomId: String) {
+        viewModelScope.launch {
+            voiceAgencyRepository.closeVoiceRoom(roomId, currentUserId)
+                .onSuccess {
+                    leaveVoiceRoom()
+                    _uiState.update { it.copy(bannerMessage = "Sesli oda kapatıldı.", bannerIsError = false) }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) }
+                }
+        }
+    }
+
+    fun requestLiveKitAuthoritySync(roomId: String, role: RoomAuthorityRole) {
+        viewModelScope.launch {
+            voiceAgencyRepository.requestRoomAuthorityToken(roomId, role)
+                .onSuccess { tokenDto ->
+                    _uiState.update {
+                        it.copy(
+                            bannerMessage = "LiveKit yetkisi doğrulandı: ${tokenDto.grantedRole}",
+                            bannerIsError = false
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update {
+                        it.copy(
+                            bannerMessage = err.message ?: "LiveKit sunucu token'ı alınamadı.",
+                            bannerIsError = true
+                        )
+                    }
+                }
+        }
+    }
+
+    fun claimWeeklyHostBonus() {
+        viewModelScope.launch {
+            val periodId = _uiState.value.weeklyHostBonus.periodId
+            voiceAgencyRepository.claimWeeklyHostBonus(currentUserId, periodId)
+                .onSuccess { msg ->
+                    refreshAgencyAndBonusPolicy()
+                    _uiState.update { it.copy(bannerMessage = msg, bannerIsError = false) }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) }
+                }
+        }
+    }
+
+    fun requestPlayProductPurchase(product: PlayBillingProductSpec) {
+        viewModelScope.launch {
+            repository.requestPlayBillingPurchase(currentUserId, product)
+                .onSuccess { outcome ->
+                    val (msg, isErr) = when (outcome) {
+                        is PlayPurchaseOutcome.VerifiedAndApplied -> "Satın alma doğrulandı." to false
+                        is PlayPurchaseOutcome.PendingVerification -> outcome.messageTr to false
+                        is PlayPurchaseOutcome.BlockedOrUnavailable -> outcome.reasonTr to true
+                        is PlayPurchaseOutcome.DuplicateIgnored -> outcome.reasonTr to true
+                    }
+                    _uiState.update { it.copy(bannerMessage = msg, bannerIsError = isErr) }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) }
+                }
+        }
+    }
+
+    fun clearAppCache() {
+        val dir = appContext?.cacheDir
+        if (dir != null) {
+            runCatching {
+                dir.listFiles()?.forEach { it.deleteRecursively() }
+            }
+        }
+        _uiState.update {
+            it.copy(bannerMessage = "Uygulama önbelleği temizlendi.", bannerIsError = false)
+        }
+    }
+
     fun createVoiceRoom(
         title: String,
         topic: String,
@@ -724,168 +919,28 @@ class JoyoViewModel(
         passwordPin: String = ""
     ) {
         viewModelScope.launch {
-            var remoteRoomId: String? = null
-            var remoteRoomDto: VoiceRoomDto? = null
-            try {
-                val api = remoteApi
-                if (api != null) {
-                    val auth = authorizationHeader()
-                    val response = api.createVoiceRoom(
-                        auth,
-                        CreateVoiceRoomRequestDto(
-                            title = title.trim(),
-                            topic = topic.trim(),
-                            category = when (category) {
-                                VoiceRoomCategory.SOHBET -> "GENERAL"
-                                VoiceRoomCategory.TANISMA -> "TANISMA"
-                                VoiceRoomCategory.MUZIK -> "MUZIK"
-                                VoiceRoomCategory.OYUN -> "GAMING"
-                                VoiceRoomCategory.GURBET -> "GURBET"
-                            },
-                            capacity = if (biometricStatus.value.isFullyVerified) seatMode.seatCount else minOf(seatMode.seatCount, 12),
-                            pin = passwordPin.trim().takeIf { it.isNotEmpty() }
+            voiceAgencyRepository.createVoiceRoom(
+                hostId = currentUserId,
+                rawTitle = title,
+                rawTopic = topic,
+                category = category,
+                seatMode = seatMode,
+                rawPasswordPin = passwordPin
+            )
+                .onSuccess { roomId ->
+                    _uiState.update {
+                        it.copy(
+                            activeVoiceRoomId = roomId,
+                            minimizedVoiceRoomId = null,
+                            bannerMessage = "Sesli odan açıldı (${seatMode.seatCount} koltuk)! Sohbete başlayabilirsin.",
+                            bannerIsError = false
                         )
-                    )
-                    if (!response.isSuccessful) {
-                        throw IllegalStateException("Sunucu oda oluşturamadı (${response.code()}).")
-                    }
-                    remoteRoomDto = response.body()
-                        ?: throw IllegalStateException("Sunucu oda kimliği döndürmedi.")
-                    remoteRoomId = remoteRoomDto.id
-                }
-                val localRoomId = voiceAgencyRepository.createVoiceRoom(
-                    hostId = currentUserId,
-                    rawTitle = title,
-                    rawTopic = topic,
-                    category = category,
-                    seatMode = seatMode,
-                    rawPasswordPin = passwordPin
-                ).getOrThrow()
-                if (remoteRoomId != null) {
-                    remoteRoomIds[localRoomId] = remoteRoomId
-                    remoteRoomOwners.add(localRoomId)
-                    remoteRoomDto?.let { dto -> remoteVoiceRooms.update { listOf(dto) + it.filterNot { old -> old.id == dto.id } } }
-                }
-                _uiState.update {
-                    it.copy(
-                        activeVoiceRoomId = localRoomId,
-                        minimizedVoiceRoomId = null,
-                        bannerMessage = if (remoteRoomId != null)
-                            "Sesli odan açıldı. Canlı ses bağlantısı kuruluyor…"
-                        else "Yerel geliştirme odası açıldı. Canlı ses için API adresi gerekli.",
-                        bannerIsError = false
-                    )
-                }
-            } catch (error: Throwable) {
-                if (remoteRoomId != null) {
-                    runCatching {
-                        remoteApi?.closeVoiceRoom(authorizationHeader(), remoteRoomId!!)
                     }
                 }
-                _uiState.update {
-                    it.copy(
-                        bannerMessage = error.message ?: "Sesli oda açılamadı.",
-                        bannerIsError = true
-                    )
+                .onFailure { err ->
+                    _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) }
                 }
-            }
         }
-    }
-
-    private suspend fun authorizationHeader(): String {
-        val store = sessionStore ?: throw IllegalStateException("Oturum deposu hazır değil.")
-        val api = remoteApi ?: throw IllegalStateException("Joyo API adresi tanımlanmamış.")
-        val session = store.sessionFlow.first()
-        var accessToken = session.accessToken ?: throw IllegalStateException("Oturum bulunamadı.")
-        if (session.accessExpiresAtMillis <= System.currentTimeMillis() + 60_000L) {
-            val refresh = session.refreshToken ?: throw IllegalStateException("Oturum süresi doldu.")
-            val refreshed = api.refreshToken(
-                com.example.data.remote.RefreshTokenRequestDto(refresh, store.getOrCreateDeviceId())
-            )
-            if (!refreshed.isSuccessful) throw IllegalStateException("Oturum yenilenemedi. Yeniden giriş yap.")
-            val auth = refreshed.body() ?: throw IllegalStateException("Oturum yanıtı boş.")
-            store.saveSession(
-                SessionTokens(
-                    auth.userId, auth.accessToken, auth.refreshToken,
-                    auth.accessExpiresAtMillis, store.getOrCreateDeviceId()
-                )
-            )
-            accessToken = auth.accessToken
-        }
-        return "Bearer $accessToken"
-    }
-
-    fun connectLiveKitForActiveRoom() {
-        val localRoomId = _uiState.value.activeVoiceRoomId ?: return
-        val remoteRoomId = remoteRoomIds[localRoomId] ?: return
-        if (liveKitLocalRoomId == localRoomId && liveKitRoom != null) return
-        viewModelScope.launch {
-            try {
-                val context = appContext ?: throw IllegalStateException("Android context bulunamadı.")
-                val api = remoteApi ?: throw IllegalStateException("Joyo API bağlantısı yapılandırılmamış.")
-                val response = api.joinVoiceRoom(
-                    authorizationHeader(),
-                    remoteRoomId,
-                    JoinVoiceRoomRequestDto(pin = remoteRoomPins[localRoomId])
-                )
-                if (!response.isSuccessful) {
-                    val reason = runCatching { response.errorBody()?.string() }.getOrNull().orEmpty()
-                    val message = when {
-                        reason.contains("VOICE_MEDIA_NOT_CONFIGURED") -> "LiveKit sunucusu henüz yapılandırılmamış."
-                        reason.contains("ROOM_FULL") -> "Sesli oda dolu."
-                        else -> "Canlı ses odasına bağlanılamadı (${response.code()})."
-                    }
-                    throw IllegalStateException(message)
-                }
-                val join = response.body() ?: throw IllegalStateException("Canlı ses erişim bilgisi boş.")
-                liveKitRoom?.disconnect()
-                liveKitRoom?.release()
-                val room = LiveKit.create(context.applicationContext)
-                room.connect(join.liveKit.url, join.liveKit.token)
-                liveKitRoom = room
-                liveKitLocalRoomId = localRoomId
-                val seats = voiceAgencyRepository.observeRoomSeats(localRoomId).first()
-                val ownSeat = seats.firstOrNull { it.occupantId == currentUserId }
-                val shouldPublish = ownSeat != null && !ownSeat.isMuted
-                room.localParticipant.setMicrophoneEnabled(shouldPublish)
-                _uiState.update {
-                    it.copy(
-                        liveAudioConnected = true,
-                        liveAudioMicEnabled = shouldPublish,
-                        bannerMessage = "Canlı ses bağlantısı kuruldu.",
-                        bannerIsError = false
-                    )
-                }
-            } catch (error: Throwable) {
-                _uiState.update {
-                    it.copy(
-                        liveAudioConnected = false,
-                        liveAudioMicEnabled = false,
-                        bannerMessage = error.message ?: "Canlı ses bağlantısı kurulamadı.",
-                        bannerIsError = true
-                    )
-                }
-            }
-        }
-    }
-
-    fun notifyMicrophonePermissionDenied() {
-        _uiState.update {
-            it.copy(
-                bannerMessage = "Canlı ses için mikrofon izni vermen gerekiyor.",
-                bannerIsError = true
-            )
-        }
-    }
-
-    private suspend fun syncLiveKitMicrophone(localRoomId: String) {
-        val room = liveKitRoom ?: return
-        if (liveKitLocalRoomId != localRoomId) return
-        val seats = voiceAgencyRepository.observeRoomSeats(localRoomId).first()
-        val ownSeat = seats.firstOrNull { it.occupantId == currentUserId }
-        val enabled = ownSeat != null && !ownSeat.isMuted
-        room.localParticipant.setMicrophoneEnabled(enabled)
-        _uiState.update { it.copy(liveAudioMicEnabled = enabled) }
     }
 
     fun changeRoomSeatMode(roomId: String, targetMode: RoomSeatMode) {
@@ -993,7 +1048,6 @@ class JoyoViewModel(
             voiceAgencyRepository.takeOrLeaveSeat(roomId, seatIndex, currentUserId)
                 .onSuccess {
                     soMatchRepository.advanceRoomOrMicMission(currentUserId, "daily_mic")
-                    syncLiveKitMicrophone(roomId)
                 }
                 .onFailure { err ->
                     _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) }
@@ -1004,7 +1058,6 @@ class JoyoViewModel(
     fun toggleRoomSeatMute(roomId: String, seatIndex: Int) {
         viewModelScope.launch {
             voiceAgencyRepository.toggleSeatMute(roomId, seatIndex, currentUserId)
-            syncLiveKitMicrophone(roomId)
         }
     }
 
@@ -1016,7 +1069,21 @@ class JoyoViewModel(
 
     fun sendRoomMessage(roomId: String, senderUsername: String, rawText: String) {
         viewModelScope.launch {
-            voiceAgencyRepository.sendRoomMessage(roomId, senderUsername, rawText)
+            voiceAgencyRepository.sendRoomMessage(roomId, senderUsername, rawText, senderId = currentUserId)
+                .onFailure { err ->
+                    _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) }
+                }
+        }
+    }
+
+    fun sendRoomEmojiReaction(roomId: String, senderUsername: String, emoji: String) {
+        viewModelScope.launch {
+            voiceAgencyRepository.sendRoomMessage(
+                roomId = roomId,
+                senderUsername = senderUsername,
+                rawText = "$emoji tepki gönderdi",
+                senderId = currentUserId
+            )
         }
     }
 
@@ -1410,10 +1477,16 @@ class JoyoViewModel(
                         it.copy(
                             stage = MatchFlowStage.IN_CALL,
                             activeCall = session,
+                            isMicMuted = false,
                             activeChatPeer = null,
                             inCallMessages = emptyList()
                         )
                     }
+                    startAudioSessionFor(
+                        title = "Joyo Sesli Görüşme",
+                        subtitle = "@${session.peer.username} ile arkadaş araması",
+                        isMuted = false
+                    )
                 }
         }
     }
@@ -1557,14 +1630,6 @@ class JoyoViewModel(
         }
     }
 
-    override fun onCleared() {
-        liveKitRoom?.disconnect()
-        liveKitRoom?.release()
-        liveKitRoom = null
-        liveKitLocalRoomId = null
-        super.onCleared()
-    }
-
     class Factory(
         private val context: Context,
         private val currentUserId: String
@@ -1574,10 +1639,22 @@ class JoyoViewModel(
             val appContext = context.applicationContext
             val db = KarsimaDatabase.getInstance(appContext)
             val sessionStore = SessionDataStore(appContext)
-            val repo = JoyoFeatureRepository(db.accountDao(), db.featureDao(), sessionStore)
-            val voiceAgencyRepo = VoiceAgencyRepository(db.featureDao(), db)
-            val soMatchRepo = SoMatchRepository(db, db.featureDao(), db.accountDao())
-            return JoyoViewModel(repo, voiceAgencyRepo, soMatchRepo, currentUserId, appContext, sessionStore, KarsimaApiClient.createOrNull()) as T
+            val apiService = NetworkClient.createApiService(sessionStore)
+            val billingCoordinator = PlayBillingCoordinator(
+                featureDao = db.featureDao(),
+                apiService = apiService,
+                packageName = appContext.packageName
+            )
+            val repo = JoyoFeatureRepository(
+                accountDao = db.accountDao(),
+                featureDao = db.featureDao(),
+                sessionDataStore = sessionStore,
+                apiService = apiService,
+                playBillingCoordinator = billingCoordinator
+            )
+            val voiceAgencyRepo = VoiceAgencyRepository(db.featureDao(), db, apiService = apiService)
+            val soMatchRepo = SoMatchRepository(db, db.featureDao(), db.accountDao(), apiService = apiService)
+            return JoyoViewModel(repo, voiceAgencyRepo, soMatchRepo, currentUserId, appContext) as T
         }
     }
 }

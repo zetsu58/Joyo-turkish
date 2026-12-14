@@ -1,12 +1,17 @@
 package com.example.data.repository
 
+import com.example.data.billing.BillingAvailability
+import com.example.data.billing.PlayBillingCoordinator
+import com.example.data.billing.PlayPurchaseOutcome
 import com.example.data.local.AccountDao
 import com.example.data.local.BannedIdentifierEntity
 import com.example.data.local.BlockEntity
 import com.example.data.local.CallSessionEntity
+import com.example.data.local.ClaimedNonceEntity
 import com.example.data.local.DirectMessageEntity
 import com.example.data.local.FeatureDao
 import com.example.data.local.FriendshipEntity
+import com.example.data.local.GiftHistoryEntity
 import com.example.data.local.InterestEntity
 import com.example.data.local.ModerationActionEntity
 import com.example.data.local.NotificationEntity
@@ -18,6 +23,7 @@ import com.example.data.local.UserEntity
 import com.example.data.local.UserInterestCrossRef
 import com.example.data.local.UserWithInterests
 import com.example.data.local.WalletEntity
+import com.example.data.remote.KarsimaApiService
 import com.example.domain.matching.MatchingEngine
 import com.example.domain.matching.NextSwipeDecision
 import com.example.domain.matching.NextSwipeRateLimiter
@@ -31,6 +37,7 @@ import com.example.domain.model.FilterRelaxLevel
 import com.example.domain.model.FriendItem
 import com.example.domain.model.FriendshipStatus
 import com.example.domain.model.Gender
+import com.example.domain.model.GiftHistoryEntry
 import com.example.domain.model.GiftType
 import com.example.domain.model.HostStatus
 import com.example.domain.model.MatchFilter
@@ -39,9 +46,11 @@ import com.example.domain.model.ModerationAuditEntry
 import com.example.domain.model.ModerationStats
 import com.example.domain.model.NotificationItem
 import com.example.domain.model.PeerCandidate
+import com.example.domain.model.PlayBillingProductSpec
 import com.example.domain.model.ReportItem
 import com.example.domain.model.ReportReason
 import com.example.domain.model.ReportStatus
+import com.example.domain.model.TransactionStatus
 import com.example.domain.model.UserProfile
 import com.example.domain.model.UserSettingsPreferences
 import com.example.domain.model.VoiceIcebreakerCatalog
@@ -50,7 +59,6 @@ import com.example.domain.model.WalletSummary
 import com.example.domain.model.WalletTransaction
 import com.example.safety.SafetyModerator
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import java.util.UUID
 
@@ -61,6 +69,8 @@ class JoyoFeatureRepository(
     private val nextRateLimiter: NextSwipeRateLimiter = NextSwipeRateLimiter(),
     private val reportRateLimiter: SimpleRateLimiter = SimpleRateLimiter(maxAttempts = 8, windowMillis = 60_000L),
     private val messageRateLimiter: SimpleRateLimiter = SimpleRateLimiter(maxAttempts = 25, windowMillis = 60_000L),
+    private val apiService: KarsimaApiService? = null,
+    private val playBillingCoordinator: PlayBillingCoordinator? = null,
     private val clock: () -> Long = { System.currentTimeMillis() }
 ) {
     val settingsFlow: Flow<UserSettingsPreferences> = sessionDataStore.settingsFlow
@@ -193,7 +203,27 @@ class JoyoFeatureRepository(
                     type = it.type,
                     amount = it.amount,
                     description = it.description,
-                    createdAtMillis = it.createdAtMillis
+                    createdAtMillis = it.createdAtMillis,
+                    status = it.status,
+                    referenceCode = it.referenceCode
+                )
+            }
+        }
+
+    fun observeUserGiftHistory(userId: String): Flow<List<GiftHistoryEntry>> =
+        featureDao.observeUserGiftHistory(userId).map { list ->
+            list.map { row ->
+                GiftHistoryEntry(
+                    id = row.id,
+                    roomId = row.roomId,
+                    senderId = row.senderId,
+                    senderUsername = row.senderUsername,
+                    recipientId = row.recipientId,
+                    recipientUsername = row.recipientUsername,
+                    giftType = GiftType.entries.firstOrNull { it.name == row.giftName } ?: GiftType.COFFEE,
+                    coinCost = row.coinCost,
+                    diamondReward = row.diamondReward,
+                    createdAtMillis = row.createdAtMillis
                 )
             }
         }
@@ -768,26 +798,88 @@ class JoyoFeatureRepository(
 
     // --- Adım 7: Jeton, Hediye ve VIP ---
 
-    suspend fun purchaseCoinPackage(userId: String, pack: CoinPackage): Result<Long> = runCatching {
-        ensureWalletInitialized(userId)
-        val current = featureDao.getWallet(userId)!!
-        val now = clock()
-        val newBalance = current.coinBalance + pack.coins
-        featureDao.upsertWallet(current.copy(coinBalance = newBalance, updatedAtMillis = now))
-        featureDao.insertTransaction(
-            TransactionEntity(
-                id = UUID.randomUUID().toString(),
-                userId = userId,
-                type = "COIN_PACK_PURCHASE",
-                amount = pack.coins,
-                description = "${pack.title} paketi (${pack.priceDisplayTr})",
-                createdAtMillis = now
+    fun getPlayBillingAvailability(): BillingAvailability =
+        playBillingCoordinator?.checkBillingAvailability()
+            ?: BillingAvailability.Blocked(
+                "Google Play BillingClient SDK ve sunucu fiş doğrulama servisi (KARSIMA_API_BASE_URL) yapılandırılmadı."
             )
-        )
-        newBalance
+
+    suspend fun requestPlayBillingPurchase(
+        userId: String,
+        product: PlayBillingProductSpec
+    ): Result<PlayPurchaseOutcome> = runCatching {
+        val availability = getPlayBillingAvailability()
+        if (availability is BillingAvailability.Blocked) {
+            PlayPurchaseOutcome.BlockedOrUnavailable(availability.reasonTr)
+        } else {
+            PlayPurchaseOutcome.PendingVerification(
+                "${product.title} satın alma isteği Google Play Billing oturumuna yönlendirilmeye hazır."
+            )
+        }
     }
 
-    suspend fun sendGift(senderId: String, recipientId: String, gift: GiftType): Result<Long> = runCatching {
+    suspend fun verifyCompletedPlayPurchase(
+        userId: String,
+        productId: String,
+        purchaseToken: String,
+        orderId: String?
+    ): PlayPurchaseOutcome {
+        val coordinator = playBillingCoordinator
+            ?: return PlayPurchaseOutcome.BlockedOrUnavailable(
+                "Play Billing doğrulama koordinatörü başlatılmadı."
+            )
+        val outcome = coordinator.verifyAndAcknowledgePurchase(userId, productId, purchaseToken, orderId)
+        if (outcome is PlayPurchaseOutcome.VerifiedAndApplied) {
+            ensureWalletInitialized(userId)
+            val current = featureDao.getWallet(userId)!!
+            val now = clock()
+            val updatedCoins = outcome.newCoinBalance ?: current.coinBalance
+            val updatedVip = outcome.vipStatus?.isActive ?: current.isVip
+            val updatedVipExpires = outcome.vipStatus?.expiresAtMillis ?: current.vipExpiresAtMillis
+            featureDao.upsertWallet(
+                current.copy(
+                    coinBalance = updatedCoins,
+                    isVip = updatedVip,
+                    vipExpiresAtMillis = updatedVipExpires,
+                    updatedAtMillis = now
+                )
+            )
+            featureDao.insertTransaction(
+                TransactionEntity(
+                    id = outcome.transactionId,
+                    userId = userId,
+                    type = if (outcome.vipStatus != null) "PLAY_VIP_PURCHASE" else "COIN_PACK_RECHARGE",
+                    amount = (updatedCoins - current.coinBalance),
+                    description = "Google Play doğrulamalı satın alma ($productId)",
+                    status = TransactionStatus.COMPLETED.name,
+                    referenceCode = orderId ?: outcome.transactionId.take(10).uppercase(),
+                    createdAtMillis = now
+                )
+            )
+        }
+        return outcome
+    }
+
+    suspend fun purchaseCoinPackage(userId: String, pack: CoinPackage): Result<Long> = runCatching {
+        // Gerçek para ile jeton yüklemede asla sahte bakiye eklenmez; Play Billing + backend fiş doğrulaması zorunludur.
+        when (val availability = getPlayBillingAvailability()) {
+            is BillingAvailability.Blocked -> throw IllegalStateException(availability.reasonTr)
+            BillingAvailability.Ready -> throw IllegalStateException(
+                "${pack.title} için Google Play Billing ödeme penceresi ve sunucu doğrulaması gereklidir."
+            )
+        }
+    }
+
+    suspend fun sendGift(
+        senderId: String,
+        recipientId: String,
+        gift: GiftType,
+        idempotencyKey: String = UUID.randomUUID().toString()
+    ): Result<Long> = runCatching {
+        val nonceKey = "gift_1v1:$idempotencyKey"
+        if (featureDao.getClaimedNonce(nonceKey) != null) {
+            throw IllegalStateException("Bu hediye isteği zaten işlendi (yinelenen gönderim engellendi).")
+        }
         ensureWalletInitialized(senderId)
         ensureWalletInitialized(recipientId)
         val senderWallet = featureDao.getWallet(senderId)!!
@@ -795,11 +887,16 @@ class JoyoFeatureRepository(
             throw IllegalStateException("Yetersiz jeton bakiyesi. ${gift.coinCost} jeton gerekli.")
         }
         val recipientWallet = featureDao.getWallet(recipientId)!!
+        val senderName = featureDao.getUserById(senderId)?.username ?: "kullanıcı"
+        val recipientName = featureDao.getUserById(recipientId)?.username ?: "yayıncı"
         val now = clock()
         val updatedSenderBalance = senderWallet.coinBalance - gift.coinCost
         val updatedRecipientBalance = recipientWallet.coinBalance + gift.coinCost
         val updatedRecipientDiamonds = recipientWallet.diamondBalance + gift.diamondReward
 
+        featureDao.insertClaimedNonce(
+            ClaimedNonceEntity(nonceKey = nonceKey, userId = senderId, purpose = "GIFT_1V1", createdAtMillis = now)
+        )
         featureDao.upsertWallet(senderWallet.copy(coinBalance = updatedSenderBalance, updatedAtMillis = now))
         featureDao.upsertWallet(
             recipientWallet.copy(
@@ -816,6 +913,7 @@ class JoyoFeatureRepository(
             }
         }
 
+        val txRef = "GFT-${UUID.randomUUID().toString().take(8).uppercase()}"
         featureDao.insertTransaction(
             TransactionEntity(
                 id = UUID.randomUUID().toString(),
@@ -824,6 +922,8 @@ class JoyoFeatureRepository(
                 type = "GIFT_SENT",
                 amount = -gift.coinCost,
                 description = "${gift.emoji} ${gift.labelTr} hediyesi gönderildi",
+                status = TransactionStatus.COMPLETED.name,
+                referenceCode = txRef,
                 createdAtMillis = now
             )
         )
@@ -835,6 +935,22 @@ class JoyoFeatureRepository(
                 type = "GIFT_RECEIVED",
                 amount = gift.diamondReward,
                 description = "${gift.emoji} ${gift.labelTr} hediyesinden +${gift.diamondReward} Elmas",
+                status = TransactionStatus.COMPLETED.name,
+                referenceCode = txRef,
+                createdAtMillis = now
+            )
+        )
+        featureDao.insertGiftHistory(
+            GiftHistoryEntity(
+                id = UUID.randomUUID().toString(),
+                roomId = null,
+                senderId = senderId,
+                senderUsername = senderName,
+                recipientId = recipientId,
+                recipientUsername = recipientName,
+                giftName = gift.name,
+                coinCost = gift.coinCost,
+                diamondReward = gift.diamondReward,
                 createdAtMillis = now
             )
         )
@@ -876,7 +992,9 @@ class JoyoFeatureRepository(
                 userId = userId,
                 type = "VIP_UPGRADE",
                 amount = -CoinCatalog.VIP_MONTHLY_COST_COINS,
-                description = "30 günlük VIP üyelik (gelişmiş sesli filtreler ve öncelik)",
+                description = "30 günlük VIP üyelik (cüzdan jeton bakiyesi)",
+                status = TransactionStatus.COMPLETED.name,
+                referenceCode = "VIP-${UUID.randomUUID().toString().take(8).uppercase()}",
                 createdAtMillis = now
             )
         )

@@ -26,12 +26,17 @@ import androidx.compose.material.icons.outlined.AddBusiness
 import androidx.compose.material.icons.outlined.BusinessCenter
 import androidx.compose.material.icons.outlined.Diamond
 import androidx.compose.material.icons.outlined.Fingerprint
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
@@ -55,6 +60,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import com.example.domain.model.AgencySummary
+import com.example.domain.model.AgencyTierConfig
 import com.example.domain.model.CoinCatalog
 import com.example.domain.model.DiamondPayoutRequest
 import com.example.domain.model.HostApplicationItem
@@ -62,6 +68,7 @@ import com.example.domain.model.HostSpecialty
 import com.example.domain.model.HostStatus
 import com.example.domain.model.UserProfile
 import com.example.domain.model.WalletSummary
+import com.example.domain.model.WeeklyHostBonusState
 import com.example.security.BiometricAuthHelper
 import com.example.ui.components.KarsimaInfoCallout
 import com.example.ui.components.KarsimaMessageBanner
@@ -73,7 +80,8 @@ import com.example.ui.theme.KarsimaSuccessContainer
 private enum class AgencyTab(val label: String) {
     DIRECTORY("Ajansa Katıl"),
     CREATE("Ajans Kur"),
-    DASHBOARD("Yayıncı & Kazanç")
+    DASHBOARD("Yayıncı & Kazanç"),
+    WEEKLY_BONUS("Haftalık Bonus")
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -92,7 +100,12 @@ fun AgencyHubScreen(
     onReviewApplication: (String, Boolean, String) -> Unit,
     onRequestPayout: (String, Long, Boolean) -> Unit,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    agencyTiers: List<AgencyTierConfig> = emptyList(),
+    weeklyHostBonus: WeeklyHostBonusState = WeeklyHostBonusState(),
+    agencyMembers: List<UserProfile> = emptyList(),
+    onClaimWeeklyBonus: () -> Unit = {},
+    onRefreshPolicy: () -> Unit = {}
 ) {
     BackHandler(onBack = onBack)
     var selectedTab by rememberSaveable { mutableStateOf(AgencyTab.DIRECTORY) }
@@ -565,11 +578,233 @@ fun AgencyHubScreen(
                             }
                         }
 
+                        if (agencyTiers.isNotEmpty()) {
+                            item {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.surface,
+                                    shape = RoundedCornerShape(16.dp),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(16.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text("Ajans Katman Politikası (S – N)", style = MaterialTheme.typography.titleMedium)
+                                            IconButton(onClick = onRefreshPolicy, modifier = Modifier.size(36.dp)) {
+                                                Icon(Icons.Outlined.Refresh, contentDescription = "Yenile")
+                                            }
+                                        }
+                                        agencyTiers.forEach { tier ->
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(tier.grade.labelTr, style = MaterialTheme.typography.labelLarge)
+                                                Text(
+                                                    text = if (tier.isServerConfigured && tier.commissionPercent != null) {
+                                                        "%${tier.commissionPercent} pay • Min ${tier.minWeeklyDiamonds ?: 0} Elmas"
+                                                    } else {
+                                                        "Sunucu Politikası Bekleniyor"
+                                                    },
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = if (tier.isServerConfigured) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if (agencyMembers.isNotEmpty()) {
+                            item {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(Icons.Outlined.Groups, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                                    Text("Ajans Üye Kadrosu (${agencyMembers.size})", style = MaterialTheme.typography.titleMedium)
+                                }
+                            }
+                            items(agencyMembers, key = { it.id }) { member ->
+                                Surface(
+                                    color = MaterialTheme.colorScheme.surface,
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(12.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column {
+                                            Text("@${member.username}", style = MaterialTheme.typography.titleSmall)
+                                            Text(
+                                                text = "${member.city} • ${member.hostStatus.labelTr}",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        if (member.biometricVerified) {
+                                            Icon(
+                                                imageVector = Icons.Outlined.Verified,
+                                                contentDescription = "Biyometrik onaylı",
+                                                tint = KarsimaSuccess,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
                         item {
                             KarsimaInfoCallout(
                                 title = "Gelir paylaşımı ve Play Store uyumu",
                                 body = "Sanal jeton alımları üretimde Google Play Billing üzerinden işlenir. Yayıncı Elmas çekimleri için vergi, KYC ve ajans sözleşmesi süreçleri sunucu tarafında doğrulanır."
                             )
+                        }
+                    }
+
+                    AgencyTab.WEEKLY_BONUS -> {
+                        item {
+                            Surface(
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                                shape = RoundedCornerShape(16.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(weeklyHostBonus.periodLabel, style = MaterialTheme.typography.titleMedium)
+                                        Text(
+                                            text = "Tavan: %${weeklyHostBonus.maxBonusPercent} • ${weeklyHostBonus.expectedThresholdsCount} Eşik",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                    Text(
+                                        text = "Haftalık Elmas Kazancı: ${weeklyHostBonus.currentWeekDiamonds} Elmas",
+                                        style = MaterialTheme.typography.headlineSmall
+                                    )
+                                    Text(
+                                        text = "Talep Edilebilir Bonus: ${weeklyHostBonus.claimableBonusDiamonds} Elmas",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = if (weeklyHostBonus.claimableBonusDiamonds > 0L) KarsimaSuccess else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        KarsimaPrimaryButton(
+                                            text = "Haftalık Bonus Talep Et",
+                                            enabled = weeklyHostBonus.isServerConfigured && weeklyHostBonus.claimableBonusDiamonds > 0L,
+                                            onClick = onClaimWeeklyBonus,
+                                            modifier = Modifier.weight(1f),
+                                            testTag = "agency_claim_weekly_bonus_button"
+                                        )
+                                        OutlinedButton(
+                                            onClick = onRefreshPolicy,
+                                            modifier = Modifier.heightIn(min = 52.dp)
+                                        ) {
+                                            Icon(Icons.Outlined.Refresh, contentDescription = "Yenile")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if (!weeklyHostBonus.isServerConfigured || weeklyHostBonus.thresholds.isEmpty()) {
+                            item {
+                                KarsimaInfoCallout(
+                                    title = "Sunucu Bonus Tablosu Bekleniyor",
+                                    body = weeklyHostBonus.serverNoticeTr
+                                )
+                            }
+                        } else {
+                            item {
+                                Text("Haftalık Elmas Eşikleri (${weeklyHostBonus.thresholds.size})", style = MaterialTheme.typography.titleMedium)
+                            }
+                            items(weeklyHostBonus.thresholds, key = { it.stepIndex }) { threshold ->
+                                val target = threshold.requiredDiamonds ?: 1L
+                                val ratio = (weeklyHostBonus.currentWeekDiamonds.toFloat() / target.coerceAtLeast(1L).toFloat()).coerceIn(0f, 1f)
+                                Surface(
+                                    color = if (threshold.isReached) KarsimaSuccessContainer else MaterialTheme.colorScheme.surface,
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text("Kademe ${threshold.stepIndex} • Hedef: ${threshold.requiredDiamonds ?: "Sunucu"} Elmas", style = MaterialTheme.typography.titleSmall)
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                if (threshold.isReached) {
+                                                    Icon(Icons.Outlined.CheckCircle, contentDescription = null, tint = KarsimaSuccess, modifier = Modifier.size(16.dp))
+                                                }
+                                                Text(
+                                                    text = threshold.rewardDiamondsOrPercent ?: "-",
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    color = MaterialTheme.colorScheme.primary
+                                                )
+                                            }
+                                        }
+                                        LinearProgressIndicator(
+                                            progress = { ratio },
+                                            modifier = Modifier.fillMaxWidth().height(6.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        if (weeklyHostBonus.history.isNotEmpty()) {
+                            item { Text("Önceki Haftalık Bonus Kayıtları", style = MaterialTheme.typography.titleMedium) }
+                            items(weeklyHostBonus.history, key = { it.id }) { item ->
+                                Surface(
+                                    color = MaterialTheme.colorScheme.surface,
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(12.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column {
+                                            Text(item.periodLabel, style = MaterialTheme.typography.titleSmall)
+                                            Text("Kazanılan: ${item.earnedDiamonds} Elmas", style = MaterialTheme.typography.bodySmall)
+                                        }
+                                        Text(
+                                            text = "+${item.bonusDiamonds} Elmas (${item.status.labelTr})",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = KarsimaSuccess
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }

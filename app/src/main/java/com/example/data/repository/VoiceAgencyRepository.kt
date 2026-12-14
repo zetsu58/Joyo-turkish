@@ -3,36 +3,61 @@ package com.example.data.repository
 import androidx.room.withTransaction
 import com.example.data.local.AgencyEntity
 import com.example.data.local.BiometricProfileEntity
+import com.example.data.local.ClaimedNonceEntity
 import com.example.data.local.DiamondPayoutEntity
 import com.example.data.local.FeatureDao
+import com.example.data.local.GiftHistoryEntity
 import com.example.data.local.HostApplicationEntity
 import com.example.data.local.KarsimaDatabase
 import com.example.data.local.NotificationEntity
+import com.example.data.local.PkHistoryEntity
 import com.example.data.local.RoomAuditLogEntity
 import com.example.data.local.RoomFollowEntity
+import com.example.data.local.RoomMemberStateEntity
 import com.example.data.local.RoomPkEntity
+import com.example.data.local.SpeakerRequestEntity
 import com.example.data.local.TransactionEntity
 import com.example.data.local.VoiceRoomEntity
 import com.example.data.local.VoiceRoomMessageEntity
 import com.example.data.local.VoiceRoomSeatEntity
 import com.example.data.local.WalletEntity
+import com.example.data.remote.BackendUnavailableException
+import com.example.data.remote.ClaimNonceRequestDto
+import com.example.data.remote.KarsimaApiService
+import com.example.data.remote.RoomLiveKitTokenRequestDto
+import com.example.data.remote.RoomLiveKitTokenResponseDto
+import com.example.data.remote.SeatAuthorityActionRequestDto
+import com.example.domain.model.AccountStatus
 import com.example.domain.model.AgencySummary
+import com.example.domain.model.AgencyTierConfig
+import com.example.domain.model.AgencyTierGrade
 import com.example.domain.model.BiometricVerificationStatus
 import com.example.domain.model.CoinCatalog
 import com.example.domain.model.DiamondPayoutRequest
+import com.example.domain.model.Gender
+import com.example.domain.model.GiftHistoryEntry
+import com.example.domain.model.GiftLeaderboardRow
 import com.example.domain.model.GiftType
 import com.example.domain.model.HostApplicationItem
 import com.example.domain.model.HostSpecialty
 import com.example.domain.model.HostStatus
 import com.example.domain.model.PkBattleMode
 import com.example.domain.model.PkDurationOption
+import com.example.domain.model.PkHistoryEntry
 import com.example.domain.model.RoomAuditLogItem
+import com.example.domain.model.RoomAuthorityRole
+import com.example.domain.model.RoomParticipantInfo
 import com.example.domain.model.RoomPkState
 import com.example.domain.model.RoomSeatMode
+import com.example.domain.model.SpeakerRequestItem
+import com.example.domain.model.TransactionStatus
+import com.example.domain.model.UserProfile
 import com.example.domain.model.VoiceRoomCategory
 import com.example.domain.model.VoiceRoomMessage
 import com.example.domain.model.VoiceRoomSeat
 import com.example.domain.model.VoiceRoomSummary
+import com.example.domain.model.WeeklyBonusThresholdConfig
+import com.example.domain.model.WeeklyHostBonusState
 import com.example.safety.SafetyModerator
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -41,6 +66,7 @@ import java.util.UUID
 class VoiceAgencyRepository(
     private val featureDao: FeatureDao,
     private val database: KarsimaDatabase? = null,
+    private val apiService: KarsimaApiService? = null,
     private val clock: () -> Long = { System.currentTimeMillis() }
 ) {
     suspend fun ensureVoiceAndAgencySeeded() {
@@ -466,10 +492,15 @@ class VoiceAgencyRepository(
         userId: String,
         ibanOrAccount: String,
         diamondsAmount: Long,
-        biometricConfirmed: Boolean
+        biometricConfirmed: Boolean,
+        idempotencyKey: String = UUID.randomUUID().toString()
     ): Result<DiamondPayoutRequest> = runCatching {
         if (!biometricConfirmed) {
             throw SecurityException("Ödeme talebi için biyometrik onay gereklidir.")
+        }
+        val nonceKey = "payout:$userId:$idempotencyKey"
+        if (featureDao.getClaimedNonce(nonceKey) != null) {
+            throw IllegalStateException("Bu ödeme talebi zaten iletildi (yinelenen işlem engellendi).")
         }
         val user = featureDao.getUserById(userId)
             ?: throw IllegalStateException("Kullanıcı bulunamadı.")
@@ -495,23 +526,31 @@ class VoiceAgencyRepository(
         val agencyShare = (diamondsAmount * commissionPercent) / 100L
         val netDiamonds = diamondsAmount - agencyShare
         val now = clock()
+        val txRef = "PAY-${UUID.randomUUID().toString().take(8).uppercase()}"
 
-        featureDao.upsertWallet(
-            wallet.copy(
-                diamondBalance = wallet.diamondBalance - diamondsAmount,
-                updatedAtMillis = now
+        runInTx {
+            featureDao.insertClaimedNonce(
+                ClaimedNonceEntity(nonceKey = nonceKey, userId = userId, purpose = "DIAMOND_PAYOUT", createdAtMillis = now)
             )
-        )
-        featureDao.insertTransaction(
-            TransactionEntity(
-                id = UUID.randomUUID().toString(),
-                userId = userId,
-                type = "DIAMOND_PAYOUT",
-                amount = -diamondsAmount,
-                description = "Elmas ödeme talebi (Net $netDiamonds Elmas, Ajans payı $agencyShare)",
-                createdAtMillis = now
+            featureDao.upsertWallet(
+                wallet.copy(
+                    diamondBalance = wallet.diamondBalance - diamondsAmount,
+                    updatedAtMillis = now
+                )
             )
-        )
+            featureDao.insertTransaction(
+                TransactionEntity(
+                    id = UUID.randomUUID().toString(),
+                    userId = userId,
+                    type = "DIAMOND_PAYOUT",
+                    amount = -diamondsAmount,
+                    description = "Elmas ödeme talebi (Net $netDiamonds Elmas, Ajans payı $agencyShare)",
+                    status = TransactionStatus.PENDING.name,
+                    referenceCode = txRef,
+                    createdAtMillis = now
+                )
+            )
+        }
         val payout = DiamondPayoutEntity(
             id = UUID.randomUUID().toString(),
             userId = userId,
@@ -563,7 +602,9 @@ class VoiceAgencyRepository(
                     listenerCount = room.listenerCount,
                     occupiedSeatsCount = occupied,
                     isSimulatedRoom = room.isSimulatedRoom,
-                    isActive = room.isActive
+                    isActive = room.isActive,
+                    rulesText = room.rulesText,
+                    isRoomLocked = room.isRoomLocked
                 )
             }
         }
@@ -830,6 +871,18 @@ class VoiceAgencyRepository(
         val now = clock()
         runInTx {
             featureDao.upsertRoomPk(pk.copy(isActive = false))
+            featureDao.insertPkHistory(
+                PkHistoryEntity(
+                    id = UUID.randomUUID().toString(),
+                    roomId = roomId,
+                    mode = pk.mode,
+                    durationLabel = pk.durationLabel,
+                    redScore = pk.redScore,
+                    blueScore = pk.blueScore,
+                    winnerSummaryTr = winnerText,
+                    endedAtMillis = now
+                )
+            )
             featureDao.insertRoomMessage(
                 VoiceRoomMessageEntity(
                     id = UUID.randomUUID().toString(),
@@ -925,8 +978,14 @@ class VoiceAgencyRepository(
         seatIndex: Int,
         userId: String
     ): Result<Unit> = runCatching {
+        val room = featureDao.getVoiceRoomById(roomId)
+            ?: throw IllegalStateException("Oda bulunamadı.")
         val user = featureDao.getUserById(userId)
             ?: throw IllegalStateException("Kullanıcı bulunamadı.")
+        val memberState = featureDao.getRoomMemberState(roomId, userId)
+        if (memberState?.isKicked == true) {
+            throw IllegalStateException("Bu odadan çıkarıldığınız için koltuğa oturamazsınız.")
+        }
         val seats = featureDao.getRoomSeats(roomId)
         val targetSeat = seats.firstOrNull { it.seatIndex == seatIndex }
             ?: throw IllegalStateException("Koltuk bulunamadı.")
@@ -945,6 +1004,9 @@ class VoiceAgencyRepository(
             return@runCatching
         }
 
+        if (room.isRoomLocked && room.hostId != userId && memberState?.role != RoomAuthorityRole.MODERATOR.name) {
+            throw IllegalStateException("Oda şu an kilitli; koltuğa oturmak için mikrofon isteği göndermelisiniz.")
+        }
         if (targetSeat.isLocked) {
             throw IllegalStateException("Bu mikrofon koltuğu oda sahibi tarafından kilitli.")
         }
@@ -979,14 +1041,16 @@ class VoiceAgencyRepository(
     suspend fun toggleSeatMute(roomId: String, seatIndex: Int, actorId: String) {
         val room = featureDao.getVoiceRoomById(roomId) ?: return
         val seat = featureDao.getRoomSeats(roomId).firstOrNull { it.seatIndex == seatIndex } ?: return
-        if (seat.occupantId == actorId || room.hostId == actorId) {
+        val isMod = featureDao.getRoomMemberState(roomId, actorId)?.role == RoomAuthorityRole.MODERATOR.name
+        if (seat.occupantId == actorId || room.hostId == actorId || isMod) {
             featureDao.upsertRoomSeat(seat.copy(isMuted = !seat.isMuted))
         }
     }
 
     suspend fun toggleSeatLock(roomId: String, seatIndex: Int, actorId: String) {
         val room = featureDao.getVoiceRoomById(roomId) ?: return
-        if (room.hostId != actorId || seatIndex == 0) return
+        val isMod = featureDao.getRoomMemberState(roomId, actorId)?.role == RoomAuthorityRole.MODERATOR.name
+        if ((room.hostId != actorId && !isMod) || seatIndex == 0) return
         val seat = featureDao.getRoomSeats(roomId).firstOrNull { it.seatIndex == seatIndex } ?: return
         val nextLocked = !seat.isLocked
         featureDao.upsertRoomSeat(seat.copy(isLocked = nextLocked))
@@ -1002,7 +1066,21 @@ class VoiceAgencyRepository(
         )
     }
 
-    suspend fun sendRoomMessage(roomId: String, senderUsername: String, rawText: String): Result<Unit> = runCatching {
+    suspend fun sendRoomMessage(
+        roomId: String,
+        senderUsername: String,
+        rawText: String,
+        senderId: String? = null
+    ): Result<Unit> = runCatching {
+        if (!senderId.isNullOrBlank()) {
+            val state = featureDao.getRoomMemberState(roomId, senderId)
+            if (state?.isKicked == true) {
+                throw IllegalStateException("Odadan çıkarıldığınız için mesaj gönderemezsiniz.")
+            }
+            if (state?.isBannedFromChat == true) {
+                throw IllegalStateException("Bu odada sohbet yetkiniz kısıtlanmıştır.")
+            }
+        }
         val clean = SafetyModerator.sanitizePlainText(rawText, 300)
         if (clean.isEmpty()) return@runCatching
         featureDao.insertRoomMessage(
@@ -1023,9 +1101,14 @@ class VoiceAgencyRepository(
         senderUsername: String,
         recipientId: String,
         recipientUsername: String,
-        gift: GiftType
+        gift: GiftType,
+        idempotencyKey: String = UUID.randomUUID().toString()
     ): Result<Long> = runCatching {
         runInTx {
+            val nonceKey = "gift_room:$idempotencyKey"
+            if (featureDao.getClaimedNonce(nonceKey) != null) {
+                throw IllegalStateException("Bu oda hediyesi zaten gönderildi (yinelenen işlem engellendi).")
+            }
             val senderWallet = featureDao.getWallet(senderId)
                 ?: WalletEntity(userId = senderId, coinBalance = 100L, updatedAtMillis = clock()).also {
                     featureDao.upsertWallet(it)
@@ -1040,7 +1123,11 @@ class VoiceAgencyRepository(
             val now = clock()
             val updatedSenderCoins = senderWallet.coinBalance - gift.coinCost
             val updatedRecipientDiamonds = recipientWallet.diamondBalance + gift.diamondReward
+            val txRef = "RGFT-${UUID.randomUUID().toString().take(8).uppercase()}"
 
+            featureDao.insertClaimedNonce(
+                ClaimedNonceEntity(nonceKey = nonceKey, userId = senderId, purpose = "GIFT_ROOM", createdAtMillis = now)
+            )
             featureDao.upsertWallet(senderWallet.copy(coinBalance = updatedSenderCoins, updatedAtMillis = now))
             featureDao.upsertWallet(
                 recipientWallet.copy(
@@ -1079,6 +1166,8 @@ class VoiceAgencyRepository(
                     type = "ROOM_GIFT_SENT",
                     amount = -gift.coinCost,
                     description = "Odada @$recipientUsername yayıncısına ${gift.emoji} ${gift.labelTr}",
+                    status = TransactionStatus.COMPLETED.name,
+                    referenceCode = txRef,
                     createdAtMillis = now
                 )
             )
@@ -1090,6 +1179,22 @@ class VoiceAgencyRepository(
                     type = "ROOM_GIFT_DIAMONDS",
                     amount = gift.diamondReward,
                     description = "Odada @$senderUsername hediyesinden +${gift.diamondReward} Elmas",
+                    status = TransactionStatus.COMPLETED.name,
+                    referenceCode = txRef,
+                    createdAtMillis = now
+                )
+            )
+            featureDao.insertGiftHistory(
+                GiftHistoryEntity(
+                    id = UUID.randomUUID().toString(),
+                    roomId = roomId,
+                    senderId = senderId,
+                    senderUsername = senderUsername,
+                    recipientId = recipientId,
+                    recipientUsername = recipientUsername,
+                    giftName = gift.name,
+                    coinCost = gift.coinCost,
+                    diamondReward = gift.diamondReward,
                     createdAtMillis = now
                 )
             )
@@ -1105,5 +1210,568 @@ class VoiceAgencyRepository(
             )
             updatedSenderCoins
         }
+    }
+
+    // --- LiveKit Oda Yetkilendirme Sözleşmesi, Konuşmacı İstekleri, Moderatör & PK/Hediye Geçmişi ---
+
+    suspend fun requestRoomAuthorityToken(
+        roomId: String,
+        requestedRole: RoomAuthorityRole
+    ): Result<RoomLiveKitTokenResponseDto> = runCatching {
+        val service = apiService ?: throw BackendUnavailableException(
+            "Sunucu adresi (KARSIMA_API_BASE_URL) tanımlanmadığı için LiveKit ses yayın token'ı üretilemiyor. Yayın yetkisi yalnızca sunucu tarafından verilir."
+        )
+        val resp = service.requestRoomToken(
+            roomId = roomId,
+            body = RoomLiveKitTokenRequestDto(roomId = roomId, requestedRole = requestedRole.name)
+        )
+        if (!resp.isSuccessful || resp.body() == null) {
+            throw IllegalStateException("Oda ses token'ı alınamadı (HTTP ${resp.code()}).")
+        }
+        resp.body()!!
+    }
+
+    fun observeSpeakerRequests(roomId: String): Flow<List<SpeakerRequestItem>> =
+        featureDao.observePendingSpeakerRequests(roomId).map { list ->
+            list.map {
+                SpeakerRequestItem(
+                    id = it.id,
+                    roomId = it.roomId,
+                    userId = it.userId,
+                    username = it.username,
+                    desiredSeatIndex = it.desiredSeatIndex,
+                    status = it.status,
+                    createdAtMillis = it.createdAtMillis
+                )
+            }
+        }
+
+    fun observeRoomMembers(roomId: String): Flow<List<RoomParticipantInfo>> =
+        featureDao.observeRoomMemberStates(roomId).map { states ->
+            val seats = featureDao.getRoomSeats(roomId)
+            val seatByUser = seats.mapNotNull { seat -> seat.occupantId?.let { it to seat } }.toMap()
+            val merged = mutableMapOf<String, RoomParticipantInfo>()
+            seats.forEach { seat ->
+                val uid = seat.occupantId ?: return@forEach
+                val role = if (seat.isHostSeat) RoomAuthorityRole.HOST else RoomAuthorityRole.SPEAKER
+                merged[uid] = RoomParticipantInfo(
+                    userId = uid,
+                    username = seat.occupantUsername ?: "konuşmacı",
+                    role = role,
+                    seatIndex = seat.seatIndex,
+                    isMuted = seat.isMuted,
+                    isBannedFromChat = false,
+                    isKicked = false
+                )
+            }
+            states.forEach { state ->
+                val seat = seatByUser[state.userId]
+                val role = RoomAuthorityRole.entries.firstOrNull { it.name == state.role }
+                    ?: if (seat?.isHostSeat == true) RoomAuthorityRole.HOST
+                    else if (seat != null) RoomAuthorityRole.SPEAKER
+                    else RoomAuthorityRole.LISTENER
+                merged[state.userId] = RoomParticipantInfo(
+                    userId = state.userId,
+                    username = state.username,
+                    role = role,
+                    seatIndex = seat?.seatIndex,
+                    isMuted = seat?.isMuted ?: false,
+                    isBannedFromChat = state.isBannedFromChat,
+                    isKicked = state.isKicked
+                )
+            }
+            merged.values.sortedBy { it.role.ordinal }
+        }
+
+    fun observePkHistory(roomId: String): Flow<List<PkHistoryEntry>> =
+        featureDao.observePkHistory(roomId).map { list ->
+            list.map {
+                PkHistoryEntry(
+                    id = it.id,
+                    roomId = it.roomId,
+                    mode = PkBattleMode.entries.firstOrNull { m -> m.name == it.mode } ?: PkBattleMode.TEAM_PK,
+                    durationLabel = it.durationLabel,
+                    redScore = it.redScore,
+                    blueScore = it.blueScore,
+                    winnerSummaryTr = it.winnerSummaryTr,
+                    endedAtMillis = it.endedAtMillis
+                )
+            }
+        }
+
+    fun observeRoomGiftHistory(roomId: String): Flow<List<GiftHistoryEntry>> =
+        featureDao.observeRoomGiftHistory(roomId).map { list ->
+            list.map { row ->
+                GiftHistoryEntry(
+                    id = row.id,
+                    roomId = row.roomId,
+                    senderId = row.senderId,
+                    senderUsername = row.senderUsername,
+                    recipientId = row.recipientId,
+                    recipientUsername = row.recipientUsername,
+                    giftType = GiftType.entries.firstOrNull { it.name == row.giftName } ?: GiftType.COFFEE,
+                    coinCost = row.coinCost,
+                    diamondReward = row.diamondReward,
+                    createdAtMillis = row.createdAtMillis
+                )
+            }
+        }
+
+    fun observeRoomGiftLeaderboard(roomId: String): Flow<List<GiftLeaderboardRow>> =
+        featureDao.observeRoomGiftHistory(roomId).map { list ->
+            list.groupBy { it.senderId }
+                .map { (uid, rows) ->
+                    GiftLeaderboardRow(
+                        userId = uid,
+                        username = rows.firstOrNull()?.senderUsername ?: "üye",
+                        totalCoinsOrDiamonds = rows.sumOf { it.coinCost },
+                        giftCount = rows.size
+                    )
+                }
+                .sortedByDescending { it.totalCoinsOrDiamonds }
+                .take(15)
+        }
+
+    suspend fun requestToSpeak(
+        roomId: String,
+        userId: String,
+        desiredSeatIndex: Int? = null
+    ): Result<String> = runCatching {
+        val room = featureDao.getVoiceRoomById(roomId) ?: throw IllegalStateException("Oda bulunamadı.")
+        val user = featureDao.getUserById(userId) ?: throw IllegalStateException("Kullanıcı bulunamadı.")
+        val memberState = featureDao.getRoomMemberState(roomId, userId)
+        if (memberState?.isKicked == true) {
+            throw IllegalStateException("Bu odadan çıkarıldığın için mikrofon isteği gönderemezsin.")
+        }
+        if (room.isRoomLocked && room.hostId != userId) {
+            throw IllegalStateException("Oda şu an kilitli; yeni konuşmacı kabul edilmiyor.")
+        }
+        if (featureDao.getPendingSpeakerRequestForUser(roomId, userId) != null) {
+            throw IllegalStateException("Zaten bekleyen bir konuşmacı isteğin var.")
+        }
+        val req = SpeakerRequestEntity(
+            id = UUID.randomUUID().toString(),
+            roomId = roomId,
+            userId = userId,
+            username = user.username ?: "üye",
+            desiredSeatIndex = desiredSeatIndex,
+            status = "PENDING",
+            createdAtMillis = clock()
+        )
+        featureDao.insertSpeakerRequest(req)
+        featureDao.insertRoomMessage(
+            VoiceRoomMessageEntity(
+                id = UUID.randomUUID().toString(),
+                roomId = roomId,
+                senderUsername = user.username ?: "üye",
+                text = "✋ @${user.username ?: "üye"} mikrofon / konuşmacı olma isteği gönderdi.",
+                isGiftSystem = true,
+                createdAtMillis = clock()
+            )
+        )
+        "Mikrofon isteğin oda sahibine ve moderatörlere iletildi."
+    }
+
+    private suspend fun ensureActorIsHostOrMod(room: VoiceRoomEntity, actorId: String) {
+        if (room.hostId == actorId || room.isSimulatedRoom) return
+        val actorState = featureDao.getRoomMemberState(room.id, actorId)
+        if (actorState?.role != RoomAuthorityRole.MODERATOR.name) {
+            throw SecurityException("Bu işlem için oda sahibi veya moderatör yetkisi gereklidir.")
+        }
+    }
+
+    suspend fun reviewSpeakerRequest(
+        roomId: String,
+        actorId: String,
+        requestId: String,
+        approve: Boolean
+    ): Result<String> = runCatching {
+        val room = featureDao.getVoiceRoomById(roomId) ?: throw IllegalStateException("Oda bulunamadı.")
+        ensureActorIsHostOrMod(room, actorId)
+        val req = featureDao.getSpeakerRequestById(requestId)
+            ?: throw IllegalStateException("Konuşmacı isteği bulunamadı.")
+        val actorName = featureDao.getUserById(actorId)?.username ?: "host"
+
+        if (!approve) {
+            featureDao.updateSpeakerRequestStatus(requestId, "REJECTED")
+            featureDao.insertRoomAuditLog(
+                RoomAuditLogEntity(
+                    id = UUID.randomUUID().toString(),
+                    roomId = roomId,
+                    actorUsername = actorName,
+                    actionSummary = "@${req.username} mikrofon isteğini reddetti",
+                    createdAtMillis = clock()
+                )
+            )
+            return@runCatching "@${req.username} isteği reddedildi."
+        }
+
+        // Uzak backend tanımlıysa LiveKit koltuk yetkisini sunucu üzerinden senkronize et
+        if (!room.isSimulatedRoom && apiService != null) {
+            val resp = apiService.promoteSpeaker(
+                roomId = roomId,
+                body = SeatAuthorityActionRequestDto(targetUserId = req.userId, seatIndex = req.desiredSeatIndex)
+            )
+            if (!resp.isSuccessful) {
+                throw IllegalStateException("Sunucu konuşmacı yükseltmesini onaylamadı (HTTP ${resp.code()}).")
+            }
+        }
+
+        val seats = featureDao.getRoomSeats(roomId)
+        val targetSeat = req.desiredSeatIndex?.let { idx ->
+            seats.firstOrNull { it.seatIndex == idx && it.occupantId == null && !it.isLocked }
+        } ?: seats.firstOrNull { !it.isHostSeat && it.occupantId == null && !it.isLocked }
+            ?: throw IllegalStateException("Uygun boş mikrofon koltuğu kalmadı.")
+
+        val applicant = featureDao.getUserById(req.userId)
+        val now = clock()
+        runInTx {
+            featureDao.updateSpeakerRequestStatus(requestId, "APPROVED")
+            featureDao.upsertRoomSeat(
+                targetSeat.copy(
+                    occupantId = req.userId,
+                    occupantUsername = req.username,
+                    occupantAvatarUri = applicant?.avatarUri,
+                    isMuted = false,
+                    isVerifiedBiometric = applicant?.biometricVerified ?: false
+                )
+            )
+            featureDao.upsertRoomMemberState(
+                RoomMemberStateEntity(
+                    roomId = roomId,
+                    userId = req.userId,
+                    username = req.username,
+                    role = RoomAuthorityRole.SPEAKER.name,
+                    updatedAtMillis = now
+                )
+            )
+            featureDao.insertRoomAuditLog(
+                RoomAuditLogEntity(
+                    id = UUID.randomUUID().toString(),
+                    roomId = roomId,
+                    actorUsername = actorName,
+                    actionSummary = "@${req.username} konuşmacı olarak koltuk #${targetSeat.seatIndex + 1}'e alındı",
+                    createdAtMillis = now
+                )
+            )
+        }
+        val syncNote = if (apiService == null && !room.isSimulatedRoom) {
+            " (Not: Canlı LiveKit yayın izni için sunucu token senkronizasyonu gerekir)"
+        } else ""
+        "@${req.username} koltuk #${targetSeat.seatIndex + 1}'e konuşmacı olarak alındı.$syncNote"
+    }
+
+    suspend fun demoteSeatToListener(roomId: String, actorId: String, seatIndex: Int): Result<String> = runCatching {
+        val room = featureDao.getVoiceRoomById(roomId) ?: throw IllegalStateException("Oda bulunamadı.")
+        ensureActorIsHostOrMod(room, actorId)
+        if (seatIndex == 0) throw IllegalStateException("Oda sahibi koltuğu boşaltılamaz.")
+        val seat = featureDao.getRoomSeats(roomId).firstOrNull { it.seatIndex == seatIndex }
+            ?: throw IllegalStateException("Koltuk bulunamadı.")
+        val targetId = seat.occupantId ?: return@runCatching "Koltuk zaten boş."
+        val targetName = seat.occupantUsername ?: "üye"
+
+        if (!room.isSimulatedRoom && apiService != null) {
+            val resp = apiService.demoteSpeaker(
+                roomId = roomId,
+                body = SeatAuthorityActionRequestDto(targetUserId = targetId, seatIndex = seatIndex)
+            )
+            if (!resp.isSuccessful) {
+                throw IllegalStateException("Sunucu dinleyiciye düşürmeyi onaylamadı (HTTP ${resp.code()}).")
+            }
+        }
+
+        val actorName = featureDao.getUserById(actorId)?.username ?: "host"
+        val now = clock()
+        runInTx {
+            featureDao.upsertRoomSeat(
+                seat.copy(
+                    occupantId = null,
+                    occupantUsername = null,
+                    occupantAvatarUri = null,
+                    isMuted = false,
+                    isVerifiedBiometric = false
+                )
+            )
+            val existingState = featureDao.getRoomMemberState(roomId, targetId)
+            featureDao.upsertRoomMemberState(
+                (existingState ?: RoomMemberStateEntity(roomId, targetId, targetName, updatedAtMillis = now)).copy(
+                    role = RoomAuthorityRole.LISTENER.name,
+                    updatedAtMillis = now
+                )
+            )
+            featureDao.insertRoomAuditLog(
+                RoomAuditLogEntity(
+                    id = UUID.randomUUID().toString(),
+                    roomId = roomId,
+                    actorUsername = actorName,
+                    actionSummary = "@$targetName dinleyici konumuna alındı (koltuk #${seatIndex + 1})",
+                    createdAtMillis = now
+                )
+            )
+        }
+        "@$targetName dinleyici konumuna alındı."
+    }
+
+    suspend fun setRoomMemberRole(
+        roomId: String,
+        actorId: String,
+        targetUserId: String,
+        targetUsername: String,
+        role: RoomAuthorityRole
+    ): Result<String> = runCatching {
+        val room = featureDao.getVoiceRoomById(roomId) ?: throw IllegalStateException("Oda bulunamadı.")
+        if (room.hostId != actorId && !room.isSimulatedRoom) {
+            throw SecurityException("Moderatör atama yetkisi yalnızca oda sahibindedir.")
+        }
+        val actorName = featureDao.getUserById(actorId)?.username ?: "host"
+        val now = clock()
+        val existing = featureDao.getRoomMemberState(roomId, targetUserId)
+        featureDao.upsertRoomMemberState(
+            (existing ?: RoomMemberStateEntity(roomId, targetUserId, targetUsername, updatedAtMillis = now)).copy(
+                role = role.name,
+                updatedAtMillis = now
+            )
+        )
+        featureDao.insertRoomAuditLog(
+            RoomAuditLogEntity(
+                id = UUID.randomUUID().toString(),
+                roomId = roomId,
+                actorUsername = actorName,
+                actionSummary = "@$targetUsername rolü ${role.labelTr} olarak güncellendi",
+                createdAtMillis = now
+            )
+        )
+        "@$targetUsername artık ${role.labelTr}."
+    }
+
+    suspend fun kickOrBanMember(
+        roomId: String,
+        actorId: String,
+        targetUserId: String,
+        targetUsername: String,
+        kickFromRoom: Boolean,
+        banFromChat: Boolean
+    ): Result<String> = runCatching {
+        val room = featureDao.getVoiceRoomById(roomId) ?: throw IllegalStateException("Oda bulunamadı.")
+        ensureActorIsHostOrMod(room, actorId)
+        if (targetUserId == room.hostId) {
+            throw IllegalStateException("Oda sahibi odadan atılamaz.")
+        }
+        val actorName = featureDao.getUserById(actorId)?.username ?: "moderatör"
+        val now = clock()
+        runInTx {
+            if (kickFromRoom) {
+                featureDao.getRoomSeats(roomId).filter { it.occupantId == targetUserId }.forEach { seat ->
+                    featureDao.upsertRoomSeat(
+                        seat.copy(
+                            occupantId = null,
+                            occupantUsername = null,
+                            occupantAvatarUri = null,
+                            isMuted = false,
+                            isVerifiedBiometric = false
+                        )
+                    )
+                }
+            }
+            val existing = featureDao.getRoomMemberState(roomId, targetUserId)
+            featureDao.upsertRoomMemberState(
+                (existing ?: RoomMemberStateEntity(roomId, targetUserId, targetUsername, updatedAtMillis = now)).copy(
+                    isBannedFromChat = banFromChat || (existing?.isBannedFromChat == true),
+                    isKicked = kickFromRoom || (existing?.isKicked == true),
+                    role = if (kickFromRoom) RoomAuthorityRole.LISTENER.name else (existing?.role ?: RoomAuthorityRole.LISTENER.name),
+                    updatedAtMillis = now
+                )
+            )
+            val actionLabel = when {
+                kickFromRoom && banFromChat -> "odadan atıldı ve sohbeti engellendi"
+                kickFromRoom -> "odadan çıkarıldı"
+                else -> "sohbetten susturuldu"
+            }
+            featureDao.insertRoomAuditLog(
+                RoomAuditLogEntity(
+                    id = UUID.randomUUID().toString(),
+                    roomId = roomId,
+                    actorUsername = actorName,
+                    actionSummary = "@$targetUsername $actionLabel",
+                    createdAtMillis = now
+                )
+            )
+        }
+        "@$targetUsername işlemi uygulandı."
+    }
+
+    suspend fun toggleRoomLock(roomId: String, actorId: String): Result<Boolean> = runCatching {
+        val room = featureDao.getVoiceRoomById(roomId) ?: throw IllegalStateException("Oda bulunamadı.")
+        ensureActorIsHostOrMod(room, actorId)
+        val nextLocked = !room.isRoomLocked
+        val actorName = featureDao.getUserById(actorId)?.username ?: "host"
+        featureDao.upsertVoiceRoom(room.copy(isRoomLocked = nextLocked))
+        featureDao.insertRoomAuditLog(
+            RoomAuditLogEntity(
+                id = UUID.randomUUID().toString(),
+                roomId = roomId,
+                actorUsername = actorName,
+                actionSummary = if (nextLocked) "Oda kilitlendi" else "Oda kilidi açıldı",
+                createdAtMillis = clock()
+            )
+        )
+        nextLocked
+    }
+
+    suspend fun updateRoomRules(roomId: String, actorId: String, rawRules: String): Result<Unit> = runCatching {
+        val room = featureDao.getVoiceRoomById(roomId) ?: throw IllegalStateException("Oda bulunamadı.")
+        ensureActorIsHostOrMod(room, actorId)
+        val clean = SafetyModerator.sanitizePlainText(rawRules, 300)
+        if (clean.length < 5) throw IllegalArgumentException("Oda kuralları en az 5 karakter olmalıdır.")
+        featureDao.upsertVoiceRoom(room.copy(rulesText = clean))
+    }
+
+    suspend fun closeVoiceRoom(roomId: String, actorId: String): Result<Unit> = runCatching {
+        val room = featureDao.getVoiceRoomById(roomId) ?: throw IllegalStateException("Oda bulunamadı.")
+        if (room.hostId != actorId && !room.isSimulatedRoom) {
+            throw SecurityException("Odayı yalnızca oda sahibi kapatabilir.")
+        }
+        val actorName = featureDao.getUserById(actorId)?.username ?: "host"
+        featureDao.upsertVoiceRoom(room.copy(isActive = false))
+        featureDao.insertRoomAuditLog(
+            RoomAuditLogEntity(
+                id = UUID.randomUUID().toString(),
+                roomId = roomId,
+                actorUsername = actorName,
+                actionSummary = "Oda kapatıldı",
+                createdAtMillis = clock()
+            )
+        )
+    }
+
+    fun observeAgencyMembers(agencyId: String): Flow<List<UserProfile>> =
+        featureDao.observeUsersInAgency(agencyId).map { list ->
+            list.map { u ->
+                UserProfile(
+                    id = u.id,
+                    email = u.email,
+                    googleId = u.googleId,
+                    username = u.username ?: "",
+                    birthDateIso = u.birthDateIso,
+                    gender = Gender.fromNameOrDefault(u.gender),
+                    country = u.country,
+                    city = u.city,
+                    bio = u.bio,
+                    avatarUri = u.avatarUri,
+                    emailVerified = u.emailVerified,
+                    phoneVerified = u.phoneVerified,
+                    phoneNumberMasked = u.phoneNumberMasked,
+                    biometricVerified = u.biometricVerified,
+                    voiceVerified = u.voiceVerified,
+                    agencyId = u.agencyId,
+                    hostStatus = HostStatus.fromNameOrDefault(u.hostStatus),
+                    kvkkAcceptedAtMillis = u.kvkkAcceptedAtMillis,
+                    status = AccountStatus.fromNameOrDefault(u.status),
+                    deletionScheduledAtMillis = u.deletionScheduledAtMillis,
+                    interests = emptyList(),
+                    createdAtMillis = u.createdAtMillis,
+                    lastSeenAtMillis = u.lastSeenAtMillis
+                )
+            }
+        }
+
+    suspend fun fetchAgencyTierPolicy(): List<AgencyTierConfig> {
+        val remote = apiService?.let { service ->
+            runCatching { service.fetchAgencyTierPolicy() }.getOrNull()?.takeIf { it.isSuccessful }?.body()
+        }
+        if (!remote.isNullOrEmpty()) {
+            return remote.map { dto ->
+                AgencyTierConfig(
+                    grade = AgencyTierGrade.entries.firstOrNull { it.code == dto.grade } ?: AgencyTierGrade.N,
+                    commissionPercent = dto.commissionPercent,
+                    minWeeklyDiamonds = dto.minWeeklyDiamonds,
+                    isServerConfigured = true
+                )
+            }
+        }
+        return AgencyTierGrade.entries.map { grade ->
+            AgencyTierConfig(
+                grade = grade,
+                commissionPercent = null,
+                minWeeklyDiamonds = null,
+                isServerConfigured = false
+            )
+        }
+    }
+
+    suspend fun fetchWeeklyHostBonusState(userId: String): WeeklyHostBonusState {
+        val remote = apiService?.let { service ->
+            runCatching { service.fetchWeeklyBonusState() }.getOrNull()?.takeIf { it.isSuccessful }?.body()
+        }
+        if (remote != null) {
+            return WeeklyHostBonusState(
+                periodId = remote.periodId,
+                periodLabel = remote.periodLabel,
+                isServerConfigured = true,
+                serverNoticeTr = "Haftalık yayıncı bonus programı sunucudan aktif.",
+                currentWeekDiamonds = remote.currentWeekDiamonds,
+                maxBonusPercent = remote.maxBonusPercent,
+                expectedThresholdsCount = remote.thresholds.size,
+                thresholds = remote.thresholds.map { t ->
+                    WeeklyBonusThresholdConfig(
+                        stepIndex = t.stepIndex,
+                        requiredDiamonds = t.requiredDiamonds,
+                        rewardDiamondsOrPercent = t.rewardLabel,
+                        isReached = t.isReached
+                    )
+                },
+                claimableBonusDiamonds = remote.claimableBonusDiamonds
+            )
+        }
+        val walletDiamonds = featureDao.getWallet(userId)?.diamondBalance ?: 0L
+        return WeeklyHostBonusState(
+            periodId = null,
+            periodLabel = "Aktif Haftalık Dönem",
+            isServerConfigured = false,
+            serverNoticeTr = "18 Elmas eşiği ve %80'e varan haftalık yayıncı bonus ödeme tablosu sunucu politikasına (KARSIMA_API_BASE_URL) bağlıdır; istemcide tahmin/uydurma eşik tanımlanmaz.",
+            currentWeekDiamonds = walletDiamonds,
+            maxBonusPercent = 80,
+            expectedThresholdsCount = 18,
+            thresholds = emptyList(),
+            claimableBonusDiamonds = 0L
+        )
+    }
+
+    suspend fun claimWeeklyHostBonus(
+        userId: String,
+        periodId: String?,
+        claimNonce: String = UUID.randomUUID().toString()
+    ): Result<String> = runCatching {
+        val nonceKey = "weekly_bonus:${periodId ?: "current"}:$claimNonce"
+        if (featureDao.getClaimedNonce(nonceKey) != null) {
+            throw IllegalStateException("Bu haftalık bonus talebi zaten işlendi.")
+        }
+        val service = apiService ?: throw BackendUnavailableException(
+            "Haftalık bonus ödemesi (18 eşik / %80 kuralı) yalnızca sunucu (KARSIMA_API_BASE_URL) doğrulamasıyla talep edilebilir."
+        )
+        val resp = service.claimWeeklyBonus(
+            idempotencyKey = claimNonce,
+            body = ClaimNonceRequestDto(claimNonce = claimNonce)
+        )
+        val body = resp.body()
+        if (!resp.isSuccessful || body == null) {
+            throw IllegalStateException("Haftalık bonus talebi sunucuda onaylanamadı (HTTP ${resp.code()}).")
+        }
+        featureDao.insertClaimedNonce(
+            ClaimedNonceEntity(nonceKey = nonceKey, userId = userId, purpose = "WEEKLY_BONUS", createdAtMillis = clock())
+        )
+        featureDao.insertTransaction(
+            TransactionEntity(
+                id = body.id,
+                userId = userId,
+                type = body.type,
+                amount = body.amount,
+                description = body.description,
+                status = body.status,
+                referenceCode = body.referenceCode,
+                createdAtMillis = body.createdAtMillis
+            )
+        )
+        "Haftalık yayıncı bonusu hesabına tanımlandı: +${body.amount} Elmas."
     }
 }

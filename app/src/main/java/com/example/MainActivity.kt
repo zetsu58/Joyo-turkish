@@ -1,7 +1,10 @@
 package com.example
 
 import android.app.Activity
+import android.app.LocaleManager
+import android.os.Build
 import android.os.Bundle
+import android.os.LocaleList
 import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -40,6 +43,8 @@ import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.data.local.SessionDataStore
+import com.example.domain.model.UserSettingsPreferences
 import com.example.security.BiometricAuthHelper
 import com.example.ui.components.KarsimaMessageBanner
 import com.example.ui.components.KarsimaPrimaryButton
@@ -54,13 +59,26 @@ import com.example.ui.state.AppStep
 import com.example.ui.state.JoyoViewModel
 import com.example.ui.state.MatchFlowStage
 import com.example.ui.theme.KarsimaTheme
+import java.util.Locale
 
 class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            KarsimaTheme {
+            val sessionStore = remember(applicationContext) { SessionDataStore(applicationContext) }
+            val appSettings by sessionStore.settingsFlow.collectAsStateWithLifecycle(
+                initialValue = UserSettingsPreferences()
+            )
+            LaunchedEffect(appSettings.languageCode) {
+                val tag = appSettings.languageCode.ifBlank { "tr" }
+                Locale.setDefault(Locale.forLanguageTag(tag))
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    getSystemService(LocaleManager::class.java)?.applicationLocales =
+                        LocaleList.forLanguageTags(tag)
+                }
+            }
+            KarsimaTheme(themeMode = appSettings.themeMode) {
                 KarsimaApp()
             }
         }

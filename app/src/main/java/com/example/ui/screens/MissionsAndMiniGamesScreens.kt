@@ -99,6 +99,33 @@ fun MissionCenterScreen(
             }
 
             item {
+                val claimedCount = remember(missions) { missions.count { it.isClaimed } }
+                val readyCount = remember(missions) { missions.count { it.isReadyToClaim && !it.isClaimed } }
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Tamamlanan: $claimedCount / ${missions.size}",
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                        Text(
+                            text = "Alınabilir ödül: $readyCount",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (readyCount > 0) KarsimaSuccess else MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     MissionPeriod.entries.forEach { period ->
                         FilterChip(
@@ -256,6 +283,14 @@ fun MiniGamesHubScreen(
                         Column {
                             Text("Sanal Oyun Puanın", style = MaterialTheme.typography.labelMedium)
                             Text("${economy.gamePoints} Puan", style = MaterialTheme.typography.headlineSmall)
+                            if (lastResult != null) {
+                                val netDelta = lastResult.earnedPoints - lastResult.spentPoints
+                                Text(
+                                    text = "Son tur: ${if (netDelta >= 0) "+" else ""}$netDelta Puan",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (lastResult.won) KarsimaSuccess else MaterialTheme.colorScheme.error
+                                )
+                            }
                         }
                         TextButton(onClick = onOpenPointStore) {
                             Text("Puan Alanı Mağazası")

@@ -267,10 +267,15 @@ fun RichClubAndLevelsScreen(
     bannerIsError: Boolean,
     onToggleInvisibleEntry: () -> Unit,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isVip: Boolean = false,
+    vipExpiresAtMillis: Long? = null
 ) {
     BackHandler(onBack = onBack)
     val currentTier = economy.richClubTier
+    val nextTier = remember(economy.wealthXp) {
+        LevelCatalog.richClubTiers.firstOrNull { it.requiredWealthXp > economy.wealthXp }
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -327,6 +332,18 @@ fun RichClubAndLevelsScreen(
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                 )
                             }
+                            if (isVip) {
+                                Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = RoundedCornerShape(10.dp)) {
+                                    val daysLeft = vipExpiresAtMillis?.let {
+                                        ((it - System.currentTimeMillis()) / 86_400_000L).coerceAtLeast(0L)
+                                    }
+                                    Text(
+                                        text = if (daysLeft != null) "👑 VIP Aktif ($daysLeft gün)" else "👑 VIP Aktif",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
                             if (economy.luckyId != null) {
                                 Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = RoundedCornerShape(10.dp)) {
                                     Text(
@@ -336,6 +353,14 @@ fun RichClubAndLevelsScreen(
                                     )
                                 }
                             }
+                        }
+
+                        if (nextTier != null) {
+                            Text(
+                                text = "Sonraki kademe (${nextTier.code} - ${nextTier.labelTr}) için kalan: ${(nextTier.requiredWealthXp - economy.wealthXp).coerceAtLeast(0L)} Zenginlik XP",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
                         }
 
                         Row(

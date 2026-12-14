@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import android.animation.ValueAnimator
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -32,6 +33,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Send
 import androidx.compose.material.icons.automirrored.outlined.VolumeUp
+import androidx.compose.material.icons.outlined.BluetoothAudio
 import androidx.compose.material.icons.outlined.CallEnd
 import androidx.compose.material.icons.outlined.CardGiftcard
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
@@ -125,7 +127,8 @@ fun ActiveCallScreen(
     var showToolsMenu by remember { mutableStateOf(false) }
     var chatInput by remember { mutableStateOf("") }
 
-    val animatorsEnabled = !LocalInspectionMode.current && ValueAnimator.areAnimatorsEnabled()
+    val animatorsEnabled = !LocalInspectionMode.current &&
+        (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || ValueAnimator.areAnimatorsEnabled())
     val waveScale = if (animatorsEnabled) {
         val infiniteTransition = rememberInfiniteTransition(label = "voice_wave")
         infiniteTransition.animateFloat(
@@ -612,13 +615,13 @@ fun ActiveCallScreen(
                     testTag = "call_mic_button"
                 )
                 CallControlCircle(
-                    icon = if (joyoState.audioRoute == AudioOutputRoute.SPEAKER) {
-                        Icons.AutoMirrored.Outlined.VolumeUp
-                    } else {
-                        Icons.Outlined.Hearing
+                    icon = when (joyoState.audioRoute) {
+                        AudioOutputRoute.SPEAKER -> Icons.AutoMirrored.Outlined.VolumeUp
+                        AudioOutputRoute.EARPIECE -> Icons.Outlined.Hearing
+                        AudioOutputRoute.BLUETOOTH -> Icons.Outlined.BluetoothAudio
                     },
                     contentDescription = joyoState.audioRoute.labelTr,
-                    active = joyoState.audioRoute == AudioOutputRoute.SPEAKER,
+                    active = joyoState.audioRoute != AudioOutputRoute.EARPIECE,
                     onClick = onToggleAudioRoute,
                     testTag = "call_audio_route_button"
                 )

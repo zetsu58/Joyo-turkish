@@ -2,6 +2,7 @@ package com.example.data.repository
 
 import androidx.room.withTransaction
 import com.example.data.local.AccountDao
+import com.example.data.local.ClaimedNonceEntity
 import com.example.data.local.FeatureDao
 import com.example.data.local.InventoryItemEntity
 import com.example.data.local.KarsimaDatabase
@@ -10,6 +11,7 @@ import com.example.data.local.MomentPostEntity
 import com.example.data.local.TransactionEntity
 import com.example.data.local.UserEconomyEntity
 import com.example.data.local.WalletEntity
+import com.example.data.remote.KarsimaApiService
 import com.example.domain.model.GiftType
 import com.example.domain.model.InventoryItemSummary
 import com.example.domain.model.LevelCatalog
@@ -23,6 +25,7 @@ import com.example.domain.model.SoMatchStoreCatalog
 import com.example.domain.model.StoreCatalogItem
 import com.example.domain.model.StoreCategory
 import com.example.domain.model.StoreCurrency
+import com.example.domain.model.TransactionStatus
 import com.example.domain.model.UserEconomyProgress
 import com.example.safety.SafetyModerator
 import kotlinx.coroutines.flow.Flow
@@ -34,6 +37,7 @@ class SoMatchRepository(
     private val database: KarsimaDatabase,
     private val featureDao: FeatureDao,
     private val accountDao: AccountDao,
+    private val apiService: KarsimaApiService? = null,
     private val clock: () -> Long = { System.currentTimeMillis() }
 ) {
     private val rng = SecureRandom()
@@ -516,6 +520,10 @@ class SoMatchRepository(
 
     suspend fun claimMissionReward(userId: String, missionId: String): Result<String> = runCatching {
         database.withTransaction {
+            val nonceKey = "mission_claim:$userId:$missionId"
+            if (featureDao.getClaimedNonce(nonceKey) != null) {
+                throw IllegalStateException("Bu görevin ödülü zaten talep edildi (yinelenen talep engellendi).")
+            }
             val list = featureDao.getMissions(userId)
             val mission = list.firstOrNull { it.id == missionId }
                 ?: throw IllegalStateException("Görev bulunamadı.")
@@ -528,6 +536,14 @@ class SoMatchRepository(
             val econ = featureDao.getEconomyProgress(userId) ?: UserEconomyEntity(userId = userId)
 
             val isDiamond = mission.rewardUnitLabel == "Elmas"
+            featureDao.insertClaimedNonce(
+                ClaimedNonceEntity(
+                    nonceKey = nonceKey,
+                    userId = userId,
+                    purpose = "MISSION_CLAIM",
+                    createdAtMillis = now
+                )
+            )
             featureDao.upsertWallet(
                 wallet.copy(
                     coinBalance = if (!isDiamond) wallet.coinBalance + mission.rewardAmount else wallet.coinBalance,
@@ -544,6 +560,8 @@ class SoMatchRepository(
                     type = if (isDiamond) "MISSION_DIAMOND_REWARD" else "MISSION_COIN_REWARD",
                     amount = mission.rewardAmount,
                     description = "Görev Ödülü: ${mission.title} (+${mission.rewardAmount} ${mission.rewardUnitLabel} & +30 Oyun Puanı)",
+                    status = TransactionStatus.COMPLETED.name,
+                    referenceCode = "MSN-${UUID.randomUUID().toString().take(8).uppercase()}",
                     createdAtMillis = now
                 )
             )
@@ -558,14 +576,28 @@ class SoMatchRepository(
     suspend fun playVirtualMiniGame(
         userId: String,
         game: MiniGameType,
-        choiceLabel: String
+        choiceLabel: String,
+        requestNonce: String = UUID.randomUUID().toString()
     ): Result<MiniGameSpinResult> = runCatching {
         database.withTransaction {
+            val nonceKey = "minigame:$userId:$requestNonce"
+            if (featureDao.getClaimedNonce(nonceKey) != null) {
+                throw IllegalStateException("Bu oyun turu zaten işlendi (yinelenen istek engellendi).")
+            }
             val econ = featureDao.getEconomyProgress(userId) ?: UserEconomyEntity(userId = userId)
             val cost = game.entryPoints
             if (econ.gamePoints < cost) {
                 throw IllegalStateException("Yetersiz Oyun Puanı ($cost Puan gerekli). Görevlerden veya hediyelerden puan kazanabilirsin.")
             }
+
+            featureDao.insertClaimedNonce(
+                ClaimedNonceEntity(
+                    nonceKey = nonceKey,
+                    userId = userId,
+                    purpose = "MINI_GAME:${game.name}",
+                    createdAtMillis = clock()
+                )
+            )
 
             val roll = rng.nextInt(100)
             val multiplier = when {

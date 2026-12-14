@@ -31,9 +31,12 @@ import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.BusinessCenter
+import androidx.compose.material.icons.outlined.CleaningServices
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Fingerprint
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.MarkEmailRead
 import androidx.compose.material.icons.outlined.MeetingRoom
 import androidx.compose.material.icons.outlined.Notifications
@@ -44,12 +47,14 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SportsEsports
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material.icons.outlined.TaskAlt
+import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -72,7 +77,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
+import com.example.BuildConfig
 import com.example.data.local.StoredSessionState
+import com.example.domain.model.AppLanguage
+import com.example.domain.model.AppThemeMode
 import com.example.domain.model.HostStatus
 import com.example.domain.model.MatchFilter
 import com.example.domain.model.UserEconomyProgress
@@ -116,11 +124,15 @@ fun ProfileAndSettingsTab(
     onFreezeAccount: () -> Unit,
     onDeleteAccount: () -> Unit,
     onLogout: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    friendsCount: Int = 0,
+    pendingRequestsCount: Int = 0,
+    onClearCache: () -> Unit = {}
 ) {
     val context = LocalContext.current
     var showKvkkDialog by rememberSaveable { mutableStateOf(false) }
     var showHelpDialog by rememberSaveable { mutableStateOf(false) }
+    var showAboutDialog by rememberSaveable { mutableStateOf(false) }
     var showFreezeDialog by rememberSaveable { mutableStateOf(false) }
     var showDeleteDialog by rememberSaveable { mutableStateOf(false) }
     var showFilterSheet by remember { mutableStateOf(false) }
@@ -282,6 +294,28 @@ fun ProfileAndSettingsTab(
                     if (wallet.isVip) {
                         ProfileStatusBadge(text = "VIP", verified = true)
                     }
+                }
+
+                // Sosyal İstatistik Özeti
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ProfileMiniStat(
+                        label = "Arkadaş",
+                        value = friendsCount.toString(),
+                        modifier = Modifier.weight(1f)
+                    )
+                    ProfileMiniStat(
+                        label = "İstek",
+                        value = pendingRequestsCount.toString(),
+                        modifier = Modifier.weight(1f)
+                    )
+                    ProfileMiniStat(
+                        label = "Engelli",
+                        value = blockedCount.toString(),
+                        modifier = Modifier.weight(1f)
+                    )
                 }
 
                 KarsimaPrimaryButton(
@@ -469,6 +503,70 @@ fun ProfileAndSettingsTab(
             }
         }
 
+        // Görünüm (Tema), Ses & 7 Dil Tercihi
+        Surface(
+            color = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(Icons.Outlined.DarkMode, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    Text("Görünüm, ses ve dil", style = MaterialTheme.typography.titleMedium)
+                }
+                Text("Tema modu", style = MaterialTheme.typography.labelLarge)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    AppThemeMode.entries.forEach { mode ->
+                        FilterChip(
+                            selected = settings.themeMode == mode,
+                            onClick = { onUpdateSettings(settings.copy(themeMode = mode)) },
+                            label = { Text(mode.labelTr) },
+                            modifier = Modifier.testTag("theme_mode_${mode.name.lowercase()}")
+                        )
+                    }
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(Icons.Outlined.Translate, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                    Text("Uygulama dili", style = MaterialTheme.typography.labelLarge)
+                }
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    AppLanguage.entries.forEach { lang ->
+                        FilterChip(
+                            selected = settings.languageCode.equals(lang.code, ignoreCase = true),
+                            onClick = { onUpdateSettings(settings.copy(languageCode = lang.code)) },
+                            label = { Text(lang.nativeLabel) },
+                            modifier = Modifier.testTag("lang_chip_${lang.code}")
+                        )
+                    }
+                }
+
+                SettingSwitchRow(
+                    title = "Uygulama ve oda ses efektleri",
+                    subtitle = "Hediye, bildirim ve geçiş seslerini aç/kapat",
+                    checked = settings.soundEffectsEnabled,
+                    onCheckedChange = { onUpdateSettings(settings.copy(soundEffectsEnabled = it)) },
+                    testTag = "switch_sound_effects"
+                )
+            }
+        }
+
         // Güvenlik, İzinler ve Yardım
         Surface(
             color = MaterialTheme.colorScheme.surface,
@@ -517,6 +615,18 @@ fun ProfileAndSettingsTab(
                     text = "KVKK ve topluluk kuralları",
                     leadingIcon = Icons.Outlined.Policy,
                     onClick = { showKvkkDialog = true }
+                )
+                KarsimaSecondaryButton(
+                    text = "Uygulama önbelleğini temizle",
+                    leadingIcon = Icons.Outlined.CleaningServices,
+                    onClick = onClearCache,
+                    testTag = "settings_clear_cache_button"
+                )
+                KarsimaSecondaryButton(
+                    text = "Hakkında, Gizlilik & Koşullar",
+                    leadingIcon = Icons.Outlined.Info,
+                    onClick = { showAboutDialog = true },
+                    testTag = "settings_about_button"
                 )
             }
         }
@@ -598,6 +708,35 @@ fun ProfileAndSettingsTab(
             },
             confirmButton = {
                 TextButton(onClick = { showHelpDialog = false }) { Text("Tamam") }
+            }
+        )
+    }
+
+    if (showAboutDialog) {
+        AlertDialog(
+            onDismissRequest = { showAboutDialog = false },
+            containerColor = MaterialTheme.colorScheme.surface,
+            icon = { Icon(Icons.Outlined.Info, contentDescription = null) },
+            title = { Text("Joyo Hakkında & Politikalar") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Sürüm: ${BuildConfig.VERSION_NAME} (Build ${BuildConfig.VERSION_CODE})",
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Text(
+                        text = "Joyo yalnızca 18+ yetişkin kullanıcılar için tasarlanmış sesli sohbet, oda ve sosyal topluluk platformudur. Reklam SDK'sı içermez; medya seçiminde sıfır izinli Fotoğraf Seçici (Photo Picker) kullanılır.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        text = "Gizlilik Politikası ve Kullanım Koşulları: Kişisel veriler yalnızca oturum güvenliği, +18 yaş doğrulama ve topluluk güvenliği için işlenir. Hesap silme talebinde veriler 30 gün içinde kalıcı olarak temizlenir.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showAboutDialog = false }) { Text("Kapat") }
             }
         )
     }
@@ -703,5 +842,26 @@ private fun ProfileStatusBadge(
             color = if (verified) KarsimaSuccess else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
         )
+    }
+}
+
+@Composable
+private fun ProfileMiniStat(
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+        shape = RoundedCornerShape(10.dp),
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier.padding(vertical = 8.dp, horizontal = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(value, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }

@@ -1,6 +1,9 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -24,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.CardGiftcard
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.ShoppingBag
 import androidx.compose.material.icons.outlined.Warning
@@ -31,6 +35,7 @@ import androidx.compose.material.icons.outlined.WorkspacePremium
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -51,19 +56,28 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.example.data.billing.BillingAvailability
 import com.example.domain.model.CoinCatalog
 import com.example.domain.model.CoinPackage
+import com.example.domain.model.GiftHistoryEntry
 import com.example.domain.model.ModerationActionType
 import com.example.domain.model.ModerationAuditEntry
 import com.example.domain.model.ModerationStats
+import com.example.domain.model.PlayBillingCatalog
+import com.example.domain.model.PlayBillingProductSpec
 import com.example.domain.model.ReportItem
 import com.example.domain.model.ReportStatus
+import com.example.domain.model.TransactionCategory
+import com.example.domain.model.TransactionStatus
 import com.example.domain.model.UserProfile
 import com.example.domain.model.WalletSummary
 import com.example.domain.model.WalletTransaction
 import com.example.ui.components.KarsimaInfoCallout
+import com.example.ui.components.KarsimaMessageBanner
 import com.example.ui.components.KarsimaPrimaryButton
 import com.example.ui.theme.KarsimaErrorContainer
+import com.example.ui.theme.KarsimaSuccess
+import com.example.ui.theme.KarsimaSuccessContainer
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -123,8 +137,8 @@ fun ModeratorPanelScreen(
                         StatTile("Açık şikayet", stats.openReports.toString())
                         StatTile("18- altı kritik", stats.criticalUnderageReports.toString(), highlightError = stats.criticalUnderageReports > 0)
                         StatTile("Görüşme sayısı", stats.totalCallSessions.toString())
-                        StatTile("Ort. eşleşme", "${String.format("%.1f", stats.avgMatchWaitSeconds)} sn")
-                        StatTile("Şikayet/görüşme", String.format("%.2f", stats.reportPerCallRatio))
+                        StatTile("Ort. eşleşme", "${String.format(Locale.US, "%.1f", stats.avgMatchWaitSeconds)} sn")
+                        StatTile("Şikayet/görüşme", String.format(Locale.US, "%.2f", stats.reportPerCallRatio))
                     }
                 }
             }
@@ -344,7 +358,7 @@ private fun StatTile(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun WalletAndVipScreen(
     wallet: WalletSummary,
@@ -352,9 +366,30 @@ fun WalletAndVipScreen(
     onPurchasePackage: (CoinPackage) -> Unit,
     onUpgradeVip: () -> Unit,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    giftHistory: List<GiftHistoryEntry> = emptyList(),
+    billingAvailability: BillingAvailability = BillingAvailability.Blocked("Google Play Billing kontrol ediliyor."),
+    bannerMessage: String? = null,
+    bannerIsError: Boolean = false,
+    onDismissBanner: () -> Unit = {},
+    onRequestPlayProduct: (PlayBillingProductSpec) -> Unit = {}
 ) {
     BackHandler(onBack = onBack)
+    var selectedCategory by remember { mutableStateOf(TransactionCategory.ALL) }
+    val dateFmt = remember { SimpleDateFormat("dd MMM HH:mm", Locale("tr")) }
+    val vipDateFmt = remember { SimpleDateFormat("dd MMM yyyy", Locale("tr")) }
+
+    val filteredTransactions = remember(transactions, selectedCategory) {
+        if (selectedCategory == TransactionCategory.ALL) transactions
+        else transactions.filter { TransactionCategory.fromTxType(it.type) == selectedCategory }
+    }
+    val sentGiftCoins = remember(giftHistory, wallet.userId) {
+        giftHistory.filter { it.senderId == wallet.userId }.sumOf { it.coinCost }
+    }
+    val receivedGiftDiamonds = remember(giftHistory, wallet.userId) {
+        giftHistory.filter { it.recipientId == wallet.userId }.sumOf { it.diamondReward }
+    }
+    val vipPlayPlans = remember { PlayBillingCatalog.products.filter { it.isVipSubscription } }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -379,10 +414,20 @@ fun WalletAndVipScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .widthIn(max = 600.dp),
+                .widthIn(max = 640.dp),
             contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            if (bannerMessage != null) {
+                item {
+                    KarsimaMessageBanner(
+                        message = bannerMessage,
+                        isError = bannerIsError,
+                        onDismiss = onDismissBanner
+                    )
+                }
+            }
+
             item {
                 Surface(
                     color = MaterialTheme.colorScheme.primaryContainer,
@@ -399,64 +444,141 @@ fun WalletAndVipScreen(
                             style = MaterialTheme.typography.headlineMedium,
                             modifier = Modifier.testTag("wallet_balance_text")
                         )
+                        val vipLine = if (wallet.isVip) {
+                            val exp = wallet.vipExpiresAtMillis?.let { " • Bitiş: ${vipDateFmt.format(Date(it))}" } ?: ""
+                            "VIP Üyelik aktif$exp — gelişmiş filtreler ve öncelikli eşleşme açık."
+                        } else {
+                            "Standart üyelik"
+                        }
                         Text(
-                            text = if (wallet.isVip) {
-                                "VIP Üyelik aktif — gelişmiş filtreler ve öncelikli eşleşme açık."
-                            } else {
-                                "Standart üyelik"
-                            },
+                            text = vipLine,
                             style = MaterialTheme.typography.bodyMedium
                         )
                     }
                 }
             }
 
-            if (!wallet.isVip) {
-                item {
-                    Surface(
-                        color = MaterialTheme.colorScheme.surface,
-                        shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                        modifier = Modifier.fillMaxWidth()
+            // Hediye Gelir / Harcama Özeti
+            item {
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.WorkspacePremium,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary
+                            Icon(Icons.Outlined.CardGiftcard, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Column {
+                                Text("Hediye Özeti", style = MaterialTheme.typography.titleSmall)
+                                Text(
+                                    text = "${giftHistory.size} hediye hareketi",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
-                                Text("Joyo VIP Üyelik", style = MaterialTheme.typography.titleMedium)
                             }
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text("Harcanan: $sentGiftCoins Jeton", style = MaterialTheme.typography.labelMedium)
                             Text(
-                                text = "Gelişmiş filtreleme ve eşleşme önceliği kazanın. Reklam içermez.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            KarsimaPrimaryButton(
-                                text = "${CoinCatalog.VIP_MONTHLY_COST_COINS} Jeton ile VIP'e geç",
-                                onClick = onUpgradeVip,
-                                enabled = wallet.coinBalance >= CoinCatalog.VIP_MONTHLY_COST_COINS,
-                                testTag = "wallet_upgrade_vip_button"
+                                text = "Kazanılan: +$receivedGiftDiamonds Elmas",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = KarsimaSuccess
                             )
                         }
                     }
                 }
             }
 
+            // VIP Abonelik Kartı (Jeton ile + Play Billing VIP / VIP Plus)
+            item {
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.WorkspacePremium,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Text("Joyo VIP & VIP Plus", style = MaterialTheme.typography.titleMedium)
+                        }
+                        Text(
+                            text = "Gelişmiş sesli filtreleme, özel taç rozeti, öncelikli eşleşme ve VIP hediye ayrıcalıkları. Reklam içermez.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (!wallet.isVip) {
+                            KarsimaPrimaryButton(
+                                text = "${CoinCatalog.VIP_MONTHLY_COST_COINS} Jeton ile 30 Gün VIP'e geç",
+                                onClick = onUpgradeVip,
+                                enabled = wallet.coinBalance >= CoinCatalog.VIP_MONTHLY_COST_COINS,
+                                testTag = "wallet_upgrade_vip_button"
+                            )
+                        }
+                        vipPlayPlans.forEach { plan ->
+                            Surface(
+                                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f),
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(plan.title, style = MaterialTheme.typography.titleSmall)
+                                        Text(
+                                            text = "${plan.descriptionTr} • ${plan.fallbackPriceDisplayTr}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    OutlinedButton(
+                                        onClick = { onRequestPlayProduct(plan) },
+                                        modifier = Modifier.heightIn(min = 44.dp)
+                                    ) {
+                                        Text("Play Abone")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
+                val billingTitle = when (billingAvailability) {
+                    is BillingAvailability.Ready -> "Google Play Billing Hazır"
+                    is BillingAvailability.Blocked -> "Google Play Billing Bağlantı Durumu"
+                }
+                val billingBody = when (billingAvailability) {
+                    is BillingAvailability.Ready -> "Satın alımlar Play Store ve sunucu fiş doğrulaması üzerinden işlenir."
+                    is BillingAvailability.Blocked -> billingAvailability.reasonTr
+                }
+                KarsimaInfoCallout(title = billingTitle, body = billingBody)
+            }
+
             item {
                 Text("Jeton paketleri", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    text = "Mağaza ödemeleri üretim sürümünde Google Play Billing üzerinden işlenir; şu an test bakiyesi eklenir.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
 
             items(CoinCatalog.packages, key = { it.id }) { pack ->
@@ -473,7 +595,8 @@ fun WalletAndVipScreen(
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.weight(1f)
                         ) {
                             Icon(Icons.Outlined.ShoppingBag, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                             Column {
@@ -494,11 +617,38 @@ fun WalletAndVipScreen(
                 }
             }
 
-            if (transactions.isNotEmpty()) {
-                item {
-                    Text("İşlem geçmişi", style = MaterialTheme.typography.titleMedium)
+            item {
+                Text("İşlem geçmişi", style = MaterialTheme.typography.titleMedium)
+                Spacer(modifier = Modifier.height(6.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    TransactionCategory.entries.forEach { cat ->
+                        FilterChip(
+                            selected = selectedCategory == cat,
+                            onClick = { selectedCategory = cat },
+                            label = { Text(cat.labelTr) }
+                        )
+                    }
                 }
-                items(transactions.take(15), key = { it.id }) { tx ->
+            }
+
+            if (filteredTransactions.isEmpty()) {
+                item {
+                    KarsimaInfoCallout(
+                        title = "İşlem kaydı bulunamadı",
+                        body = "Seçilen kategoriye ait cüzdan hareketi henüz yok."
+                    )
+                }
+            } else {
+                items(filteredTransactions.take(25), key = { it.id }) { tx ->
+                    val txStatus = TransactionStatus.fromNameOrDefault(tx.status)
+                    val statusBadgeColor = when (txStatus) {
+                        TransactionStatus.COMPLETED -> KarsimaSuccessContainer
+                        TransactionStatus.PENDING -> MaterialTheme.colorScheme.secondaryContainer
+                        TransactionStatus.REJECTED, TransactionStatus.REVERSED -> KarsimaErrorContainer
+                    }
                     Surface(
                         color = MaterialTheme.colorScheme.surface,
                         shape = RoundedCornerShape(12.dp),
@@ -510,10 +660,41 @@ fun WalletAndVipScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(tx.description, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(3.dp)
+                            ) {
+                                Text(tx.description, style = MaterialTheme.typography.bodyMedium)
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Surface(
+                                        color = statusBadgeColor,
+                                        shape = RoundedCornerShape(6.dp)
+                                    ) {
+                                        Text(
+                                            text = txStatus.labelTr,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                    Text(
+                                        text = buildString {
+                                            append(dateFmt.format(Date(tx.createdAtMillis)))
+                                            if (!tx.referenceCode.isNullOrBlank()) {
+                                                append(" • #${tx.referenceCode.take(10)}")
+                                            }
+                                        },
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
                             Spacer(modifier = Modifier.width(8.dp))
+                            val unit = if (tx.type.contains("DIAMOND", ignoreCase = true) || tx.type.contains("BONUS", ignoreCase = true)) "Elmas" else "Jeton"
                             Text(
-                                text = (if (tx.amount >= 0) "+" else "") + "${tx.amount} Jeton",
+                                text = (if (tx.amount >= 0) "+" else "") + "${tx.amount} $unit",
                                 style = MaterialTheme.typography.labelLarge,
                                 color = if (tx.amount >= 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
                             )

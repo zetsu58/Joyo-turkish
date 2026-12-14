@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -107,6 +108,12 @@ fun MainShellScreen(
     val transactions by joyoViewModel.transactions.collectAsStateWithLifecycle()
     val allReports by joyoViewModel.allReports.collectAsStateWithLifecycle()
     val moderationAudit by joyoViewModel.moderationAudit.collectAsStateWithLifecycle()
+    val userGiftHistory by joyoViewModel.userGiftHistory.collectAsStateWithLifecycle()
+    val agencyMembers by remember(profile.agencyId) {
+        val aid = profile.agencyId
+        if (aid.isNullOrBlank()) kotlinx.coroutines.flow.flowOf(emptyList())
+        else joyoViewModel.observeAgencyMembers(aid)
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
 
     val voiceRooms by joyoViewModel.voiceRooms.collectAsStateWithLifecycle()
     val followedRoomIds by joyoViewModel.followedRoomIds.collectAsStateWithLifecycle()
@@ -124,6 +131,9 @@ fun MainShellScreen(
     }
 
     val unreadNotificationsCount = remember(notifications) { notifications.count { !it.isRead } }
+    val acceptedFriendsCount = remember(friends) {
+        friends.count { it.status == FriendshipStatus.ACCEPTED }
+    }
     val pendingFriendRequests = remember(friends) {
         friends.count { it.status == FriendshipStatus.PENDING_INCOMING }
     }
@@ -224,6 +234,16 @@ fun MainShellScreen(
                 )
             val auditLogs by joyoViewModel.observeRoomAuditLogs(activeRoomId)
                 .collectAsStateWithLifecycle(initialValue = emptyList())
+            val speakerRequests by joyoViewModel.observeSpeakerRequests(activeRoomId)
+                .collectAsStateWithLifecycle(initialValue = emptyList())
+            val participants by joyoViewModel.observeRoomMembers(activeRoomId)
+                .collectAsStateWithLifecycle(initialValue = emptyList())
+            val pkHistory by joyoViewModel.observePkHistory(activeRoomId)
+                .collectAsStateWithLifecycle(initialValue = emptyList())
+            val roomGiftHistory by joyoViewModel.observeRoomGiftHistory(activeRoomId)
+                .collectAsStateWithLifecycle(initialValue = emptyList())
+            val roomGiftLeaderboard by joyoViewModel.observeRoomGiftLeaderboard(activeRoomId)
+                .collectAsStateWithLifecycle(initialValue = emptyList())
             ActiveVoiceRoomScreen(
                 room = activeRoom,
                 currentUser = profile,
@@ -234,6 +254,41 @@ fun MainShellScreen(
                 auditLogs = auditLogs,
                 effects = joyoState.roomEffects,
                 wallet = wallet,
+                audioRoute = joyoState.audioRoute,
+                speakerRequests = speakerRequests,
+                participants = participants,
+                pkHistory = pkHistory,
+                giftHistory = roomGiftHistory,
+                giftLeaderboard = roomGiftLeaderboard,
+                bannerMessage = joyoState.bannerMessage,
+                bannerIsError = joyoState.bannerIsError,
+                onDismissBanner = joyoViewModel::clearBanner,
+                onToggleAudioRoute = joyoViewModel::toggleAudioRoute,
+                onRequestToSpeak = { joyoViewModel.requestToSpeak(activeRoomId) },
+                onReviewSpeakerRequest = { reqId, approve ->
+                    joyoViewModel.reviewSpeakerRequest(activeRoomId, reqId, approve)
+                },
+                onSetMemberRole = { targetId, targetName, role ->
+                    joyoViewModel.setRoomMemberRole(activeRoomId, targetId, targetName, role)
+                },
+                onDemoteSeat = { seatIdx ->
+                    joyoViewModel.demoteSeatToListener(activeRoomId, seatIdx)
+                },
+                onKickOrBanMember = { targetId, targetName, kick, ban ->
+                    joyoViewModel.kickOrBanRoomMember(activeRoomId, targetId, targetName, kick, ban)
+                },
+                onToggleRoomLock = { joyoViewModel.toggleRoomLock(activeRoomId) },
+                onUpdateRoomRules = { rules -> joyoViewModel.updateRoomRules(activeRoomId, rules) },
+                onRequestLiveKitSync = { role ->
+                    joyoViewModel.requestLiveKitAuthoritySync(activeRoomId, role)
+                },
+                onCloseRoom = { joyoViewModel.closeVoiceRoom(activeRoomId) },
+                onReportUser = { targetId, reason, note ->
+                    joyoViewModel.submitReportAndEndIfActive(targetId, reason, note, activeRoomId)
+                },
+                onSendEmojiReaction = { emoji ->
+                    joyoViewModel.sendRoomEmojiReaction(activeRoomId, profile.username, emoji)
+                },
                 onTakeOrLeaveSeat = { seatIdx ->
                     joyoViewModel.takeOrLeaveRoomSeat(activeRoomId, seatIdx)
                 },
@@ -297,6 +352,9 @@ fun MainShellScreen(
     }
 
     // 4) Alt modül ekranları (Market/Çantam, Zengin Club, Görevler, Mini Oyunlar, Biyometri, Ajans, Cüzdan, Moderatör)
+    if (activeSubScreen != ShellSubScreen.NONE) {
+        BackHandler { activeSubScreen = ShellSubScreen.NONE }
+    }
     when (activeSubScreen) {
         ShellSubScreen.STORE -> {
             StoreAndBagScreen(
@@ -319,7 +377,9 @@ fun MainShellScreen(
                 bannerIsError = joyoState.bannerIsError,
                 onToggleInvisibleEntry = joyoViewModel::toggleInvisibleRoomEntry,
                 onBack = { activeSubScreen = ShellSubScreen.NONE },
-                modifier = modifier
+                modifier = modifier,
+                isVip = wallet.isVip,
+                vipExpiresAtMillis = wallet.vipExpiresAtMillis
             )
             return
         }
@@ -376,7 +436,12 @@ fun MainShellScreen(
                 onReviewApplication = joyoViewModel::reviewHostApplication,
                 onRequestPayout = joyoViewModel::requestDiamondPayout,
                 onBack = { activeSubScreen = ShellSubScreen.NONE },
-                modifier = modifier
+                modifier = modifier,
+                agencyTiers = joyoState.agencyTiers,
+                weeklyHostBonus = joyoState.weeklyHostBonus,
+                agencyMembers = agencyMembers,
+                onClaimWeeklyBonus = joyoViewModel::claimWeeklyHostBonus,
+                onRefreshPolicy = joyoViewModel::refreshAgencyAndBonusPolicy
             )
             return
         }
@@ -387,7 +452,13 @@ fun MainShellScreen(
                 onPurchasePackage = joyoViewModel::purchaseCoinPackage,
                 onUpgradeVip = joyoViewModel::upgradeToVip,
                 onBack = { activeSubScreen = ShellSubScreen.NONE },
-                modifier = modifier
+                modifier = modifier,
+                giftHistory = userGiftHistory,
+                billingAvailability = joyoState.billingAvailability,
+                bannerMessage = joyoState.bannerMessage,
+                bannerIsError = joyoState.bannerIsError,
+                onDismissBanner = joyoViewModel::clearBanner,
+                onRequestPlayProduct = joyoViewModel::requestPlayProductPurchase
             )
             return
         }
@@ -503,7 +574,10 @@ fun MainShellScreen(
                         onRefreshSessionToken = onRefreshSessionToken,
                         onFreezeAccount = onFreezeAccount,
                         onDeleteAccount = onDeleteAccount,
-                        onLogout = onLogout
+                        onLogout = onLogout,
+                        friendsCount = acceptedFriendsCount,
+                        pendingRequestsCount = pendingFriendRequests,
+                        onClearCache = joyoViewModel::clearAppCache
                     )
                 }
 
@@ -600,7 +674,14 @@ fun MainShellScreen(
                                         unreadMessagesCount = unreadMessagesCount
                                     )
                                 },
-                                label = { Text(tab.label) },
+                                label = {
+                                    Text(
+                                        text = tab.label,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        style = MaterialTheme.typography.labelSmall
+                                    )
+                                },
                                 modifier = Modifier.testTag("nav_tab_${tab.name.lowercase()}")
                             )
                         }

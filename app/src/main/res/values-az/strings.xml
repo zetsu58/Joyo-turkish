@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">Joyo</string>
+    <string name="welcome_tagline">Yalnız səsinlə bağlan, kafedə yan masadakı biri ilə söhbət edirmiş kimi.</string>
+    <string name="welcome_subtitle">Bir toxunuşla səsli uyğunlaş, canlı səsli otaqlara qoşul və biometrik nişanla güvənlə tanış ol.</string>
+    <string name="action_start">Başla</string>
+    <string name="action_continue">Davam et</string>
+    <string name="action_register">Qeydiyyat</string>
+    <string name="action_login">Daxil ol</string>
+    <string name="action_google_signin">Google ilə davam et</string>
+    <string name="action_save_profile">Profili yadda saxla</string>
+    <string name="action_allow_permissions">Mikrofona icazə ver</string>
+    <string name="action_open_settings">Ayarları aç</string>
+    <string name="permission_rationale_single">Səsli uyğunlaşmalar, canlı səsli otaqlar və səsli biometrik yoxlama üçün mikrofon icazəsinə ehtiyacımız var.</string>
+    <string name="permission_denied_message">Mikrofona giriş alınmadı. Səsli söhbət üçün ayarlardan icazə verin.</string>
+    <string name="age_gate_error">Joyo yalnız 18 yaş və yuxarı istifadəçilər üçündür.</string>
+    <string name="kvkk_consent_label">İcma qaydalarını, məxfilik siyasətini və məlumatların qorunması bildirişini oxudum, təsdiqləyirəm.</string>
+</resources>
