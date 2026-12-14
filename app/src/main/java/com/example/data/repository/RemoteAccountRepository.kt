@@ -144,6 +144,12 @@ class RemoteAccountRepository(
         tokens
     }
 
+    override suspend fun requestPhoneVerification(userId: String, phoneNumber: String): Result<String> =
+        Result.failure(IllegalStateException("Telefon SMS sağlayıcısı bağlanmadan telefon doğrulaması kullanılamaz."))
+
+    override suspend fun confirmPhoneVerification(userId: String, phoneNumber: String, code: String): Result<UserProfile> =
+        Result.failure(IllegalStateException("Telefon SMS sağlayıcısı bağlanmadan telefon doğrulaması kullanılamaz."))
+
     override suspend fun freezeAccount(userId: String): Result<Unit> = runCatching {
         val token = sessionStore.sessionFlow.first().accessToken ?: throw IllegalStateException("Oturum bulunamadı.")
         body(api.freezeAccount("Bearer " + token))
