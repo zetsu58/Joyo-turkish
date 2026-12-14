@@ -160,6 +160,12 @@ interface KarsimaApiService {
         @Body body: JoinVoiceRoomRequestDto
     ): Response<VoiceRoomJoinResponseDto>
 
+    @retrofit2.http.DELETE("api/v1/rooms/{roomId}")
+    suspend fun closeVoiceRoom(
+        @Header("Authorization") bearerToken: String,
+        @Path("roomId") roomId: String
+    ): Response<Unit>
+
     @POST("api/v1/rooms/{roomId}/leave")
     suspend fun leaveVoiceRoom(
         @Header("Authorization") bearerToken: String,
