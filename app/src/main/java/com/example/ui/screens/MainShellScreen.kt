@@ -35,6 +35,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -100,7 +102,14 @@ fun MainShellScreen(
     var showNotificationsDialog by rememberSaveable { mutableStateOf(false) }
 
     val joyoState by joyoViewModel.uiState.collectAsStateWithLifecycle()
-    val billingActivity = LocalContext.current as? Activity
+    val localContext = LocalContext.current
+    val billingActivity = remember(localContext) {
+        var currentContext: Context = localContext
+        while (currentContext is ContextWrapper && currentContext !is Activity) {
+            currentContext = currentContext.baseContext
+        }
+        currentContext as? Activity
+    }
     val settings by joyoViewModel.settings.collectAsStateWithLifecycle()
     val onlineCount by joyoViewModel.onlineCount.collectAsStateWithLifecycle()
     val friends by joyoViewModel.friends.collectAsStateWithLifecycle()
