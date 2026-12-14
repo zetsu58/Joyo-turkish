@@ -120,4 +120,50 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
       }))
     };
   });
+
+  app.post("/api/v1/agency", async (req, reply) => {
+    const userId = await requireVerifiedUser(req, reply); if (!userId) return;
+    const parsed = z.object({ name: z.string().trim().min(2).max(80) }).safeParse(req.body);
+    if (!parsed.success) return reply.code(400).send({ error: "INVALID_AGENCY_NAME" });
+    const existing = await prisma.agencyMember.findFirst({
+      where: { userId, status: "ACTIVE", role: "OWNER", agency: { status: "ACTIVE" } }
+    });
+    if (existing) return reply.code(409).send({ error: "AGENCY_ALREADY_OWNED" });
+    const agency = await prisma.agency.create({
+      data: {
+        name: parsed.data.name,
+        ownerId: userId,
+        members: { create: { userId, role: "OWNER", status: "ACTIVE" } }
+      },
+      select: { id: true, name: true, members: { where: { userId }, select: { role: true, joinedAt: true }, take: 1 } }
+    });
+    const membership = agency.members[0]!;
+    return reply.code(201).send({
+      agencyId: agency.id, agencyName: agency.name, role: membership.role,
+      joinedAt: membership.joinedAt.toISOString()
+    });
+  });
+
+  app.post("/api/v1/agency/:agencyId/members", async (req, reply) => {
+    const userId = await requireVerifiedUser(req, reply); if (!userId) return;
+    const params = z.object({ agencyId: z.string().uuid() }).safeParse(req.params);
+    const body = z.object({ userId: z.string().uuid(), role: z.enum(["PUBLISHER", "ADMIN"]).default("PUBLISHER") }).safeParse(req.body);
+    if (!params.success || !body.success) return reply.code(400).send({ error: "INVALID_MEMBER_REQUEST" });
+    if (body.data.userId === userId) return reply.code(400).send({ error: "CANNOT_ADD_SELF" });
+    const actor = await prisma.agencyMember.findFirst({
+      where: { agencyId: params.data.agencyId, userId, status: "ACTIVE", role: { in: ["OWNER", "ADMIN"] }, agency: { status: "ACTIVE" } }
+    });
+    if (!actor) return reply.code(403).send({ error: "AGENCY_PERMISSION_DENIED" });
+    const target = await prisma.user.findUnique({ where: { id: body.data.userId }, select: { id: true, status: true, emailVerifiedAt: true } });
+    if (!target || target.status !== "ACTIVE" || !target.emailVerifiedAt) return reply.code(404).send({ error: "ELIGIBLE_USER_NOT_FOUND" });
+    const current = await prisma.agencyMember.findFirst({
+      where: { userId: target.id, status: "ACTIVE", agency: { status: "ACTIVE" } }
+    });
+    if (current) return reply.code(409).send({ error: "USER_ALREADY_IN_AGENCY" });
+    await prisma.agencyMember.create({
+      data: { agencyId: params.data.agencyId, userId: target.id, role: body.data.role, status: "ACTIVE" }
+    });
+    return reply.code(201).send({ accepted: true });
+  });
+
 }
