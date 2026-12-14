@@ -196,4 +196,106 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
     });
     return reply.code(204).send();
   });
+
+  // Token endpoint used by the Android client. Role is derived from persisted
+  // membership; a client-supplied requestedRole is never trusted for privileges.
+  app.post("/api/v1/rooms/:roomId/token", async (req, reply) => {
+    const userId = await requireVerifiedUser(req, reply);
+    if (!userId) return;
+    if (!liveKitReady()) return reply.code(503).send({ error: "VOICE_MEDIA_NOT_CONFIGURED" });
+    const params = z.object({ roomId: z.string().uuid() }).safeParse(req.params);
+    const body = z.object({
+      roomId: z.string().uuid(),
+      requestedRole: z.string().max(24).optional()
+    }).safeParse(req.body);
+    if (!params.success || !body.success || body.data.roomId !== params.data.roomId) {
+      return reply.code(400).send({ error: "INVALID_INPUT" });
+    }
+    const room = await prisma.voiceRoom.findUnique({ where: { id: params.data.roomId } });
+    if (!room || !room.isActive) return reply.code(404).send({ error: "ROOM_NOT_FOUND" });
+    const member = await prisma.voiceRoomMember.findUnique({
+      where: { roomId_userId: { roomId: room.id, userId } }
+    });
+    if (!member) return reply.code(403).send({ error: "ROOM_MEMBERSHIP_REQUIRED" });
+    const profile = await prisma.profile.findUnique({ where: { userId }, select: { username: true } });
+    const canPublishAudio = member.role === "HOST" || member.seatIndex !== null;
+    const token = await createLiveKitToken(userId, room.id, profile?.username ?? "Joyo user", canPublishAudio);
+    return {
+      roomId: room.id,
+      serverUrl: token.url,
+      participantToken: token.token,
+      grantedRole: member.role === "HOST" ? "HOST" : canPublishAudio ? "SPEAKER" : "LISTENER",
+      canPublishAudio,
+      expiresAtMillis: token.expiresAtMillis
+    };
+  });
+
+  // Only the room owner can grant or revoke microphone seats.
+  app.post("/api/v1/rooms/:roomId/seats/promote", async (req, reply) => {
+    const userId = await requireVerifiedUser(req, reply);
+    if (!userId) return;
+    const params = z.object({ roomId: z.string().uuid() }).safeParse(req.params);
+    const body = z.object({
+      targetUserId: z.string().uuid(),
+      seatIndex: z.number().int().min(1).max(47).nullable().optional(),
+      reason: z.string().max(240).optional()
+    }).safeParse(req.body);
+    if (!params.success || !body.success) return reply.code(400).send({ error: "INVALID_INPUT" });
+    const room = await prisma.voiceRoom.findUnique({ where: { id: params.data.roomId } });
+    if (!room || !room.isActive) return reply.code(404).send({ error: "ROOM_NOT_FOUND" });
+    if (room.hostId !== userId) return reply.code(403).send({ error: "HOST_ONLY" });
+    const target = await prisma.voiceRoomMember.findUnique({
+      where: { roomId_userId: { roomId: room.id, userId: body.data.targetUserId } }
+    });
+    if (!target) return reply.code(404).send({ error: "ROOM_MEMBER_NOT_FOUND" });
+    if (target.role === "HOST") return reply.code(409).send({ error: "HOST_SEAT_CANNOT_BE_CHANGED" });
+    let seatIndex = body.data.seatIndex ?? null;
+    if (seatIndex === null) {
+      const occupied = new Set((await prisma.voiceRoomMember.findMany({
+        where: { roomId: room.id, seatIndex: { not: null } },
+        select: { seatIndex: true }
+      })).map(item => item.seatIndex));
+      for (let index = 1; index < room.capacity; index++) {
+        if (!occupied.has(index)) { seatIndex = index; break; }
+      }
+    }
+    if (seatIndex === null || seatIndex >= room.capacity) {
+      return reply.code(409).send({ error: "NO_AVAILABLE_SEAT" });
+    }
+    try {
+      await prisma.voiceRoomMember.update({
+        where: { id: target.id },
+        data: { seatIndex, role: "SPEAKER" }
+      });
+    } catch {
+      return reply.code(409).send({ error: "SEAT_UNAVAILABLE" });
+    }
+    return reply.code(200).send({ accepted: true, targetUserId: target.userId, seatIndex });
+  });
+
+  app.post("/api/v1/rooms/:roomId/seats/demote", async (req, reply) => {
+    const userId = await requireVerifiedUser(req, reply);
+    if (!userId) return;
+    const params = z.object({ roomId: z.string().uuid() }).safeParse(req.params);
+    const body = z.object({
+      targetUserId: z.string().uuid(),
+      seatIndex: z.number().int().min(0).max(47).nullable().optional(),
+      reason: z.string().max(240).optional()
+    }).safeParse(req.body);
+    if (!params.success || !body.success) return reply.code(400).send({ error: "INVALID_INPUT" });
+    const room = await prisma.voiceRoom.findUnique({ where: { id: params.data.roomId } });
+    if (!room || !room.isActive) return reply.code(404).send({ error: "ROOM_NOT_FOUND" });
+    if (room.hostId !== userId) return reply.code(403).send({ error: "HOST_ONLY" });
+    const target = await prisma.voiceRoomMember.findUnique({
+      where: { roomId_userId: { roomId: room.id, userId: body.data.targetUserId } }
+    });
+    if (!target) return reply.code(404).send({ error: "ROOM_MEMBER_NOT_FOUND" });
+    if (target.role === "HOST") return reply.code(409).send({ error: "HOST_SEAT_CANNOT_BE_CHANGED" });
+    await prisma.voiceRoomMember.update({
+      where: { id: target.id },
+      data: { seatIndex: null, role: "LISTENER" }
+    });
+    return reply.code(200).send({ accepted: true, targetUserId: target.userId });
+  });
+
 }
