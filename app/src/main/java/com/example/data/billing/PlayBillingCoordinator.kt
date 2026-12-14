@@ -9,6 +9,7 @@ import com.example.domain.model.PlayBillingCatalog
 import com.example.domain.model.PlayBillingProductSpec
 import com.example.domain.model.VipMembershipStatus
 import java.util.UUID
+import java.security.MessageDigest
 
 sealed interface BillingAvailability {
     data object Ready : BillingAvailability
@@ -73,7 +74,8 @@ class PlayBillingCoordinator(
             return PlayPurchaseOutcome.BlockedOrUnavailable("Geçersiz satın alma jetonu.")
         }
 
-        val nonceKey = "play_purchase:$cleanToken"
+        val tokenDigest = MessageDigest.getInstance("SHA-256").digest(cleanToken.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+        val nonceKey = "play_purchase:$tokenDigest"
         if (featureDao.getClaimedNonce(nonceKey) != null) {
             return PlayPurchaseOutcome.DuplicateIgnored(
                 "Bu satın alma fişi daha önce işlendi (Yinelenen işlem koruması)."
