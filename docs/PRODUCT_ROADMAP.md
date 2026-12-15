@@ -142,7 +142,7 @@ Do not label items 7–11 complete until their evidence gates have passed. Rende
 ### 2026-12-15 follow-up — Android media upload client
 - Added Android DTOs for media presign, completion, and temporary read URL; API calls explicitly carry the bearer token.
 - Added `MediaUploadRepository`: validates JPEG/PNG/WebP, enforces a 10 MiB client limit, obtains a presigned PUT URL, uploads with a separate credential-free OkHttp client, asks the API to verify the stored object, and obtains a temporary read URL.
-- Not yet connected to avatar or Moments UI. The current read URL expires after five minutes and the backend read endpoint is owner-only; persisting it in public profiles/posts would create broken links and other users could not read the media. Before UI wiring, add a durable, authorization-aware media delivery contract (e.g. stable public image URL or authenticated image proxy with explicit visibility rules).
+- Profile avatar upload is connected to remote profile saving. Moments image upload/create, authenticated feed reads, and per-viewer signed URL resolution are connected to the Moments tab. Signed URLs expire after five minutes and are refreshed when the tab is opened; they are not stored as permanent IDs.
 - Android build and storage integration tests have not been run.
 
 
@@ -152,5 +152,5 @@ Do not label items 7–11 complete until their evidence gates have passed. Rende
 - [x] Add owner-checked avatar attachment and READY-image validation for Moments creation.
 - [x] Permit signed URL resolution for owned assets and assets referenced by a profile avatar or Moments post; unreferenced assets stay private.
 - [x] Wire Android remote profile saving to upload/attach avatars and resolve fresh signed URLs.
-- [ ] Wire the Moments screen/feed to upload, attach, display and refresh image URLs.
+- [x] Wire Moments screen/feed to upload, attach, display and refresh image URLs on tab entry.
 - [ ] Add migration, moderation scanning, orphan cleanup, and object-store/device integration tests.
