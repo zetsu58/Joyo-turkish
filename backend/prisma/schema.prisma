@@ -59,6 +59,7 @@ model Profile {
   avatarUrl String?
   interests String[] @default([])
   phoneVerified Boolean @default(false)
+  hiddenRoomIdentity Boolean @default(false)
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 model RefreshSession {
