@@ -11,6 +11,7 @@ import com.example.data.local.StoredSessionState
 import com.example.data.repository.AccountRepository
 import com.example.data.repository.LocalAccountRepository
 import com.example.data.repository.RemoteAccountRepository
+import com.example.data.repository.MediaUploadRepository
 import com.example.data.remote.KarsimaApiClient
 import com.example.BuildConfig
 import com.example.domain.model.Gender
@@ -517,7 +518,10 @@ class AccountViewModel(
             val sessionStore = SessionDataStore(appContext)
             val api = KarsimaApiClient.createOrNull()
             val repo = when {
-                api != null -> RemoteAccountRepository(db.accountDao(), sessionStore, db.featureDao(), api)
+                api != null -> RemoteAccountRepository(
+                    db.accountDao(), sessionStore, db.featureDao(), api,
+                    MediaUploadRepository(appContext.contentResolver, api)
+                )
                 BuildConfig.DEBUG -> LocalAccountRepository(db.accountDao(), sessionStore, db.featureDao())
                 else -> error("Üretim sürümü için KARSIMA_API_BASE_URL tanımlanmalıdır.")
             }
