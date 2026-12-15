@@ -436,16 +436,17 @@ fun RichClubAndLevelsScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Görünmez Oda Girişi (Hayalet Mod)", style = MaterialTheme.typography.titleSmall)
+                                Text("Süper Zengin Hayalet Modu", style = MaterialTheme.typography.titleSmall)
                                 Text(
-                                    text = "Zengin Club R5+ üyeleri sesli odalara bildirim düşmeden girebilir",
+                                    text = if (LevelCatalog.hasSuperRichGhostMode(economy.wealthXp)) "SR1+ ayrıcalığı: sesli odalara görünmez giriş. İstediğinde açıp kapatabilirsin." else "SR1 seviyesinde (6.500 Zenginlik XP) açılır. R5 ve R6 bu özelliğe sahip değildir.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                             Switch(
                                 checked = economy.invisibleRoomEntry,
-                                onCheckedChange = { onToggleInvisibleEntry() }
+                                onCheckedChange = { onToggleInvisibleEntry() },
+                                enabled = LevelCatalog.hasSuperRichGhostMode(economy.wealthXp)
                             )
                         }
                     }
@@ -454,7 +455,7 @@ fun RichClubAndLevelsScreen(
 
             item {
                 Text(
-                    text = "Zengin Club (R1–R6) & Süper Zengin Kulübü (R7–R10)",
+                    text = "Zengin Club (R1–R6) & Süper Zengin Kulübü (SR1–SR4)",
                     style = MaterialTheme.typography.titleMedium
                 )
             }
