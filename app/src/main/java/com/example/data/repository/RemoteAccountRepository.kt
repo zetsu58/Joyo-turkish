@@ -180,10 +180,21 @@ class RemoteAccountRepository(
     override suspend fun saveProfile(userId: String, username: String, birthDateIso: String, gender: Gender, country: String, city: String, bio: String, avatarUri: String?, interests: List<String>): Result<UserProfile> = runCatching {
         val token = validAccessToken()
         val bearerToken = "Bearer " + token
-        val remoteAvatarUrl = avatarUri?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
-        val dto = ProfileUpdateRequestDto(username.trim(), birthDateIso, gender.name, countryCode(country), city.trim(), bio.trim(), remoteAvatarUrl, interests.distinct().take(5))
-        var profile = body(api.updateProfile(bearerToken, dto)) as UserProfileDto
+        val currentProfile = runCatching {
+            val response = api.getCurrentUser(bearerToken)
+            if (response.isSuccessful) response.body() else null
+        }.getOrNull()
         val localAvatar = avatarUri?.takeIf { it.startsWith("file://") || it.startsWith("content://") }
+        val hasAttachedAvatar = currentProfile?.avatarAssetId != null
+        val remoteAvatarUrl = if (hasAttachedAvatar) null else avatarUri?.takeIf {
+            it.startsWith("https://") || it.startsWith("http://")
+        }
+        val retainedAssetId = if (localAvatar == null && remoteAvatarUrl == null) currentProfile?.avatarAssetId else null
+        val dto = ProfileUpdateRequestDto(
+            username.trim(), birthDateIso, gender.name, countryCode(country), city.trim(), bio.trim(),
+            remoteAvatarUrl, interests.distinct().take(5), retainedAssetId
+        )
+        var profile = body(api.updateProfile(bearerToken, dto)) as UserProfileDto
         if (localAvatar != null) {
             val uploader = mediaUploadRepository ?: throw IllegalStateException("Güvenli medya yükleme servisi yapılandırılmadı.")
             uploader.uploadAndAttachProfileAvatar(Uri.parse(localAvatar), bearerToken)
