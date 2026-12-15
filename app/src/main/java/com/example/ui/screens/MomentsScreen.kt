@@ -77,12 +77,13 @@ fun MomentsTab(
     onSelectFilter: (MomentFilter) -> Unit,
     onPublishMoment: suspend (String, String?) -> Boolean,
     onToggleLike: (String) -> Unit,
-    onAddComment: (String) -> Unit,
+    onAddComment: (String, String) -> Unit,
     onOpenChatWithAuthor: (String) -> Unit,
     onEnterRoom: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var showComposeDialog by remember { mutableStateOf(false) }
+    var commentTargetId by remember { mutableStateOf<String?>(null) }
 
     val friendIds = remember(friends) {
         friends.filter { it.status == FriendshipStatus.ACCEPTED }.map { it.peer.id }.toSet() + currentUser.id
@@ -160,7 +161,7 @@ fun MomentsTab(
                         post = post,
                         isMine = post.authorId == currentUser.id,
                         onToggleLike = { onToggleLike(post.id) },
-                        onComment = { onAddComment(post.id) },
+                        onComment = { commentTargetId = post.id },
                         onOpenChat = { onOpenChatWithAuthor(post.authorId) },
                         onEnterRoom = { post.activeRoomId?.let(onEnterRoom) }
                     )
@@ -173,6 +174,12 @@ fun MomentsTab(
         ComposeMomentDialog(
             onDismiss = { showComposeDialog = false },
             onPublish = onPublishMoment
+        )
+    }
+    commentTargetId?.let { postId ->
+        MomentCommentDialog(
+            onDismiss = { commentTargetId = null },
+            onSubmit = { body -> onAddComment(postId, body) }
         )
     }
 }
@@ -405,3 +412,32 @@ private fun ComposeMomentDialog(
         }
     )
 }
+
+@Composable
+private fun MomentCommentDialog(
+    onDismiss: () -> Unit,
+    onSubmit: (String) -> Unit
+) {
+    var body by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Yorum yaz") },
+        text = {
+            OutlinedTextField(
+                value = body,
+                onValueChange = { if (it.length <= 300) body = it },
+                label = { Text("Yorumun") },
+                minLines = 2,
+                maxLines = 4,
+                modifier = Modifier.fillMaxWidth()
+            )
+        },
+        confirmButton = {
+            Button(onClick = { onSubmit(body.trim()); onDismiss() }, enabled = body.trim().isNotEmpty()) {
+                Text("Gönder")
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Vazgeç") } }
+    )
+}
+
