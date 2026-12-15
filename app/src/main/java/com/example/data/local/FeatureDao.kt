@@ -110,6 +110,16 @@ interface FeatureDao {
     @Query("SELECT * FROM voice_room_messages WHERE roomId = :roomId ORDER BY createdAtMillis ASC")
     fun observeRoomMessages(roomId: String): Flow<List<VoiceRoomMessageEntity>>
 
+    @Query(
+        "SELECT m.id, m.roomId, m.senderUsername, m.text, m.isGiftSystem, m.createdAtMillis, " +
+            "COALESCE(e.invisibleRoomEntry, 0) AS isIdentityHidden " +
+            "FROM voice_room_messages AS m " +
+            "LEFT JOIN users AS u ON u.username = m.senderUsername " +
+            "LEFT JOIN user_economy_progress AS e ON e.userId = u.id " +
+            "WHERE m.roomId = :roomId ORDER BY m.createdAtMillis ASC"
+    )
+    fun observeRoomMessagesWithPrivacy(roomId: String): Flow<List<VoiceRoomMessagePrivacyRow>>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertRoomMessage(message: VoiceRoomMessageEntity)
 
