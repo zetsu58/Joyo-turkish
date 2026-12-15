@@ -114,3 +114,21 @@ This roadmap is based on the current repository code and the backend readiness n
 - Every moderator action must be permission-checked server-side and audited.
 - Run backend validation/build and Android assemble/unit tests before release; perform two-device voice, billing license-test and physical-device lifecycle checks.
 - No GitHub Actions dependency is assumed; checks can be run locally or in the chosen build environment.
+
+## 11-point completion tracker (updated 2026-12-15)
+
+| # | Work item | Repository status | External gate |
+|---:|---|---|---|
+| 1 | Backend core API | Implemented foundation; endpoint coverage still incomplete | Build + API integration tests |
+| 2 | LiveKit active-user permission synchronization | Code added for active participant promote/demote; rollback/compensation included | LiveKit secrets + two-device verification |
+| 3 | Wallet and diamond ledger | PostgreSQL ledger and atomic room-gift settlement exist | Audit every local reward/store path; reconcile Android flows |
+| 4 | Google Play purchase verification | Publisher API receipt verification and RTDN exist | Play service account, package ID, Play Console products and license tests |
+| 5 | Diamond withdrawal/payment | Encrypted IBAN, MOD-97, reserve/review/refund/manual paid confirmation exist | KYC approval and real bank transfer provider; no automatic payout |
+| 6 | Media storage/upload | S3-compatible signed upload/read API added; object ownership and metadata checked | Configure S3/R2 credentials; wire Android avatar/Moments and scan content |
+| 7 | Android APK/device tests | Not run in this environment | Gradle build and physical Android devices |
+| 8 | Render deployment | Existing `yakin-joyo` service points to a different repository (`zetsu58/Joyo`) | Correct source repo/root directory and configure secrets before deploy |
+| 9 | Backend build/Prisma validation | Not run in this environment | Run `npm install`, `npm run db:validate`, `npm run build` |
+| 10 | Financial server verification | Play purchases and room gifts server-authoritative; local mission/store rewards still need audit/connection | Disable or migrate remaining local-only coin/diamond paths |
+| 11 | Missing integration alignment | API contracts and docs updated; media and voice integrations remain partly unconnected | Android API wiring, credentials and end-to-end tests |
+
+Do not label items 7–11 complete until their evidence gates have passed. Render deployment was intentionally not triggered because the connected free service is wired to a different GitHub repository and the current database is a temporary free instance with a stated expiry date.
