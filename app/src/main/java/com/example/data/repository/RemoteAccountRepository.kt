@@ -1,5 +1,6 @@
 package com.example.data.repository
 
+import android.net.Uri
 import com.example.data.local.AccountDao
 import com.example.data.local.FeatureDao
 import com.example.data.local.SessionDataStore
@@ -17,7 +18,8 @@ class RemoteAccountRepository(
     private val accountDao: AccountDao,
     private val sessionStore: SessionDataStore,
     featureDao: FeatureDao?,
-    private val api: KarsimaApiService
+    private val api: KarsimaApiService,
+    private val mediaUploadRepository: MediaUploadRepository? = null
 ) : LocalAccountRepository(accountDao, sessionStore, featureDao) {
 
     private fun body(response: retrofit2.Response<*>): Any {
@@ -44,7 +46,7 @@ class RemoteAccountRepository(
         val device = sessionStore.getOrCreateDeviceId()
         sessionStore.saveSession(SessionTokens(auth.userId, auth.accessToken, auth.refreshToken, auth.accessExpiresAtMillis, device))
         val dto = body(api.getCurrentUser("Bearer " + auth.accessToken)) as UserProfileDto
-        return auth to cache(dto)
+        return auth to cacheWithMediaUrl(dto, "Bearer " + auth.accessToken)
     }
 
     private suspend fun cache(dto: UserProfileDto): UserProfile {
@@ -83,6 +85,16 @@ class RemoteAccountRepository(
         )
     }
 
+    private suspend fun cacheWithMediaUrl(dto: UserProfileDto, bearerToken: String): UserProfile {
+        val resolvedUrl = dto.avatarUrl ?: dto.avatarAssetId?.let { assetId ->
+            runCatching {
+                val response = api.getMediaUrl(bearerToken, assetId)
+                if (response.isSuccessful) response.body()?.url else null
+            }.getOrNull()
+        }
+        return cache(dto.copy(avatarUrl = resolvedUrl))
+    }
+
     private suspend fun validAccessToken(): String {
         val session = sessionStore.sessionFlow.first()
         val token = session.accessToken ?: throw IllegalStateException("Oturum bulunamadı.")
@@ -103,7 +115,7 @@ class RemoteAccountRepository(
                 token = refreshAccessTokenIfNeeded(userId).getOrThrow().accessToken
                 response = api.getCurrentUser("Bearer " + token)
             }
-            cache(body(response) as UserProfileDto)
+            cacheWithMediaUrl(body(response) as UserProfileDto, "Bearer " + token)
         }
     }
 
@@ -167,11 +179,18 @@ class RemoteAccountRepository(
 
     override suspend fun saveProfile(userId: String, username: String, birthDateIso: String, gender: Gender, country: String, city: String, bio: String, avatarUri: String?, interests: List<String>): Result<UserProfile> = runCatching {
         val token = validAccessToken()
-        val avatarUrl = avatarUri?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
-        val dto = ProfileUpdateRequestDto(username.trim(), birthDateIso, gender.name, countryCode(country), city.trim(), bio.trim(), avatarUrl, interests.distinct().take(5))
-        val profile = body(api.updateProfile("Bearer " + token, dto)) as UserProfileDto
+        val bearerToken = "Bearer " + token
+        val remoteAvatarUrl = avatarUri?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+        val dto = ProfileUpdateRequestDto(username.trim(), birthDateIso, gender.name, countryCode(country), city.trim(), bio.trim(), remoteAvatarUrl, interests.distinct().take(5))
+        var profile = body(api.updateProfile(bearerToken, dto)) as UserProfileDto
+        val localAvatar = avatarUri?.takeIf { it.startsWith("file://") || it.startsWith("content://") }
+        if (localAvatar != null) {
+            val uploader = mediaUploadRepository ?: throw IllegalStateException("Güvenli medya yükleme servisi yapılandırılmadı.")
+            uploader.uploadAndAttachProfileAvatar(Uri.parse(localAvatar), bearerToken)
+            profile = body(api.getCurrentUser(bearerToken)) as UserProfileDto
+        }
         sessionStore.markOnboardingCompleted()
-        cache(profile)
+        cacheWithMediaUrl(profile, bearerToken)
     }
 
     override suspend fun refreshAccessTokenIfNeeded(userId: String): Result<SessionTokens> = runCatching {
@@ -180,7 +199,7 @@ class RemoteAccountRepository(
         val auth = body(api.refreshToken(RefreshTokenRequestDto(old, device))) as AuthResponseDto
         val tokens = SessionTokens(auth.userId, auth.accessToken, auth.refreshToken, auth.accessExpiresAtMillis, device)
         sessionStore.saveSession(tokens)
-        runCatching { cache(body(api.getCurrentUser("Bearer " + auth.accessToken)) as UserProfileDto) }
+        runCatching { cacheWithMediaUrl(body(api.getCurrentUser("Bearer " + auth.accessToken)) as UserProfileDto, "Bearer " + auth.accessToken) }
         tokens
     }
 
