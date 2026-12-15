@@ -217,7 +217,7 @@ fun HomeMatchTab(
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.WorkspacePremium,
-                            contentDescription = "Jeton, elmas ve VIP",
+                            contentDescription = "Jeton, elmas ve JOYO PLUS",
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(18.dp)
                         )
@@ -228,7 +228,7 @@ fun HomeMatchTab(
                             )
                             if (wallet.isVip) {
                                 Text(
-                                    text = "VIP ÜYE",
+                                    text = "JOYO PLUS",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.primary
                                 )
