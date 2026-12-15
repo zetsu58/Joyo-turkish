@@ -61,6 +61,22 @@ data class MomentPostDto(
 data class MomentFeedResponseDto(val moments: List<MomentPostDto>)
 
 @JsonClass(generateAdapter = true)
+data class MomentCommentCreateRequestDto(val body: String)
+
+@JsonClass(generateAdapter = true)
+data class MomentCommentDto(
+    val id: String,
+    val postId: String,
+    val userId: String,
+    val username: String?,
+    val body: String,
+    val createdAt: String
+)
+
+@JsonClass(generateAdapter = true)
+data class MomentCommentsResponseDto(val comments: List<MomentCommentDto>)
+
+@JsonClass(generateAdapter = true)
 data class MediaAssetAttachRequestDto(val assetId: String)
 
 @JsonClass(generateAdapter = true)
@@ -348,6 +364,19 @@ interface KarsimaApiService {
         @Header("Authorization") bearerToken: String,
         @Path("postId") postId: String
     ): Response<MomentLikeResponseDto>
+
+    @GET("api/v1/moments/{postId}/comments")
+    suspend fun fetchMomentComments(
+        @Header("Authorization") bearerToken: String,
+        @Path("postId") postId: String
+    ): Response<MomentCommentsResponseDto>
+
+    @POST("api/v1/moments/{postId}/comments")
+    suspend fun createMomentComment(
+        @Header("Authorization") bearerToken: String,
+        @Path("postId") postId: String,
+        @Body body: MomentCommentCreateRequestDto
+    ): Response<MomentCommentDto>
 
     @JsonClass(generateAdapter = true)
     data class MomentLikeResponseDto(val liked: Boolean, val likesCount: Int)
