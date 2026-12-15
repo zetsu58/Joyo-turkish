@@ -39,7 +39,7 @@ class MediaUploadRepository(
         .callTimeout(120, TimeUnit.SECONDS)
         .build()
 ) {
-    suspend fun uploadImage(uri: Uri): UploadedMedia = withContext(Dispatchers.IO) {
+    suspend fun uploadImage(uri: Uri, bearerToken: String): UploadedMedia = withContext(Dispatchers.IO) {
         val mimeType = contentResolver.getType(uri)
             ?.substringBefore(';')
             ?.lowercase()
@@ -67,7 +67,8 @@ class MediaUploadRepository(
 
         if (bytes.isEmpty()) throw IllegalArgumentException("Fotoğraf dosyası boş.")
         val presignResponse = api.createMediaUpload(
-            MediaPresignRequestDto(mimeType = mimeType, sizeBytes = bytes.size.toLong())
+            bearerToken = bearerToken,
+            body = MediaPresignRequestDto(mimeType = mimeType, sizeBytes = bytes.size.toLong())
         )
         if (!presignResponse.isSuccessful) {
             throw IOException("Medya yükleme izni alınamadı (HTTP ${presignResponse.code()}).")
@@ -89,7 +90,7 @@ class MediaUploadRepository(
             }
         }
 
-        val completeResponse = api.completeMediaUpload(presign.assetId)
+        val completeResponse = api.completeMediaUpload(bearerToken, presign.assetId)
         if (!completeResponse.isSuccessful) {
             throw IOException("Yüklenen dosya sunucuda doğrulanamadı (HTTP ${completeResponse.code()}).")
         }
@@ -99,7 +100,7 @@ class MediaUploadRepository(
             throw IOException("Medya dosyası kullanıma hazır olarak onaylanmadı.")
         }
 
-        val urlResponse = api.getMediaUrl(presign.assetId)
+        val urlResponse = api.getMediaUrl(bearerToken, presign.assetId)
         if (!urlResponse.isSuccessful) {
             throw IOException("Medya görüntüleme bağlantısı alınamadı (HTTP ${urlResponse.code()}).")
         }
