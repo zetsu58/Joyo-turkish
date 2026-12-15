@@ -122,7 +122,7 @@ data class InCallMessage(
     val sentAtMillis: Long
 )
 
-// --- Xena / Somatch Tarzı Sesli Odalar ---
+// --- JOYO Sesli Odalar ---
 
 enum class VoiceRoomCategory(val labelTr: String) {
     SOHBET("Sohbet"),
