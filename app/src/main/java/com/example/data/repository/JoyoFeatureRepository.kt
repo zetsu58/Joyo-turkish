@@ -924,7 +924,7 @@ class JoyoFeatureRepository(
     )
 
     suspend fun upgradeToVip(userId: String): Result<WalletSummary> = Result.failure(
-        IllegalStateException("VIP üyelik yalnızca doğrulanmış Google Play aboneliğiyle etkinleştirilebilir. Cihazdaki yerel jetonlarla VIP açma kapalı.")
+        IllegalStateException("JOYO PLUS üyeliği yalnızca doğrulanmış Google Play aboneliğiyle etkinleştirilebilir. Cihazdaki yerel jetonlarla VIP açma kapalı.")
     )
 
     private fun orderedPair(u1: String, u2: String): Pair<String, String> =
