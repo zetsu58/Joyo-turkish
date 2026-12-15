@@ -229,6 +229,17 @@ data class VoiceRoomMessageEntity(
     val createdAtMillis: Long
 )
 
+/** Read-only room chat projection used to mask the sender when hidden identity mode is active. */
+data class VoiceRoomMessagePrivacyRow(
+    val id: String,
+    val roomId: String,
+    val senderUsername: String,
+    val text: String,
+    val isGiftSystem: Boolean,
+    val createdAtMillis: Long,
+    val isIdentityHidden: Boolean
+)
+
 @Entity(tableName = "user_economy_progress")
 data class UserEconomyEntity(
     @PrimaryKey val userId: String,
