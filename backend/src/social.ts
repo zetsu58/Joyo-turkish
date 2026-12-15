@@ -78,7 +78,7 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     const post = await prisma.momentPost.create({
       data: { authorId: userId, body, mediaAssetId: parsed.data.mediaAssetId ?? null, activeRoomId: parsed.data.activeRoomId ?? null }
     });
-    const profile = await prisma.profile.findUnique({ where: { userId }, select: { username: true } });
+    const profile = await prisma.profile.findUnique({ where: { userId }, select: { username: true, city: true } });
     return reply.code(201).send({
       id: post.id, authorId: post.authorId, authorUsername: profile?.username ?? null,
       authorCity: profile?.city ?? "", body: post.body, mediaAssetId: post.mediaAssetId,
