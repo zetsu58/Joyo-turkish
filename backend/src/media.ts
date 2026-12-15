@@ -52,8 +52,7 @@ export async function registerMediaRoutes(app: FastifyInstance, authenticate: Au
       const uploadUrl = await getSignedUrl(storage.client, new PutObjectCommand({
         Bucket: storage.bucket,
         Key: objectKey,
-        ContentType: parsed.data.mimeType,
-        ContentLength: parsed.data.sizeBytes,
+        ContentType: parsed.data.mimeType
       }), { expiresIn: 120 });
       return reply.code(201).send({
         assetId: asset.id,
