@@ -90,3 +90,12 @@ Withdrawal operations now have allowlisted admin review endpoints. Admins can in
 
 ## Android media upload client
 The Android API DTOs and `MediaUploadRepository` now implement the presign → direct storage PUT → server completion verification → temporary read URL flow. The direct PUT client does not forward the app bearer token to the storage host. JPEG/PNG/WebP are accepted with a 10 MiB client-side cap. This is upload plumbing only: do not persist the returned five-minute URL as a profile or Moments URL. The current backend read endpoint is owner-only, so cross-user display requires a separately designed, authenticated visibility-aware delivery endpoint before connecting avatar/Moments UI. Build and real S3/R2 tests remain outstanding.
+
+
+## Durable media associations (2026-12-15)
+
+- Added nullable, unique media-asset associations for profile avatars and Moments images. The media URL endpoint now allows the owner or an authenticated user to resolve an asset only after it is attached to a profile avatar or Moments post; unreferenced assets remain owner-only.
+- Added authenticated `PUT /api/v1/users/me/avatar` to attach an already-uploaded READY image owned by the caller. Profile `GET /api/v1/users/me` now returns `avatarAssetId`.
+- Moments create accepts an optional caller-owned READY image asset ID; feed/create responses expose `mediaAssetId`. Image-only Moments are allowed. An asset can be attached to at most one Moment.
+- Android API contracts now include avatar attachment and the profile avatar asset ID. UI/repository wiring and refreshed signed-URL loading remain outstanding.
+- Schema changes require Prisma client regeneration and a reviewed database migration (or the documented db push flow) before deployment. No build, migration, storage-provider, or device test was run in this change.
