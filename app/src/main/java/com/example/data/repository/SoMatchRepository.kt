@@ -301,6 +301,9 @@ class SoMatchRepository(
         val api = apiService
         val session = sessionDataStore?.sessionFlow?.first()
         val token = session?.accessToken?.takeIf { it.isNotBlank() }
+        if (api != null && token == null) {
+            throw IllegalStateException("Oturum süresi dolmuş. Moment paylaşmak için yeniden giriş yap.")
+        }
         if (api != null && token != null) {
             val bearer = "Bearer " + token
             val uploaded = if (!photoUri.isNullOrBlank()) {
@@ -358,9 +361,11 @@ class SoMatchRepository(
         val nowLiked = !post.isLikedByMe
         val api = apiService
         val token = sessionDataStore?.sessionFlow?.first()?.accessToken?.takeIf { it.isNotBlank() }
-        if (api != null && token != null && !post.id.startsWith("moment_")) {
-            val response = if (nowLiked) api.likeMoment("Bearer " + token, postId)
-                else api.unlikeMoment("Bearer " + token, postId)
+        if (api != null && !post.id.startsWith("moment_")) {
+            val bearer = token?.let { "Bearer " + it }
+                ?: throw IllegalStateException("Oturum süresi dolmuş. Beğeni için yeniden giriş yap.")
+            val response = if (nowLiked) api.likeMoment(bearer, postId)
+                else api.unlikeMoment(bearer, postId)
             if (!response.isSuccessful) throw IllegalStateException("Beğeni güncellenemedi (HTTP ${response.code()}).")
             val result = response.body() ?: throw IllegalStateException("Sunucu beğeni yanıtı döndürmedi.")
             featureDao.upsertMomentPost(post.copy(isLikedByMe = result.liked, likesCount = result.likesCount))
@@ -378,8 +383,10 @@ class SoMatchRepository(
         val post = featureDao.getMomentPost(postId) ?: throw IllegalStateException("Moment bulunamadı.")
         val api = apiService
         val token = sessionDataStore?.sessionFlow?.first()?.accessToken?.takeIf { it.isNotBlank() }
-        if (api != null && token != null && !post.id.startsWith("moment_")) {
-            val response = api.createMomentComment("Bearer " + token, postId,
+        if (api != null && !post.id.startsWith("moment_")) {
+            val bearer = token?.let { "Bearer " + it }
+                ?: throw IllegalStateException("Oturum süresi dolmuş. Yorum yapmak için yeniden giriş yap.")
+            val response = api.createMomentComment(bearer, postId,
                 com.example.data.remote.MomentCommentCreateRequestDto(body))
             if (!response.isSuccessful) throw IllegalStateException("Yorum gönderilemedi (HTTP ${response.code()}).")
         }
