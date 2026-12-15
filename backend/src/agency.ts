@@ -204,4 +204,72 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
     return reply.code(201).send({ accepted: true });
   });
 
+
+  // Claim only a pre-approved server-calculated weekly bonus. The client never
+  // supplies an amount; the unique idempotency key prevents duplicate credits.
+  app.post("/api/v1/agencies/weekly-bonus/claim", { config: { rateLimit: { max: 5, timeWindow: "1 minute" } } }, async (req, reply) => {
+    const userId = await requireVerifiedUser(req, reply);
+    if (!userId) return;
+    const idempotencyKey = req.headers["x-idempotency-key"];
+    if (typeof idempotencyKey !== "string" || idempotencyKey.length < 8 || idempotencyKey.length > 128) {
+      return reply.code(400).send({ error: "INVALID_IDEMPOTENCY_KEY" });
+    }
+    try {
+      const result = await prisma.$transaction(async (tx) => {
+        const prior = await tx.walletLedgerEntry.findFirst({
+          where: { userId, type: "PUBLISHER_WEEKLY_BONUS", referenceCode: idempotencyKey }
+        });
+        if (prior) return { duplicate: true, entry: prior };
+
+        const now = new Date();
+        const weekStartsAt = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+        const weekday = weekStartsAt.getUTCDay();
+        weekStartsAt.setUTCDate(weekStartsAt.getUTCDate() - ((weekday + 6) % 7));
+        const weekEndsAt = new Date(weekStartsAt.getTime() + 7 * 24 * 60 * 60 * 1000);
+        const bonus = await tx.publisherWeeklyBonus.findUnique({
+          where: { userId_weekStartsAt_weekEndsAt: { userId, weekStartsAt, weekEndsAt } }
+        });
+        if (!bonus || bonus.status !== "APPROVED" || bonus.bonusDiamonds <= 0n) {
+          throw new Error("BONUS_NOT_CLAIMABLE");
+        }
+
+        const claimed = await tx.publisherWeeklyBonus.updateMany({
+          where: { id: bonus.id, userId, status: "APPROVED" },
+          data: { status: "CLAIMED" }
+        });
+        if (claimed.count !== 1) throw new Error("BONUS_ALREADY_CLAIMED");
+
+        const wallet = await tx.walletAccount.upsert({
+          where: { userId }, create: { userId }, update: {}
+        });
+        const updated = await tx.walletAccount.update({
+          where: { userId }, data: { diamondBalance: { increment: bonus.bonusDiamonds } }
+        });
+        const entry = await tx.walletLedgerEntry.create({ data: {
+          userId, type: "PUBLISHER_WEEKLY_BONUS", category: "BONUS", status: "COMPLETED",
+          amountCoins: 0n, amountDiamonds: bonus.bonusDiamonds,
+          coinBalanceAfter: updated.coinBalance, diamondBalanceAfter: updated.diamondBalance,
+          description: "Onaylı haftalık yayıncı bonusu",
+          referenceCode: idempotencyKey
+        }});
+        return { duplicate: false, entry };
+      }, { isolationLevel: "Serializable" });
+
+      const entry = result.entry;
+      return {
+        duplicate: result.duplicate,
+        id: entry.id, type: entry.type, category: entry.category, status: entry.status,
+        amount: Number(entry.amountDiamonds), description: entry.description,
+        referenceCode: entry.referenceCode, createdAtMillis: entry.createdAt.getTime()
+      };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (message === "BONUS_NOT_CLAIMABLE" || message === "BONUS_ALREADY_CLAIMED") {
+        return reply.code(409).send({ error: message });
+      }
+      req.log.error({ err: error, userId }, "weekly publisher bonus claim failed");
+      return reply.code(409).send({ error: "BONUS_CLAIM_CONFLICT" });
+    }
+  });
+
 }
