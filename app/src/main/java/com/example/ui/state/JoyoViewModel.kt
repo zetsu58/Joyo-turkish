@@ -201,6 +201,13 @@ class JoyoViewModel(
     val momentPosts: StateFlow<List<MomentPostItem>> = soMatchRepository.observeMomentPosts()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
 
+    init {
+        viewModelScope.launch {
+            soMatchRepository.refreshRemoteMoments()
+                .onFailure { err -> _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) } }
+        }
+    }
+
     val agencies: StateFlow<List<AgencySummary>> = voiceAgencyRepository.observeAgencies()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
 
@@ -1207,7 +1214,8 @@ class JoyoViewModel(
 
     fun toggleLikeMoment(postId: String) {
         viewModelScope.launch {
-            soMatchRepository.toggleLikeMoment(postId)
+            runCatching { soMatchRepository.toggleLikeMoment(postId) }
+                .onFailure { err -> _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) } }
         }
     }
 
@@ -1720,7 +1728,12 @@ class JoyoViewModel(
                 playBillingCoordinator = billingCoordinator
             )
             val voiceAgencyRepo = VoiceAgencyRepository(db.featureDao(), db, apiService = apiService)
-            val soMatchRepo = SoMatchRepository(db, db.featureDao(), db.accountDao(), apiService = apiService)
+            val soMatchRepo = SoMatchRepository(
+                db, db.featureDao(), db.accountDao(),
+                apiService = apiService,
+                sessionDataStore = sessionStore,
+                mediaUploadRepository = com.example.data.repository.MediaUploadRepository(appContext.contentResolver, apiService)
+            )
             return JoyoViewModel(repo, voiceAgencyRepo, soMatchRepo, currentUserId, appContext) as T
         }
     }
