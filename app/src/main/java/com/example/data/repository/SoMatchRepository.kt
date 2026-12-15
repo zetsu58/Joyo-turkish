@@ -377,6 +377,32 @@ class SoMatchRepository(
         }
     }
 
+    suspend fun deleteMomentPost(postId: String): Result<Unit> = runCatching {
+        val post = featureDao.getMomentPost(postId) ?: throw IllegalStateException("Moment bulunamadı.")
+        if (post.id.startsWith("moment_")) throw IllegalStateException("Demo paylaşımları silinemez.")
+        val api = apiService ?: throw IllegalStateException("Moment silmek için sunucu bağlantısı gerekli.")
+        val token = sessionDataStore?.sessionFlow?.first()?.accessToken?.takeIf { it.isNotBlank() }
+            ?: throw IllegalStateException("Oturum süresi dolmuş. Yeniden giriş yap.")
+        val response = api.deleteMoment("Bearer " + token, postId)
+        if (!response.isSuccessful) throw IllegalStateException("Moment silinemedi (HTTP ${response.code()}).")
+        featureDao.deleteMomentPost(postId)
+    }
+
+    suspend fun reportMomentPost(postId: String, reason: String, details: String): Result<Unit> = runCatching {
+        val post = featureDao.getMomentPost(postId) ?: throw IllegalStateException("Moment bulunamadı.")
+        if (post.id.startsWith("moment_")) throw IllegalStateException("Demo paylaşımları şikayet edilemez.")
+        val api = apiService ?: throw IllegalStateException("Şikayet göndermek için sunucu bağlantısı gerekli.")
+        val token = sessionDataStore?.sessionFlow?.first()?.accessToken?.takeIf { it.isNotBlank() }
+            ?: throw IllegalStateException("Oturum süresi dolmuş. Yeniden giriş yap.")
+        val safeDetails = SafetyModerator.sanitizePlainText(details, 450)
+        val response = api.reportMoment(
+            "Bearer " + token,
+            postId,
+            com.example.data.remote.MomentReportRequestDto(reason, safeDetails)
+        )
+        if (!response.isSuccessful) throw IllegalStateException("Moment şikayeti gönderilemedi (HTTP ${response.code()}).")
+    }
+
     suspend fun fetchMomentComments(postId: String): Result<List<com.example.data.remote.MomentCommentDto>> = runCatching {
         val post = featureDao.getMomentPost(postId) ?: throw IllegalStateException("Moment bulunamadı.")
         if (post.id.startsWith("moment_")) return@runCatching emptyList()
