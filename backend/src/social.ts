@@ -110,6 +110,39 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     return { liked: false, likesCount };
   });
 
+  app.delete("/api/v1/moments/:postId", async (req, reply) => {
+    const userId = await requireVerifiedUser(req, reply); if (!userId) return;
+    const p = z.object({ postId: z.string().uuid() }).safeParse(req.params);
+    if (!p.success) return reply.code(400).send({ error: "INVALID_INPUT" });
+    const post = await prisma.momentPost.findUnique({
+      where: { id: p.data.postId }, select: { id: true, authorId: true }
+    });
+    if (!post) return reply.code(404).send({ error: "POST_NOT_FOUND" });
+    if (post.authorId !== userId) return reply.code(403).send({ error: "NOT_POST_OWNER" });
+    await prisma.momentPost.delete({ where: { id: post.id } });
+    return { deleted: true, postId: post.id };
+  });
+
+  app.post("/api/v1/moments/:postId/report", { config: { rateLimit: { max: 10, timeWindow: "1 hour" } } }, async (req, reply) => {
+    const userId = await requireVerifiedUser(req, reply); if (!userId) return;
+    const p = z.object({ postId: z.string().uuid() }).safeParse(req.params);
+    const b = z.object({
+      reason: z.enum(["HARASSMENT", "INAPPROPRIATE_CONTENT", "SPAM", "UNDERAGE_SUSPICION", "OTHER"]),
+      details: z.string().max(500).default("")
+    }).safeParse(req.body);
+    if (!p.success || !b.success) return reply.code(400).send({ error: "INVALID_INPUT" });
+    const post = await prisma.momentPost.findUnique({
+      where: { id: p.data.postId }, select: { id: true, authorId: true }
+    });
+    if (!post) return reply.code(404).send({ error: "POST_NOT_FOUND" });
+    if (post.authorId === userId) return reply.code(400).send({ error: "CANNOT_REPORT_OWN_POST" });
+    const evidence = `Moment ID: ${post.id}\n${cleanText(b.data.details).slice(0, 450)}`.slice(0, 500);
+    await prisma.report.create({
+      data: { reporterId: userId, targetUserId: post.authorId, reason: b.data.reason, details: evidence }
+    });
+    return reply.code(202).send({ accepted: true });
+  });
+
   app.get("/api/v1/messages/:peerId", async (req, reply) => {
     const userId = await requireVerifiedUser(req, reply); if (!userId) return;
     const p = z.object({ peerId: z.string().uuid() }).safeParse(req.params);
