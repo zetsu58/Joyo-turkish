@@ -86,7 +86,7 @@ Configure `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, and `S3_REGIO
 - `PUT /api/v1/users/me/avatar` — attaches an already-uploaded READY image owned by the authenticated user; `GET /api/v1/users/me` returns its `avatarAssetId`.
 - `POST /api/v1/moments` — accepts optional `mediaAssetId` alongside the caption; image-only Moments are allowed and the feed returns the media asset ID. Each image asset can be attached to one Moment only.
 
-The Android upload repository now has combined upload-and-attach methods for profile avatars and Moments. The UI is not yet wired to those methods, and returned signed URLs still expire after five minutes; consumers must resolve fresh URLs rather than persist them. Malware/content moderation, orphan cleanup, retention policy, migration review, and production storage tests remain outstanding. The `MediaAsset` Prisma model and associations require Prisma client regeneration plus a reviewed migration (or the documented `db:push` flow on a controlled environment) before deployment.
+The Android remote profile-save flow uploads and attaches profile avatars. Moments now use the authenticated remote feed/create/like/comment endpoints; image posts upload a READY asset and attach it to the post. The Moments tab refreshes its feed and obtains fresh five-minute signed image URLs when opened; clients must not persist signed URLs as permanent identifiers. Malware/content moderation, orphan cleanup, retention policy, migration review, and production storage tests remain outstanding. The `MediaAsset` Prisma model and associations require Prisma client regeneration plus a reviewed migration (or the documented `db:push` flow on a controlled environment) before deployment.
 
 ## Agency commission and publisher weekly bonus
 
