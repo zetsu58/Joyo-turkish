@@ -28,6 +28,7 @@ import com.example.data.remote.RoomGiftRequestDto
 import com.example.data.remote.RoomLiveKitTokenRequestDto
 import com.example.data.remote.RoomLiveKitTokenResponseDto
 import com.example.data.remote.SeatAuthorityActionRequestDto
+import com.example.data.remote.WithdrawalRequestDto
 import com.example.domain.model.AccountStatus
 import com.example.domain.model.AgencySummary
 import com.example.domain.model.AgencyTierConfig
@@ -491,69 +492,59 @@ class VoiceAgencyRepository(
         if (!biometricConfirmed) {
             throw SecurityException("Ödeme talebi için biyometrik onay gereklidir.")
         }
-        val nonceKey = "payout:$userId:$idempotencyKey"
-        if (featureDao.getClaimedNonce(nonceKey) != null) {
-            throw IllegalStateException("Bu ödeme talebi zaten iletildi (yinelenen işlem engellendi).")
-        }
+        val service = apiService ?: throw BackendUnavailableException(
+            "Elmas çekimi yalnızca sunucu cüzdanı üzerinden yapılabilir; API bağlantısı bulunamadı."
+        )
         val user = featureDao.getUserById(userId)
             ?: throw IllegalStateException("Kullanıcı bulunamadı.")
         if (!user.biometricVerified) {
-            throw IllegalStateException("Ödeme talebi için Biyometrik Doğrulama zorunludur.")
+            throw IllegalStateException("Ödeme talebi için cihaz biyometrisi zorunludur.")
         }
-        val wallet = featureDao.getWallet(userId)
-            ?: throw IllegalStateException("Cüzdan bulunamadı.")
         if (diamondsAmount < CoinCatalog.MIN_DIAMOND_PAYOUT) {
             throw IllegalArgumentException("Minimum çekim tutarı ${CoinCatalog.MIN_DIAMOND_PAYOUT} Elmastır.")
         }
-        if (wallet.diamondBalance < diamondsAmount) {
-            throw IllegalStateException("Yetersiz Elmas bakiyesi.")
-        }
-        val cleanIban = ibanOrAccount.trim().replace(" ", "")
-        if (cleanIban.length < 8) {
-            throw IllegalArgumentException("Geçerli bir IBAN veya ödeme hesabı girin.")
-        }
-        val masked = cleanIban.take(4) + "****" + cleanIban.takeLast(4)
-
-        val agency = user.agencyId?.let { featureDao.getAgencyById(it) }
-        val commissionPercent = agency?.commissionPercent ?: 0
-        val agencyShare = (diamondsAmount * commissionPercent) / 100L
-        val netDiamonds = diamondsAmount - agencyShare
-        val now = clock()
-        val txRef = "PAY-${UUID.randomUUID().toString().take(8).uppercase()}"
-
-        runInTx {
-            featureDao.insertClaimedNonce(
-                ClaimedNonceEntity(nonceKey = nonceKey, userId = userId, purpose = "DIAMOND_PAYOUT", createdAtMillis = now)
+        val cleanIban = ibanOrAccount.trim().replace(" ", "").uppercase()
+        val response = service.requestWithdrawal(
+            idempotencyKey = idempotencyKey,
+            body = WithdrawalRequestDto(
+                ibanOrAccount = cleanIban,
+                diamondsAmount = diamondsAmount,
+                biometricSignatureToken = ""
             )
+        )
+        if (!response.isSuccessful) {
+            throw BackendUnavailableException(
+                "Sunucu çekim talebini kabul etmedi (HTTP ${response.code()}). KYC ve ödeme ayarlarını kontrol edin."
+            )
+        }
+        val transaction = response.body()
+            ?: throw BackendUnavailableException("Sunucudan çekim onayı alınamadı.")
+        val walletResponse = runCatching { service.fetchWallet() }.getOrNull()
+        val serverWallet = walletResponse?.takeIf { it.isSuccessful }?.body()
+        if (serverWallet != null && serverWallet.userId == userId) {
             featureDao.upsertWallet(
-                wallet.copy(
-                    diamondBalance = wallet.diamondBalance - diamondsAmount,
-                    updatedAtMillis = now
-                )
-            )
-            featureDao.insertTransaction(
-                TransactionEntity(
-                    id = UUID.randomUUID().toString(),
+                WalletEntity(
                     userId = userId,
-                    type = "DIAMOND_PAYOUT",
-                    amount = -diamondsAmount,
-                    description = "Elmas ödeme talebi (Net $netDiamonds Elmas, Ajans payı $agencyShare)",
-                    status = TransactionStatus.PENDING.name,
-                    referenceCode = txRef,
-                    createdAtMillis = now
+                    coinBalance = serverWallet.coinBalance.coerceAtLeast(0L),
+                    diamondBalance = serverWallet.diamondBalance.coerceAtLeast(0L),
+                    isVip = serverWallet.vipTier != "STANDARD" &&
+                        (serverWallet.vipExpiresAtMillis ?: 0L) > clock(),
+                    vipExpiresAtMillis = serverWallet.vipExpiresAtMillis,
+                    updatedAtMillis = clock()
                 )
             )
         }
+        val cleanMasked = cleanIban.take(4) + "****" + cleanIban.takeLast(4)
         val payout = DiamondPayoutEntity(
-            id = UUID.randomUUID().toString(),
+            id = transaction.id,
             userId = userId,
-            agencyId = agency?.id,
+            agencyId = null,
             grossDiamonds = diamondsAmount,
-            agencyCommissionDiamonds = agencyShare,
-            netDiamonds = netDiamonds,
-            ibanMasked = masked,
+            agencyCommissionDiamonds = 0L,
+            netDiamonds = diamondsAmount,
+            ibanMasked = cleanMasked,
             status = "PENDING_REVIEW",
-            createdAtMillis = now
+            createdAtMillis = transaction.createdAtMillis
         )
         featureDao.insertDiamondPayout(payout)
         DiamondPayoutRequest(
