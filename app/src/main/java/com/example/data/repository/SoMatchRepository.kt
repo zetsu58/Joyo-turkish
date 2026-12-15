@@ -401,6 +401,15 @@ class SoMatchRepository(
             com.example.data.remote.MomentReportRequestDto(reason, safeDetails)
         )
         if (!response.isSuccessful) throw IllegalStateException("Moment şikayeti gönderilemedi (HTTP ${response.code()}).")
+        val currentUserId = sessionDataStore?.sessionFlow?.first()?.userId
+            ?: throw IllegalStateException("Oturum bilgisi bulunamadı.")
+        featureDao.insertBlock(
+            com.example.data.local.BlockEntity(
+                blockerId = currentUserId,
+                blockedId = post.authorId,
+                createdAtMillis = System.currentTimeMillis()
+            )
+        )
     }
 
     suspend fun fetchMomentComments(postId: String): Result<List<com.example.data.remote.MomentCommentDto>> = runCatching {
