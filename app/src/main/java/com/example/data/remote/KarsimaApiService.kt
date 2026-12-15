@@ -104,8 +104,7 @@ data class WalletTransactionDto(
 @JsonClass(generateAdapter = true)
 data class WithdrawalRequestDto(
     val ibanOrAccount: String,
-    val diamondsAmount: Long,
-    val biometricSignatureToken: String
+    val diamondsAmount: Long
 )
 
 @JsonClass(generateAdapter = true)
