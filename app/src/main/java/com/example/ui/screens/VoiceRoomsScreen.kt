@@ -1244,7 +1244,7 @@ private fun VoiceSeatTile(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        if (seat.isVerifiedBiometric) {
+                        if (showIdentity && seat.isVerifiedBiometric) {
                             Icon(
                                 imageVector = Icons.Outlined.Verified,
                                 contentDescription = "Biyometrik onaylı",
