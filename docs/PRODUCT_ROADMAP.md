@@ -1,0 +1,116 @@
+# JOYO Product Roadmap & Repository Audit
+
+Last reviewed: 2026-12-15
+Repository: `zetsu58/Joyo-turkish`
+
+This roadmap is based on the current repository code and the backend readiness notes. A feature listed under a phase is a proposal or a known integration gap; it must not be represented in the app as production-ready until its server, Android, privacy and QA work is complete.
+
+## Current product foundation
+
+- Android Kotlin + Jetpack Compose client with five main navigation areas.
+- Account foundation: registration, email verification, Google sign-in, session rotation, password reset, account freeze/deletion.
+- LiveKit token issuance and persisted room membership.
+- Social foundations: Moments text feed, likes/comments, direct messages, friend requests.
+- Server wallet ledger, Play purchase verification, withdrawal review, and idempotent room-gift settlement.
+- Progression: Parıltı 1–10, İhtişam 1–5; subscriptions are presented as JOYO PLUS / JOYO PLUS+.
+
+## P0 — Production integrity and safety (do before growth features)
+
+1. **Server-authoritative hidden identity**
+   - Persist the hidden-identity preference on the backend, not only in Room/local state.
+   - When enabled, issue LiveKit participant tokens with a neutral display name and never return the real username in room roster/chat/gift payloads to hosts, moderators or members.
+   - Keep moderation actions bound to opaque internal IDs; do not reveal the account identity to room staff.
+   - Add API tests proving that every room-facing response masks the identity.
+
+2. **Live voice role enforcement**
+   - Connect seat promotion/demotion and mute/kick actions to LiveKit server-side participant permissions.
+   - Revoke publish permission immediately when a speaker is demoted or removed; do not rely on the Android UI to stop audio.
+   - Add host transfer, moderator role policy, room lock state and membership ban checks on the server.
+   - Verify token refresh/reconnect cannot restore an old privilege.
+
+3. **Room lifecycle and consistency**
+   - Make join/leave, capacity checks, seat allocation and room shutdown transaction-safe.
+   - Handle disconnect/heartbeat expiry so crashed clients do not occupy seats indefinitely.
+   - Add room event history for joins, leaves, role changes, kicks and moderation decisions.
+
+4. **Member safety controls**
+   - Add a persistent block list and enforce it in Moments, friend requests, direct messages and room invitations.
+   - Add report review states, moderator/admin queue, evidence retention policy and appeal path.
+   - Add per-user and per-device anti-spam limits for friend requests, comments, DMs and reports.
+
+5. **Social access rules**
+   - Enforce DM authorization and block rules on both read and send endpoints.
+   - Add conversation pagination and message deletion/retention policy.
+   - Add private Moments visibility (public/friends/private) and enforce it server-side.
+
+## P1 — High-value product features
+
+1. **Real-time social layer**
+   - WebSocket or managed realtime events for room rosters, chat, seat queue, gifts, reactions and DM delivery.
+   - Typing indicators, delivered/read states, online presence and last-seen privacy controls.
+   - Push notifications for messages, friend requests, room invitations and followed creators going live.
+
+2. **Richer Moments**
+   - Signed object-storage uploads for photos/video, thumbnail generation and moderation scanning.
+   - Feed filters: Following, Popular, Nearby (opt-in only), and newest.
+   - Save/bookmark, share, comment replies and creator profile links.
+
+3. **Discovery and matching**
+   - Interest-based room recommendations and searchable room tags.
+   - Optional match preferences (language, interests, age band) with transparent controls.
+   - Random voice matching with block/skip/report safeguards, cooldowns and abuse prevention.
+   - “Join with a friend” and invite links with expiry.
+
+4. **Creator and agency tools**
+   - Host dashboard: room visits, peak concurrent listeners, session duration and gift summaries.
+   - Agency roster, role audit, publisher activity and period-based statements.
+   - Keep commission/bonus settlement disabled until accounting period, eligible gross/net basis and approval rules are explicitly defined.
+
+5. **Retention and engagement**
+   - Server-authoritative daily/weekly missions with idempotent reward claims.
+   - Seasonal events, limited-time room themes and transparent event leaderboards.
+   - Streaks and achievement badges that do not require paid purchases.
+   - Referral program with fraud checks and delayed reward settlement.
+
+## P2 — Differentiating JOYO experiences
+
+- **Live subtitle / translation:** opt-in speech-to-text and translation with clear recording/processing consent and per-room controls.
+- **Room soundboard:** host-controlled sound effects with volume normalization, rate limits and listener mute.
+- **Co-host stage:** scheduled speaker slots, queue priority rules and host handover.
+- **Private circles:** invite-only groups with shared rooms, group chat and event calendar.
+- **Profile showcase:** pinned Moments, interest badges, earned achievements and privacy-aware visitor controls.
+- **Accessibility:** live captions, larger controls, reduced motion and stronger TalkBack semantics.
+- **Creator safety mode:** slow mode, follower-only chat, new-account restrictions and temporary room lockdown.
+
+## Implementation order
+
+| Order | Workstream | Why it comes first | Completion evidence |
+|---|---|---|---|
+| 1 | Backend hidden identity | UI masking alone does not protect API/token identity | API tests inspect all room responses and LiveKit participant name |
+| 2 | LiveKit role revocation | A demoted speaker must lose publish rights immediately | Two-device tests for promote/demote/kick/reconnect |
+| 3 | Block/report moderation | Core user safety and abuse prevention | API authorization tests + moderator queue workflow |
+| 4 | Room lifecycle/realtime | Prevent phantom members and stale seats | Concurrent join/leave and reconnect tests |
+| 5 | DM/privacy rules | Protect private conversations and user controls | Block/read/send/visibility tests |
+| 6 | Media storage + Moments | Unlock the visual social feed safely | Signed upload, size/type validation and moderation tests |
+| 7 | Presence/push/discovery | Improve return visits and room discovery | End-to-end notification and privacy tests |
+| 8 | Creator/agency analytics | Support sustainable creator ecosystem | Auditable period statements and reconciled ledger |
+
+## Confirmed repository gaps from this review
+
+- The current voice token code selects the account username for the LiveKit participant name; server-side hidden-identity masking is not yet implemented.
+- The current room code persists membership and issues tokens, but the readiness notes say active LiveKit permissions are not synchronized after role changes.
+- Backend notes explicitly mark full multi-speaker synchronization, realtime room chat, foreground audio lifecycle/device reconnect verification as incomplete.
+- The social API is currently a REST persistence layer; realtime delivery, typing/presence, block lists, media uploads and moderator/admin workflows are not connected.
+- Moments currently expose author usernames in the feed response and the current backend schema does not define per-post visibility.
+- Media upload is not production-ready; profile avatar upload requires object storage.
+- Wallet/gift backend primitives exist, but every Android purchase, gift, withdrawal and balance display path still needs end-to-end integration and reconciliation testing.
+- Agency commission and weekly bonus settlement must not be activated until the accounting basis and period are defined.
+
+## Release discipline
+
+- Do not mark a feature complete because a screen or local model exists.
+- Every money-like reward must be server-authoritative, idempotent and ledger-backed.
+- Every privacy preference must be enforced in API responses and realtime/media tokens, not just hidden in Compose.
+- Every moderator action must be permission-checked server-side and audited.
+- Run backend validation/build and Android assemble/unit tests before release; perform two-device voice, billing license-test and physical-device lifecycle checks.
+- No GitHub Actions dependency is assumed; checks can be run locally or in the chosen build environment.
