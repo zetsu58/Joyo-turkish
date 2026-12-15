@@ -153,4 +153,5 @@ Do not label items 7–11 complete until their evidence gates have passed. Rende
 - [x] Permit signed URL resolution for owned assets and assets referenced by a profile avatar or Moments post; unreferenced assets stay private.
 - [x] Wire Android remote profile saving to upload/attach avatars and resolve fresh signed URLs.
 - [x] Wire Moments screen/feed to upload, attach, display and refresh image URLs on tab entry.
-- [ ] Add migration, moderation scanning, orphan cleanup, and object-store/device integration tests.
+- [ ] Apply the updated Prisma schema to the managed database through the controlled schema-sync process before enabling the routes.
+- [ ] Add moderation scanning, orphan cleanup, and object-store/device integration tests.
