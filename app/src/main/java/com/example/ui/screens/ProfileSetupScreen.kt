@@ -58,6 +58,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -175,6 +176,42 @@ fun ProfileSetupScreen(
                 }
             }
 
+            Surface(
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                shape = RoundedCornerShape(20.dp),
+                border = BorderStroke(
+                    1.dp,
+                    Brush.linearGradient(
+                        listOf(
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.65f),
+                            MaterialTheme.colorScheme.secondary.copy(alpha = 0.55f)
+                        )
+                    )
+                ),
+                modifier = Modifier.fillMaxWidth().testTag("joyo_profile_intro")
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Text(
+                        text = "JOYO • PROFİLİN",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = if (isEditingExisting) "Profilini güncelle, kendini yansıt." else "Topluluğa kendini tanıtarak başla.",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                    Text(
+                        text = "Fotoğrafını, ilgi alanlarını ve kısa biyografini ekleyerek daha anlamlı sohbetlere katıl.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.82f)
+                    )
+                }
+            }
+
             if (uiState.errorMessage != null) {
                 KarsimaMessageBanner(message = uiState.errorMessage, isError = true, testTag = "profile_error_banner")
             } else if (uiState.infoMessage != null) {
@@ -189,9 +226,14 @@ fun ProfileSetupScreen(
                 Surface(
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    border = BorderStroke(
+                        2.dp,
+                        Brush.linearGradient(
+                            listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.secondary)
+                        )
+                    ),
                     modifier = Modifier
-                        .size(84.dp)
+                        .size(88.dp)
                         .clip(CircleShape)
                         .clickable {
                             photoPickerLauncher.launch(
