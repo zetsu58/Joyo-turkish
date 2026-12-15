@@ -127,7 +127,7 @@ object SoMatchStoreCatalog {
         StoreCatalogItem("ring_promise", "Safir İtiraf Yüzüğü", "Çift ilanı ve özel eşleşme rozeti", StoreCategory.YUZUK, StoreCurrency.ALTIN, 500L, null, "💍"),
         StoreCatalogItem("bg_lounge", "Gece Kafe Arka Planı", "Sesli odana sıcak atmosfer katar", StoreCategory.ODA_ARKAPLAN, StoreCurrency.PUAN, 300L, null, "🌃"),
         StoreCatalogItem("bubble_coral", "Mercan Sohbet Balonu", "Oda sohbetinde öne çıkan balon", StoreCategory.SOHBET_BALONU, StoreCurrency.PUAN, 180L, 7, "💬"),
-        StoreCatalogItem("card_vip", "Süper Zengin Mini Kart", "Tıklandığında özel profil kartı", StoreCategory.MINI_KART, StoreCurrency.ALTIN, 220L, null, "🪪"),
+        StoreCatalogItem("card_vip", "İhtişam Profil Kartı", "Tıklandığında özel profil kartı", StoreCategory.MINI_KART, StoreCurrency.ALTIN, 220L, null, "🪪"),
         StoreCatalogItem("lucky_000077", "Şanslı ID: 000077", "Kalıcı özel 6 haneli numara", StoreCategory.SANSLI_ID, StoreCurrency.ALTIN, 600L, null, "🍀", "000077"),
         StoreCatalogItem("lucky_666555", "Şanslı ID: 666555", "Üçlü ikiz şanslı numara", StoreCategory.SANSLI_ID, StoreCurrency.ALTIN, 750L, null, "🔢", "666555"),
         StoreCatalogItem("lucky_001923", "Şanslı ID: 001923", "Koleksiyonluk özel ID", StoreCategory.SANSLI_ID, StoreCurrency.PUAN, 650L, null, "⭐", "001923")
@@ -222,7 +222,7 @@ object RoomMusicCatalog {
     val tracks: List<RoomMusicTrack> = listOf(
         RoomMusicTrack("trk_1", "İstanbul Gece Akustik", "Joyo Lo-Fi", "03:24"),
         RoomMusicTrack("trk_2", "Boğaz Rüzgarı (Enstrümantal)", "Anadolu Ses", "04:08"),
-        RoomMusicTrack("trk_3", "Kafede Yağmur & Piyano", "Somatch Mix", "02:55"),
+        RoomMusicTrack("trk_3", "Kafede Yağmur & Piyano", "Joyo Studio", "02:55"),
         RoomMusicTrack("trk_4", "Gece Yarısı Gitar", "Akustik Oda", "03:42")
     )
 }
