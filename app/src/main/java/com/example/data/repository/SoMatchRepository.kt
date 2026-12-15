@@ -605,13 +605,50 @@ class SoMatchRepository(
     }
 
     suspend fun toggleInvisibleEntry(userId: String): Result<Boolean> = runCatching {
-        val econ = featureDao.getEconomyProgress(userId) ?: UserEconomyEntity(userId = userId)
-        if (!LevelCatalog.hasHiddenIdentityMode(econ.wealthXp)) {
-            throw IllegalStateException("Gizli Kimlik Modu, İhtişam 1 (40.000 Zenginlik XP) ve üzeri içindir.")
+        val api = apiService
+        if (api != null) {
+            val token = sessionDataStore?.sessionFlow?.first()?.accessToken?.takeIf { it.isNotBlank() }
+                ?: throw IllegalStateException("Gizli Kimlik ayarı için oturum açman gerekiyor.")
+            val bearer = "Bearer " + token
+            val currentResponse = api.fetchMyProgression(bearer)
+            if (!currentResponse.isSuccessful) {
+                throw IllegalStateException("Sunucu ilerleme bilgisi alınamadı (${currentResponse.code()}).")
+            }
+            val current = currentResponse.body()
+                ?: throw IllegalStateException("Sunucu ilerleme yanıtı boş.")
+            val next = !current.hiddenIdentityEnabled
+            val updateResponse = api.updateHiddenIdentity(
+                bearer,
+                com.example.data.remote.HiddenIdentityUpdateRequestDto(enabled = next)
+            )
+            if (!updateResponse.isSuccessful) {
+                val message = if (updateResponse.code() == 403) {
+                    "Gizli Kimlik Modu için İhtişam 1 (40.000 Zenginlik XP) gerekiyor."
+                } else {
+                    "Gizli Kimlik ayarı kaydedilemedi (${updateResponse.code()})."
+                }
+                throw IllegalStateException(message)
+            }
+            val updated = updateResponse.body()
+                ?: throw IllegalStateException("Sunucu ayar yanıtı boş.")
+            val econ = featureDao.getEconomyProgress(userId) ?: UserEconomyEntity(userId = userId)
+            featureDao.upsertEconomyProgress(
+                econ.copy(
+                    wealthXp = updated.wealthXp.toLongOrNull() ?: econ.wealthXp,
+                    charmXp = updated.charmXp.toLongOrNull() ?: econ.charmXp,
+                    invisibleRoomEntry = updated.hiddenIdentityEnabled
+                )
+            )
+            updated.hiddenIdentityEnabled
+        } else {
+            val econ = featureDao.getEconomyProgress(userId) ?: UserEconomyEntity(userId = userId)
+            if (!LevelCatalog.hasHiddenIdentityMode(econ.wealthXp)) {
+                throw IllegalStateException("Gizli Kimlik Modu, İhtişam 1 (40.000 Zenginlik XP) ve üzeri içindir.")
+            }
+            val next = !econ.invisibleRoomEntry
+            featureDao.upsertEconomyProgress(econ.copy(invisibleRoomEntry = next))
+            next
         }
-        val next = !econ.invisibleRoomEntry
-        featureDao.upsertEconomyProgress(econ.copy(invisibleRoomEntry = next))
-        next
     }
 
     suspend fun recordGiftProgressAndLevels(
