@@ -40,6 +40,7 @@ class MediaUploadRepository(
         .build()
 ) {
     suspend fun uploadImage(uri: Uri, bearerToken: String): UploadedMedia = withContext(Dispatchers.IO) {
+        require(bearerToken.startsWith("Bearer ") && bearerToken.length > 7) { "Geçerli oturum belirteci gerekli." }
         val mimeType = contentResolver.getType(uri)
             ?.substringBefore(';')
             ?.lowercase()
