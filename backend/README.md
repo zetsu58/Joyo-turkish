@@ -25,7 +25,7 @@ Additive production API for the existing Kotlin/Jetpack Compose Android applicat
 
 When `KARSIMA_API_BASE_URL` is set as a Gradle property or environment variable, the Android app uses `RemoteAccountRepository` for account registration, login, Google login, profile reads/updates, email verification, password reset, token rotation, freeze, deletion and logout. Room remains a profile cache for the existing UI. A release build fails closed when the API URL is missing; the local repository is retained for debug builds only.
 
-Phone verification is not presented as production-ready and still requires an SMS provider. The backend now exposes owner-scoped S3-compatible signed media upload endpoints; Android avatar and Moments screens are not yet wired to them, and storage credentials plus upload/read tests are required before enabling media in production. The remote account adapter refuses to simulate SMS verification.
+Phone verification is not presented as production-ready and still requires an SMS provider. The Android remote profile-save flow now uploads local avatar files, attaches the resulting READY media asset, and resolves a fresh signed URL for the profile cache. Moments upload/create helpers and API contracts exist, but the Moments screen/feed is not yet wired to the remote feed. Storage credentials, moderation, migration review, and upload/read/device tests are required before enabling media in production. The remote account adapter refuses to simulate SMS verification.
 
 ## Required production configuration
 
