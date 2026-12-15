@@ -319,7 +319,9 @@ fun RoomGiftSheetWithLeaderboard(
 
     val availableRecipients = remember(seats, initialTarget, canModerate) {
         val seated = seats.mapNotNull { s ->
-            if (s.occupantId != null && s.occupantUsername != null) s.occupantId to if (s.isIdentityHidden && !canModerate) "Gizli Kişi" else s.occupantUsername else null
+            if (s.occupantId != null && s.occupantUsername != null) {
+                s.occupantId to (if (s.isIdentityHidden && !canModerate) "Gizli Kişi" else s.occupantUsername)
+            } else null
         }
         val base = if (initialTarget != null && seated.none { it.first == initialTarget.first }) {
             listOf(initialTarget) + seated
