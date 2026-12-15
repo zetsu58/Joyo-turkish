@@ -58,6 +58,8 @@ model Profile {
   city String @default("") @db.VarChar(80)
   bio String @default("") @db.VarChar(300)
   avatarUrl String?
+  avatarAssetId String? @unique @db.Uuid
+  avatarAsset MediaAsset? @relation("ProfileAvatar", fields: [avatarAssetId], references: [id], onDelete: SetNull)
   interests String[] @default([])
   phoneVerified Boolean @default(false)
   hiddenRoomIdentity Boolean @default(false)
@@ -98,6 +100,8 @@ model MediaAsset {
   status String @default("PENDING") @db.VarChar(16)
   createdAt DateTime @default(now())
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  profileAvatar Profile? @relation("ProfileAvatar")
+  momentPost MomentPost? @relation("MomentImage")
   @@index([userId, createdAt])
   @@index([status, createdAt])
 }
@@ -166,6 +170,8 @@ model MomentPost {
   id String @id @default(uuid()) @db.Uuid
   authorId String @db.Uuid
   body String @db.VarChar(500)
+  mediaAssetId String? @unique @db.Uuid
+  mediaAsset MediaAsset? @relation("MomentImage", fields: [mediaAssetId], references: [id], onDelete: SetNull)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
