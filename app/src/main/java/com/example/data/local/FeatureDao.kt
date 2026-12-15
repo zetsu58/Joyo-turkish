@@ -205,6 +205,9 @@ interface FeatureDao {
     @Query("SELECT * FROM moment_posts WHERE id = :postId LIMIT 1")
     suspend fun getMomentPost(postId: String): MomentPostEntity?
 
+    @Query("DELETE FROM moment_posts WHERE id = :postId")
+    suspend fun deleteMomentPost(postId: String)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertMomentPost(post: MomentPostEntity)
 
