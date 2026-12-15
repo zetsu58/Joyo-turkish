@@ -400,7 +400,7 @@ fun WalletAndVipScreen(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text("Jeton cüzdanı ve VIP") },
+                title = { Text("Jeton cüzdanı ve JOYO PLUS") },
                 navigationIcon = {
                     IconButton(
                         onClick = onBack,
@@ -450,9 +450,9 @@ fun WalletAndVipScreen(
                         )
                         val vipLine = if (wallet.isVip) {
                             val exp = wallet.vipExpiresAtMillis?.let { " • Bitiş: ${vipDateFmt.format(Date(it))}" } ?: ""
-                            "VIP Üyelik aktif$exp — gelişmiş filtreler ve öncelikli eşleşme açık."
+                            "JOYO PLUS aktif$exp — gelişmiş filtreler ve öncelikli eşleşme açık."
                         } else {
-                            "Standart üyelik"
+                            "Standart JOYO üyeliği"
                         }
                         Text(
                             text = vipLine,
@@ -555,7 +555,7 @@ fun WalletAndVipScreen(
                 }
             }
 
-            // VIP Abonelik Kartı (Jeton ile + Play Billing VIP / VIP Plus)
+            // JOYO PLUS Üyelik Kartı (Google Play aboneliği)
             item {
                 Surface(
                     color = MaterialTheme.colorScheme.surface,
@@ -576,7 +576,7 @@ fun WalletAndVipScreen(
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.primary
                             )
-                            Text("Joyo VIP & VIP Plus", style = MaterialTheme.typography.titleMedium)
+                            Text("JOYO PLUS & JOYO PLUS+", style = MaterialTheme.typography.titleMedium)
                         }
                         Text(
                             text = "Gelişmiş sesli filtreleme, özel taç rozeti, öncelikli eşleşme ve VIP hediye ayrıcalıkları. Reklam içermez.",
@@ -585,7 +585,7 @@ fun WalletAndVipScreen(
                         )
                         if (!wallet.isVip) {
                             Text(
-                                "VIP üyelik yerel jeton bakiyesiyle açılamaz. Yalnızca Google Play aboneliği doğrulandıktan sonra etkinleşir.",
+                                "JOYO PLUS üyeliği yerel jeton bakiyesiyle açılamaz. Yalnızca Google Play aboneliği doğrulandıktan sonra etkinleşir.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
