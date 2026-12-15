@@ -36,7 +36,11 @@ data class MediaCompleteResponseDto(
 )
 
 @JsonClass(generateAdapter = true)
-data class MomentCreateRequestDto(val body: String = "", val mediaAssetId: String? = null)
+data class MomentCreateRequestDto(
+    val body: String = "",
+    val mediaAssetId: String? = null,
+    val activeRoomId: String? = null
+)
 
 @JsonClass(generateAdapter = true)
 data class MomentPostDto(
