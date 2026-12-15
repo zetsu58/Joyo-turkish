@@ -67,6 +67,7 @@ import com.example.ui.state.MatchFlowStage
 import com.example.ui.theme.JoyoNavigationBackground
 import com.example.ui.theme.JoyoNavigationContent
 import com.example.ui.theme.JoyoNavigationIndicator
+import com.example.ui.theme.JoyoNavigationMuted
 import com.example.ui.theme.JoyoNavigationSelected
 
 private enum class MainTab(val label: String) {
@@ -679,8 +680,8 @@ fun MainShellScreen(
                                 selectedIconColor = JoyoNavigationSelected,
                                 selectedTextColor = JoyoNavigationSelected,
                                 indicatorColor = JoyoNavigationIndicator,
-                                unselectedIconColor = Color(0xFFB9AEC8),
-                                unselectedTextColor = Color(0xFFB9AEC8)
+                                unselectedIconColor = JoyoNavigationMuted,
+                                unselectedTextColor = JoyoNavigationMuted
                             ),
                             modifier = Modifier.testTag("nav_tab_${tab.name.lowercase()}")
                         )
@@ -723,8 +724,8 @@ fun MainShellScreen(
                                     selectedIconColor = JoyoNavigationSelected,
                                     selectedTextColor = JoyoNavigationSelected,
                                     indicatorColor = JoyoNavigationIndicator,
-                                    unselectedIconColor = Color(0xFFB9AEC8),
-                                    unselectedTextColor = Color(0xFFB9AEC8)
+                                    unselectedIconColor = JoyoNavigationMuted,
+                                    unselectedTextColor = JoyoNavigationMuted
                                 ),
                                 modifier = Modifier.testTag("nav_tab_${tab.name.lowercase()}")
                             )
