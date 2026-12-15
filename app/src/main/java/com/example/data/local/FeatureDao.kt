@@ -72,7 +72,7 @@ interface FeatureDao {
     @Query("SELECT * FROM diamond_payouts WHERE userId = :userId ORDER BY createdAtMillis DESC LIMIT 30")
     fun observeDiamondPayouts(userId: String): Flow<List<DiamondPayoutEntity>>
 
-    // --- Sesli Odalar (Xena / Somatch Tarzı) ---
+    // --- JOYO Sesli Odalar ---
     @Query("SELECT * FROM voice_rooms WHERE isActive = 1 ORDER BY listenerCount DESC, createdAtMillis DESC")
     fun observeActiveVoiceRooms(): Flow<List<VoiceRoomEntity>>
 
@@ -119,7 +119,7 @@ interface FeatureDao {
     @Query("DELETE FROM voice_room_messages WHERE roomId = :roomId")
     suspend fun clearRoomMessages(roomId: String)
 
-    // --- SoMatch Takip Edilen Odalar, PK & Operasyon Günlüğü ---
+    // --- Takip Edilen JOYO Odaları, PK & Operasyon Günlüğü ---
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun followRoom(follow: RoomFollowEntity)
 
