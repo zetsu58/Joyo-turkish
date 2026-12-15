@@ -55,6 +55,8 @@ Bu sürüm yerelde tam işlevsel Room `v5` + DataStore + Android ses/biyometri A
 
 ## 5. Üretim Hazırlık Notu
 
+Ürün geliştirme öncelikleri ve kod incelemesinde doğrulanan entegrasyon açıkları için [JOYO Product Roadmap](docs/PRODUCT_ROADMAP.md) belgesine bakın.
+
 Backend, gerçek ödeme/çekim ve tam oda moderasyon sistemi tamamlanmadan finansal işlemleri veya tüm ürün özelliklerini üretim için hazır kabul etmez. Güncel engeller, gerekli ortam değişkenleri ve test listesi için [backend/READINESS.md](backend/READINESS.md) dosyasına bakın.
 
 
