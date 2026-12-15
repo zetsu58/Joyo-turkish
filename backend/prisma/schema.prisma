@@ -48,6 +48,7 @@ model User {
   sentRoomGifts RoomGift[] @relation("RoomGiftSender")
   receivedRoomGifts RoomGift[] @relation("RoomGiftRecipient")
   payoutVerifiedAt DateTime?
+  mediaAssets MediaAsset[]
 }
 model Profile {
   userId String @id @db.Uuid
@@ -87,6 +88,19 @@ model VerificationCode {
   @@index([userId, purpose, createdAt])
 }
 
+
+model MediaAsset {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  objectKey String @unique @db.VarChar(512)
+  mimeType String @db.VarChar(100)
+  sizeBytes Int
+  status String @default("PENDING") @db.VarChar(16)
+  createdAt DateTime @default(now())
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+}
 
 model VoiceRoom {
   id String @id @default(uuid()) @db.Uuid
