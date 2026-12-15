@@ -44,7 +44,7 @@ enum class TransactionCategory(val labelTr: String) {
     GIFT_INCOME("Hediye Geliri"),
     GIFT_EXPENSE("Hediye Harcaması"),
     WEEKLY_BONUS("Haftalık Bonus"),
-    VIP("VIP & Üyelik"),
+    VIP("JOYO PLUS & Üyelik"),
     WITHDRAWAL("Çekim"),
     OTHER("Diğer");
 
@@ -106,7 +106,7 @@ object ExtendedGiftCatalog {
         ExtendedGiftSpec(
             giftType = GiftType.GALAXY_JET,
             category = GiftCategory.VIP,
-            descriptionTr = "VIP üyeler ve büyük oda etkinlikleri için özel jet geçişi.",
+            descriptionTr = "JOYO PLUS üyeleri ve büyük oda etkinlikleri için özel jet geçişi.",
             animationStyleTr = "Tam Ekran Jet Geçişi",
             minVipLevel = 1
         ),
@@ -251,8 +251,8 @@ object PlayBillingCatalog {
         PlayBillingProductSpec("joyo_coins_100", "100 Jeton Paketi", "Standart jeton paketi", 100L, false, false, "39,99 TL"),
         PlayBillingProductSpec("joyo_coins_300", "300 Jeton Paketi", "Popüler jeton paketi", 300L, false, false, "99,99 TL"),
         PlayBillingProductSpec("joyo_coins_750", "750 Jeton Paketi", "Avantajlı büyük jeton paketi", 750L, false, false, "229,99 TL"),
-        PlayBillingProductSpec("joyo_vip_monthly", "Joyo VIP Aylık", "Öncelikli eşleşme ve ses filtreleri", null, true, false, "149,99 TL / ay"),
-        PlayBillingProductSpec("joyo_vip_plus_monthly", "Joyo VIP Plus Aylık", "Tüm VIP ayrıcalıkları + özel çerçeve ve jet geçişi", null, true, true, "299,99 TL / ay")
+        PlayBillingProductSpec("joyo_vip_monthly", "JOYO PLUS Aylık", "Öncelikli eşleşme ve ses filtreleri", null, true, false, "149,99 TL / ay"),
+        PlayBillingProductSpec("joyo_vip_plus_monthly", "JOYO PLUS+ Aylık", "Tüm JOYO PLUS ayrıcalıkları + özel çerçeve ve jet geçişi", null, true, true, "299,99 TL / ay")
     )
 }
 
