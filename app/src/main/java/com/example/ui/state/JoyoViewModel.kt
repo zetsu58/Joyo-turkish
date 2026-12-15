@@ -1266,7 +1266,7 @@ class JoyoViewModel(
                 .onSuccess { enabled ->
                     _uiState.update {
                         it.copy(
-                            bannerMessage = if (enabled) "Hayalet oda girişi (R5+) açıldı." else "Hayalet oda girişi kapatıldı.",
+                            bannerMessage = if (enabled) "Gizli Kimlik Modu (İhtişam 1+) açıldı." else "Hayalet oda girişi kapatıldı.",
                             bannerIsError = false
                         )
                     }
