@@ -108,6 +108,11 @@ object LevelCatalog {
     fun hasSuperRichGhostMode(wealthXp: Long): Boolean =
         wealthXp >= richClubTiers.first { it.level == 7 }.requiredWealthXp
 
+    fun hasDynamicNameEffect(wealthXp: Long): Boolean =
+        wealthXp >= richClubTiers.first { it.level == 8 }.requiredWealthXp
+
+    fun hasGifProfilePhoto(wealthXp: Long): Boolean = hasDynamicNameEffect(wealthXp)
+
     fun unlockedRichClubFeatures(wealthXp: Long): List<String> =
         richClubTiers.filter { wealthXp >= it.requiredWealthXp }.flatMap { it.unlockFeaturesTr }
 }
