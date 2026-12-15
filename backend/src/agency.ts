@@ -239,7 +239,7 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
         });
         if (claimed.count !== 1) throw new Error("BONUS_ALREADY_CLAIMED");
 
-        const wallet = await tx.walletAccount.upsert({
+        await tx.walletAccount.upsert({
           where: { userId }, create: { userId }, update: {}
         });
         const updated = await tx.walletAccount.update({
