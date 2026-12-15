@@ -66,7 +66,7 @@ enum class GiftCategory(val labelTr: String) {
     CLASSIC("Klasik"),
     LUXURY("Lüks"),
     LUCKY("Şanslı"),
-    VIP("VIP Özel")
+    VIP("JOYO PLUS Özel")
 }
 
 data class ExtendedGiftSpec(
