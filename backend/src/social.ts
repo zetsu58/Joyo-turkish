@@ -37,11 +37,17 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     const userId = await requireVerifiedUser(req, reply); if (!userId) return;
     const posts = await prisma.momentPost.findMany({
       orderBy: { createdAt: "desc" }, take: 50,
-      include: { author: { include: { profile: true } }, _count: { select: { likes: true, comments: true } } }
+      include: {
+        author: { include: { profile: true } },
+        likes: { where: { userId }, select: { id: true } },
+        _count: { select: { likes: true, comments: true } }
+      }
     });
     return { moments: posts.map(post => ({
       id: post.id, authorId: post.authorId, authorUsername: post.author.profile?.username ?? null,
-      body: post.body, mediaAssetId: post.mediaAssetId,
+      authorCity: post.author.profile?.city ?? "",
+      body: post.body, mediaAssetId: post.mediaAssetId, activeRoomId: post.activeRoomId,
+      isLikedByMe: post.likes.length > 0,
       likesCount: post._count.likes, commentsCount: post._count.comments,
       createdAt: post.createdAt.toISOString()
     })) };
@@ -51,7 +57,8 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     const userId = await requireVerifiedUser(req, reply); if (!userId) return;
     const parsed = z.object({
       body: z.string().max(500).default(""),
-      mediaAssetId: z.string().uuid().optional().nullable()
+      mediaAssetId: z.string().uuid().optional().nullable(),
+      activeRoomId: z.string().uuid().optional().nullable()
     }).safeParse(req.body);
     if (!parsed.success) return reply.code(400).send({ error: "INVALID_INPUT" });
     const body = cleanText(parsed.data.body).slice(0, 500);
@@ -69,12 +76,13 @@ export async function registerSocialRoutes(app: FastifyInstance) {
       if (existingPost) return reply.code(409).send({ error: "MEDIA_ALREADY_ATTACHED" });
     }
     const post = await prisma.momentPost.create({
-      data: { authorId: userId, body, mediaAssetId: parsed.data.mediaAssetId ?? null }
+      data: { authorId: userId, body, mediaAssetId: parsed.data.mediaAssetId ?? null, activeRoomId: parsed.data.activeRoomId ?? null }
     });
     const profile = await prisma.profile.findUnique({ where: { userId }, select: { username: true } });
     return reply.code(201).send({
       id: post.id, authorId: post.authorId, authorUsername: profile?.username ?? null,
-      body: post.body, mediaAssetId: post.mediaAssetId,
+      authorCity: profile?.city ?? "", body: post.body, mediaAssetId: post.mediaAssetId,
+      activeRoomId: post.activeRoomId, isLikedByMe: false,
       likesCount: 0, commentsCount: 0, createdAt: post.createdAt.toISOString()
     });
   });
@@ -89,7 +97,8 @@ export async function registerSocialRoutes(app: FastifyInstance) {
       where: { postId_userId: { postId: post.id, userId } },
       create: { postId: post.id, userId }, update: {}
     });
-    return reply.code(204).send();
+    const likesCount = await prisma.momentLike.count({ where: { postId: post.id } });
+    return { liked: true, likesCount };
   });
 
   app.delete("/api/v1/moments/:postId/like", async (req, reply) => {
@@ -97,7 +106,8 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     const p = z.object({ postId: z.string().uuid() }).safeParse(req.params);
     if (!p.success) return reply.code(400).send({ error: "INVALID_INPUT" });
     await prisma.momentLike.deleteMany({ where: { postId: p.data.postId, userId } });
-    return reply.code(204).send();
+    const likesCount = await prisma.momentLike.count({ where: { postId: p.data.postId } });
+    return { liked: false, likesCount };
   });
 
   app.get("/api/v1/messages/:peerId", async (req, reply) => {
