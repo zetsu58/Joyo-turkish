@@ -205,7 +205,7 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
       return reply.code(409).send({ error: "ROOM_JOIN_CONFLICT" });
     }
     const [profile, member, memberCount] = await Promise.all([
-      prisma.profile.findUnique({ where: { userId }, select: { username: true } }),
+      prisma.profile.findUnique({ where: { userId }, select: { username: true, hiddenRoomIdentity: true } }),
       prisma.voiceRoomMember.findUnique({
         where: { roomId_userId: { roomId: room.id, userId } },
         select: { role: true, seatIndex: true }
@@ -214,7 +214,7 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
     ]);
     const canPublish = member?.role === "HOST" || member?.seatIndex !== null;
     const liveKit = await createLiveKitToken(
-      userId, room.id, profile?.username ?? "Joyo user", canPublish
+      userId, room.id, profile?.hiddenRoomIdentity ? "Gizli Kişi" : profile?.username ?? "Joyo user", canPublish
     );
     return { room: toRoomDto(room, memberCount), liveKit };
   });
@@ -262,7 +262,7 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
       where: { roomId_userId: { roomId: room.id, userId } }
     });
     if (!member) return reply.code(403).send({ error: "ROOM_MEMBERSHIP_REQUIRED" });
-    const profile = await prisma.profile.findUnique({ where: { userId }, select: { username: true } });
+    const profile = await prisma.profile.findUnique({ where: { userId }, select: { username: true, hiddenRoomIdentity: true } });
     const canPublishAudio = member.role === "HOST" || member.seatIndex !== null;
     const token = await createLiveKitToken(userId, room.id, profile?.username ?? "Joyo user", canPublishAudio);
     return {
