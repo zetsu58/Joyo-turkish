@@ -1,10 +1,13 @@
 package com.example.ui
 
 import androidx.compose.ui.test.assertExists
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -65,7 +68,10 @@ class AuthScreenTest {
         }
 
         composeRule.onNodeWithTag("auth_tab_login").performClick()
-        composeRule.onNodeWithTag("login_submit_button").assertExists()
-        composeRule.runOnIdle { assertTrue(!loginCalled) }
+        composeRule.onNodeWithTag("login_submit_button").assertIsNotEnabled()
+        composeRule.onNodeWithTag("auth_email_input").performTextInput("test@example.com")
+        composeRule.onNodeWithTag("auth_password_input").performTextInput("Password123")
+        composeRule.onNodeWithTag("login_submit_button").assertIsEnabled().performClick()
+        composeRule.runOnIdle { assertTrue(loginCalled) }
     }
 }
