@@ -228,7 +228,7 @@ fun MainShellScreen(
         MatchFlowStage.IDLE -> Unit
     }
 
-    // 2) Aktif Xena/Somatch tarzı çoklu sesli oda ekranı
+    // 2) Aktif JOYO çoklu sesli oda ekranı
     val activeRoomId = joyoState.activeVoiceRoomId
     val roomContext = LocalContext.current
     val microphonePermissionLauncher = rememberLauncherForActivityResult(
@@ -376,7 +376,7 @@ fun MainShellScreen(
         return
     }
 
-    // 4) Alt modül ekranları (Market/Çantam, Zengin Club, Görevler, Mini Oyunlar, Biyometri, Ajans, Cüzdan, Moderatör)
+    // 4) Alt modül ekranları (Market/Çantam, Parıltı & İhtişam, Görevler, Mini Oyunlar, Biyometri, Ajans, Cüzdan, Moderatör)
     if (activeSubScreen != ShellSubScreen.NONE) {
         BackHandler { activeSubScreen = ShellSubScreen.NONE }
     }
