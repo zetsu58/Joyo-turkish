@@ -640,7 +640,7 @@ class VoiceAgencyRepository(
         }
 
     fun observeRoomMessages(roomId: String): Flow<List<VoiceRoomMessage>> =
-        featureDao.observeRoomMessages(roomId).map { list ->
+        featureDao.observeRoomMessagesWithPrivacy(roomId).map { list ->
             list.map {
                 VoiceRoomMessage(
                     id = it.id,
@@ -648,7 +648,8 @@ class VoiceAgencyRepository(
                     senderUsername = it.senderUsername,
                     text = it.text,
                     isGiftSystem = it.isGiftSystem,
-                    createdAtMillis = it.createdAtMillis
+                    createdAtMillis = it.createdAtMillis,
+                    isIdentityHidden = it.isIdentityHidden
                 )
             }
         }
