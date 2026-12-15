@@ -76,7 +76,7 @@ object LevelCatalog {
     fun hasPermanentUsernameChange(wealthXp: Long): Boolean =
         wealthXp >= richClubTiers.first { it.level == PERMANENT_USERNAME_CHANGE_TIER }.requiredWealthXp
 
-    fun hasSuperRichGhostMode(wealthXp: Long): Boolean =
+    fun hasHiddenIdentityMode(wealthXp: Long): Boolean =
         wealthXp >= richClubTiers.first { it.code == "I1" }.requiredWealthXp
 
     fun hasDynamicNameEffect(wealthXp: Long): Boolean =
