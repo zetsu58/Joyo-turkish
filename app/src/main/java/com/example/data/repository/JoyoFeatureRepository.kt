@@ -62,6 +62,7 @@ import com.example.domain.model.WalletTransaction
 import com.example.safety.SafetyModerator
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 import java.util.UUID
 
 class JoyoFeatureRepository(
@@ -495,6 +496,13 @@ class JoyoFeatureRepository(
     // --- Engelleme ve Şikayet / Moderasyon ---
 
     suspend fun blockUser(blockerId: String, blockedId: String): Result<Unit> = runCatching {
+        if (apiService != null) {
+            val token = sessionDataStore.sessionFlow.first().accessToken
+                ?.takeIf { it.isNotBlank() }
+                ?: throw IllegalStateException("Oturum süresi dolmuş. Kullanıcı engellemek için yeniden giriş yap.")
+            val response = apiService.blockUser("Bearer " + token, blockedId)
+            if (!response.isSuccessful) throw IllegalStateException("Engelleme sunucuya kaydedilemedi (HTTP ${response.code()}).")
+        }
         featureDao.insertBlock(
             BlockEntity(
                 blockerId = blockerId,
@@ -505,6 +513,13 @@ class JoyoFeatureRepository(
     }
 
     suspend fun unblockUser(blockerId: String, blockedId: String): Result<Unit> = runCatching {
+        if (apiService != null) {
+            val token = sessionDataStore.sessionFlow.first().accessToken
+                ?.takeIf { it.isNotBlank() }
+                ?: throw IllegalStateException("Oturum süresi dolmuş. Engel kaldırmak için yeniden giriş yap.")
+            val response = apiService.unblockUser("Bearer " + token, blockedId)
+            if (!response.isSuccessful) throw IllegalStateException("Engel sunucuda kaldırılamadı (HTTP ${response.code()}).")
+        }
         featureDao.deleteBlock(blockerId, blockedId)
     }
 
