@@ -32,10 +32,67 @@ async function requireVerifiedUser(req: any, reply: any): Promise<string | null>
 }
 const cleanText = (value: string) => value.replace(/<[^>]*>/g, "").replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, "").trim();
 
+async function getBlockedPeerIds(userId: string): Promise<string[]> {
+  const rows = await prisma.userBlock.findMany({
+    where: { OR: [{ blockerId: userId }, { blockedId: userId }] },
+    select: { blockerId: true, blockedId: true }
+  });
+  return rows.map(row => row.blockerId === userId ? row.blockedId : row.blockerId);
+}
+
+async function hasBlockBetween(userA: string, userB: string): Promise<boolean> {
+  return (await prisma.userBlock.count({
+    where: { OR: [{ blockerId: userA, blockedId: userB }, { blockerId: userB, blockedId: userA }] }
+  })) > 0;
+}
+
 export async function registerSocialRoutes(app: FastifyInstance) {
+  app.get("/api/v1/blocks", async (req, reply) => {
+    const userId = await requireVerifiedUser(req, reply); if (!userId) return;
+    const rows = await prisma.userBlock.findMany({
+      where: { blockerId: userId }, orderBy: { createdAt: "desc" },
+      include: { blocked: { include: { profile: true } } }
+    });
+    return { blocks: rows.map(row => ({
+      userId: row.blockedId,
+      username: row.blocked.profile?.username ?? null,
+      createdAt: row.createdAt.toISOString()
+    })) };
+  });
+
+  app.post("/api/v1/blocks/:targetUserId", { config: { rateLimit: { max: 30, timeWindow: "1 hour" } } }, async (req, reply) => {
+    const userId = await requireVerifiedUser(req, reply); if (!userId) return;
+    const p = z.object({ targetUserId: z.string().uuid() }).safeParse(req.params);
+    if (!p.success || p.data.targetUserId === userId) return reply.code(400).send({ error: "INVALID_TARGET" });
+    const target = await prisma.user.findUnique({ where: { id: p.data.targetUserId }, select: { id: true, status: true } });
+    if (!target || target.status !== "ACTIVE") return reply.code(404).send({ error: "USER_NOT_FOUND" });
+    await prisma.userBlock.upsert({
+      where: { blockerId_blockedId: { blockerId: userId, blockedId: target.id } },
+      create: { blockerId: userId, blockedId: target.id },
+      update: {}
+    });
+    await prisma.friendship.deleteMany({
+      where: { OR: [
+        { requesterId: userId, recipientId: target.id },
+        { requesterId: target.id, recipientId: userId }
+      ] }
+    });
+    return { blocked: true, userId: target.id };
+  });
+
+  app.delete("/api/v1/blocks/:targetUserId", async (req, reply) => {
+    const userId = await requireVerifiedUser(req, reply); if (!userId) return;
+    const p = z.object({ targetUserId: z.string().uuid() }).safeParse(req.params);
+    if (!p.success) return reply.code(400).send({ error: "INVALID_TARGET" });
+    await prisma.userBlock.deleteMany({ where: { blockerId: userId, blockedId: p.data.targetUserId } });
+    return { blocked: false, userId: p.data.targetUserId };
+  });
+
   app.get("/api/v1/moments", async (req, reply) => {
     const userId = await requireVerifiedUser(req, reply); if (!userId) return;
+    const blockedPeerIds = await getBlockedPeerIds(userId);
     const posts = await prisma.momentPost.findMany({
+      where: { authorId: { notIn: [userId, ...blockedPeerIds] } },
       orderBy: { createdAt: "desc" }, take: 50,
       include: {
         author: { include: { profile: true } },
@@ -91,8 +148,9 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     const userId = await requireVerifiedUser(req, reply); if (!userId) return;
     const p = z.object({ postId: z.string().uuid() }).safeParse(req.params);
     if (!p.success) return reply.code(400).send({ error: "INVALID_INPUT" });
-    const post = await prisma.momentPost.findUnique({ where: { id: p.data.postId }, select: { id: true } });
+    const post = await prisma.momentPost.findUnique({ where: { id: p.data.postId }, select: { id: true, authorId: true } });
     if (!post) return reply.code(404).send({ error: "POST_NOT_FOUND" });
+    if (await hasBlockBetween(userId, post.authorId)) return reply.code(403).send({ error: "USER_BLOCKED" });
     await prisma.momentLike.upsert({
       where: { postId_userId: { postId: post.id, userId } },
       create: { postId: post.id, userId }, update: {}
@@ -147,6 +205,7 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     const userId = await requireVerifiedUser(req, reply); if (!userId) return;
     const p = z.object({ peerId: z.string().uuid() }).safeParse(req.params);
     if (!p.success || p.data.peerId === userId) return reply.code(400).send({ error: "INVALID_PEER" });
+    if (await hasBlockBetween(userId, p.data.peerId)) return reply.code(403).send({ error: "USER_BLOCKED" });
     const messages = await prisma.directMessage.findMany({
       where: { OR: [{ senderId: userId, recipientId: p.data.peerId }, { senderId: p.data.peerId, recipientId: userId }] },
       orderBy: { createdAt: "desc" }, take: 100
@@ -165,6 +224,7 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     const p = z.object({ peerId: z.string().uuid() }).safeParse(req.params);
     const b = z.object({ body: z.string().min(1).max(500) }).safeParse(req.body);
     if (!p.success || p.data.peerId === userId || !b.success) return reply.code(400).send({ error: "INVALID_INPUT" });
+    if (await hasBlockBetween(userId, p.data.peerId)) return reply.code(403).send({ error: "USER_BLOCKED" });
     const recipient = await prisma.user.findUnique({ where: { id: p.data.peerId }, select: { status: true } });
     if (!recipient || recipient.status !== "ACTIVE") return reply.code(404).send({ error: "RECIPIENT_NOT_FOUND" });
     const body = cleanText(b.data.body).slice(0, 500);
@@ -232,8 +292,9 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     if (!p.success || !b.success) return reply.code(400).send({ error: "INVALID_INPUT" });
     const body = cleanText(b.data.body).slice(0, 300);
     if (!body) return reply.code(400).send({ error: "EMPTY_CONTENT" });
-    const post = await prisma.momentPost.findUnique({ where: { id: p.data.postId }, select: { id: true } });
+    const post = await prisma.momentPost.findUnique({ where: { id: p.data.postId }, select: { id: true, authorId: true } });
     if (!post) return reply.code(404).send({ error: "POST_NOT_FOUND" });
+    if (await hasBlockBetween(userId, post.authorId)) return reply.code(403).send({ error: "USER_BLOCKED" });
     const comment = await prisma.momentComment.create({ data: { postId: post.id, userId, body } });
     const profile = await prisma.profile.findUnique({ where: { userId }, select: { username: true } });
     return reply.code(201).send({
