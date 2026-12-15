@@ -529,6 +529,17 @@ data class RoomMemberStateEntity(
     val updatedAtMillis: Long
 )
 
+data class RoomMemberPrivacyRow(
+    val roomId: String,
+    val userId: String,
+    val username: String,
+    val role: String,
+    val isBannedFromChat: Boolean,
+    val isKicked: Boolean,
+    val updatedAtMillis: Long,
+    val isIdentityHidden: Boolean
+)
+
 @Entity(
     tableName = "room_pk_history",
     indices = [Index(value = ["roomId", "endedAtMillis"])]
