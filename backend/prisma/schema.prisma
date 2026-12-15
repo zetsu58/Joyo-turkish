@@ -172,6 +172,7 @@ model MomentPost {
   body String @db.VarChar(500)
   mediaAssetId String? @unique @db.Uuid
   mediaAsset MediaAsset? @relation("MomentImage", fields: [mediaAssetId], references: [id], onDelete: SetNull)
+  activeRoomId String? @db.Uuid
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
