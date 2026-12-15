@@ -138,3 +138,9 @@ Do not label items 7–11 complete until their evidence gates have passed. Rende
 - The API does not accept a client-supplied reward amount; it credits only the stored `APPROVED` bonus, marks it `CLAIMED`, and writes a wallet ledger entry in one serializable transaction.
 - `X-Idempotency-Key` is required; repeated claims return the original ledger result instead of crediting diamonds again. Android API/repository call was already present and now has a matching backend route.
 - Still requires Prisma migration/deploy and integration tests against a configured database before production use.
+
+### 2026-12-15 follow-up — Android media upload client
+- Added Android DTOs for media presign, completion, and temporary read URL; API calls explicitly carry the bearer token.
+- Added `MediaUploadRepository`: validates JPEG/PNG/WebP, enforces a 10 MiB client limit, obtains a presigned PUT URL, uploads with a separate credential-free OkHttp client, asks the API to verify the stored object, and obtains a temporary read URL.
+- Not yet connected to avatar or Moments UI. The current read URL expires after five minutes and the backend read endpoint is owner-only; persisting it in public profiles/posts would create broken links and other users could not read the media. Before UI wiring, add a durable, authorization-aware media delivery contract (e.g. stable public image URL or authenticated image proxy with explicit visibility rules).
+- Android build and storage integration tests have not been run.
