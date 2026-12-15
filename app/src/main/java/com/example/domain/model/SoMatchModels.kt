@@ -31,7 +31,7 @@ data class MomentPostItem(
     val createdAtMillis: Long
 )
 
-// --- Üçlü Seviye & R1–R10 Zengin Club ---
+// --- JOYO Parıltı & İhtişam İlerleme Sistemi ---
 
 data class RichClubTier(
     val level: Int,
@@ -41,58 +41,29 @@ data class RichClubTier(
     val perksTr: String,
     val unlockFeaturesTr: List<String> = listOf(perksTr)
 ) {
-    val isSuperRich: Boolean get() = level >= 7
+    val isApex: Boolean get() = level >= 11
 }
 
 object LevelCatalog {
     const val PERMANENT_USERNAME_CHANGE_TIER = 3
+    const val FIRST_APEX_TIER_LEVEL = 11
 
     val richClubTiers: List<RichClubTier> = listOf(
-        RichClubTier(1, "R1", "Zengin Club R1", 100L, "R1 profil rozeti ve özel avatar çerçevesi", listOf(
-            "R1 özel profil rozeti",
-            "Mor-altın avatar çerçevesi"
-        )),
-        RichClubTier(2, "R2", "Zengin Club R2", 300L, "Özel oda giriş animasyonu ve mini profil kartı", listOf(
-            "Özel oda giriş animasyonu",
-            "Mini profil kartı çerçevesi"
-        )),
-        RichClubTier(3, "R3", "Zengin Club R3", 700L, "Kalıcı isim değiştirme hakkı ve gümüş giriş taşıtı", listOf(
-            "Kalıcı isim değiştirme hakkı: R3'e bir kez ulaştığında hesabında açık kalır",
-            "Gümüş giriş taşıtı"
-        )),
-        RichClubTier(4, "R4", "Zengin Club R4", 1_400L, "Renkli isim efekti ve özel sohbet balonu", listOf(
-            "Profilde ve odalarda renk geçişli isim",
-            "Özel renkli sohbet balonu"
-        )),
-        RichClubTier(5, "R5", "Zengin Club R5", 2_500L, "Gelişmiş profil ziyaretçi analizi", listOf(
-            "Profil ziyaretçilerinin 30 günlük geçmişini görüntüleme",
-            "Profil ziyaret istatistikleri ve günlük ziyaretçi özeti"
-        )),
-        RichClubTier(6, "R6", "Zengin Club R6", 4_000L, "Özel ses odası görünümü", listOf(
-            "Özel ses odası arka planları",
-            "Oda kartı için özel tema"
-        )),
-        RichClubTier(7, "SR1", "Süper Zengin Kulübü • SR1", 6_500L, "Süper Zengin Kulübü üyeliği ve altın giriş animasyonu", listOf(
-            "Süper Zengin Kulübü özel alanına erişim",
-            "Altın oda giriş animasyonu ve altın isim rozeti",
-            "Hayalet Mod: sesli odalara görünmez giriş"
-        )),
-        RichClubTier(8, "SR2", "Süper Zengin Kulübü • SR2", 10_000L, "Dinamik isim efektleri ve GIF profil fotoğrafı", listOf(
-            "Animasyonlu/dinamik isim efektleri (profil, oda ve sohbet)",
-            "GIF profil fotoğrafı yükleme ve görüntüleme",
-            "Genişletilmiş profil vitrini",
-            "SR üyelerine özel Hayalet Mod ayrıcalığı"
-        )),
-        RichClubTier(9, "SR3", "Süper Zengin Kulübü • SR3", 15_000L, "Efsanevi giriş ve görünürlük ayrıcalıkları", listOf(
-            "Özel premium giriş taşıtı",
-            "Etkinlik ve oda listelerinde öncelikli görünüm",
-            "Gelişmiş profil vitrin alanı"
-        )),
-        RichClubTier(10, "SR4", "Süper Zengin Kulübü • SR4", 25_000L, "Efsanevi taç ve tüm üst seviye kozmetik efektler", listOf(
-            "Efsanevi SR4 taç rozeti",
-            "Tüm isim, profil ve giriş efektleri",
-            "Özel SR4 elit profil vitrini"
-        ))
+        RichClubTier(1, "P1", "Parıltı 1", 100L, "Parıltı rozeti ve özel avatar çerçevesi", listOf("Parıltı 1 profil rozeti", "Özel avatar çerçevesi")),
+        RichClubTier(2, "P2", "Parıltı 2", 300L, "Oda giriş efekti ve mini profil kartı", listOf("Özel oda giriş efekti", "Mini profil kartı çerçevesi")),
+        RichClubTier(3, "P3", "Parıltı 3", 700L, "Kalıcı kullanıcı adı değiştirme hakkı", listOf("Hesapta kalıcı kalan bir defalık kullanıcı adı değiştirme hakkı", "Özel profil rozeti")),
+        RichClubTier(4, "P4", "Parıltı 4", 1_400L, "Renkli isim ve sohbet balonu", listOf("Profil ve oda içinde renkli isim görünümü", "Özel sohbet balonu")),
+        RichClubTier(5, "P5", "Parıltı 5", 2_500L, "Profil ziyaret istatistikleri", listOf("Profil ziyaretlerinin 30 günlük geçmişi", "Günlük ziyaretçi özeti")),
+        RichClubTier(6, "P6", "Parıltı 6", 4_000L, "Özel ses odası görünümü", listOf("Özel ses odası arka planları", "Oda kartı için özel tema")),
+        RichClubTier(7, "P7", "Parıltı 7", 6_500L, "Gelişmiş profil ve oda kozmetikleri", listOf("Özel profil vitrini", "Özel oda görünüm koleksiyonu")),
+        RichClubTier(8, "P8", "Parıltı 8", 10_000L, "Özel giriş ve profil efektleri", listOf("Gelişmiş oda giriş efekti", "Özel profil çerçevesi")),
+        RichClubTier(9, "P9", "Parıltı 9", 15_000L, "Öne çıkan topluluk görünümü", listOf("Özel profil rozeti", "Etkinliklerde Parıltı 9 işareti")),
+        RichClubTier(10, "P10", "Parıltı 10", 25_000L, "İhtişam serisine geçiş", listOf("Parıltı 10 özel rozeti", "İhtişam serisine özel geçiş kartı")),
+        RichClubTier(11, "I1", "İhtişam 1", 40_000L, "Gizli Kimlik Modu", listOf("Sesli odaya sessiz giriş", "Oda koltuklarında ad ve profil fotoğrafı yerine “Gizli Kişi” görünümü", "Oda yöneticileri ve moderatörler güvenlik için gerçek hesabı görür")),
+        RichClubTier(12, "I2", "İhtişam 2", 60_000L, "Gelişmiş oda ve profil kozmetikleri", listOf("İhtişam profili ve özel rozet", "Özel oda arka planı ve profil çerçevesi koleksiyonu")),
+        RichClubTier(13, "I3", "İhtişam 3", 90_000L, "Özel giriş sahnesi", listOf("Koleksiyonluk giriş taşıtları", "Oda girişinde özel görsel sunum")),
+        RichClubTier(14, "I4", "İhtişam 4", 130_000L, "Üst düzey kişisel vitrin", listOf("Genişletilmiş profil vitrini", "Özel isim ve sohbet görünümü koleksiyonu")),
+        RichClubTier(15, "I5", "İhtişam 5", 180_000L, "JOYO'nun en üst prestij kademesi", listOf("Efsanevi İhtişam rozeti", "Tüm Parıltı ve İhtişam kozmetik ayrıcalıkları", "Özel profil ve oda tema koleksiyonu"))
     )
 
     fun wealthLevel(wealthXp: Long): Int = ((wealthXp / 150L) + 1L).toInt().coerceIn(1, 99)
@@ -106,10 +77,10 @@ object LevelCatalog {
         wealthXp >= richClubTiers.first { it.level == PERMANENT_USERNAME_CHANGE_TIER }.requiredWealthXp
 
     fun hasSuperRichGhostMode(wealthXp: Long): Boolean =
-        wealthXp >= richClubTiers.first { it.level == 7 }.requiredWealthXp
+        wealthXp >= richClubTiers.first { it.code == "I1" }.requiredWealthXp
 
     fun hasDynamicNameEffect(wealthXp: Long): Boolean =
-        wealthXp >= richClubTiers.first { it.level == 8 }.requiredWealthXp
+        wealthXp >= richClubTiers.first { it.code == "I4" }.requiredWealthXp
 
     fun hasGifProfilePhoto(wealthXp: Long): Boolean = hasDynamicNameEffect(wealthXp)
 
