@@ -28,6 +28,20 @@ class RichClubProgressionTest {
     }
 
     @Test
+    fun superRichPerksStartAtSr1AndGifAndDynamicNameStartAtSr2() {
+        assertFalse(LevelCatalog.hasSuperRichGhostMode(6_499L))
+        assertTrue(LevelCatalog.hasSuperRichGhostMode(6_500L))
+        assertFalse(LevelCatalog.hasDynamicNameEffect(9_999L))
+        assertTrue(LevelCatalog.hasDynamicNameEffect(10_000L))
+        assertFalse(LevelCatalog.hasGifProfilePhoto(9_999L))
+        assertTrue(LevelCatalog.hasGifProfilePhoto(10_000L))
+        assertTrue(LevelCatalog.richClubTiers.first { it.level == 5 }.unlockFeaturesTr.none {
+            it.contains("Hayalet", ignoreCase = true)
+        })
+        assertTrue(LevelCatalog.richClubTiers.first { it.level == 8 }.code == "SR2")
+    }
+
+    @Test
     fun tierThresholdsAreStrictlyIncreasingAndThereAreTenTiers() {
         assertEquals(10, LevelCatalog.richClubTiers.size)
         LevelCatalog.richClubTiers.zipWithNext().forEach { (current, next) ->
