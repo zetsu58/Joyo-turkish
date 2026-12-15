@@ -438,7 +438,7 @@ fun RichClubAndLevelsScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text("İhtişam Gizli Kimlik Modu", style = MaterialTheme.typography.titleSmall)
                                 Text(
-                                    text = if (LevelCatalog.hasSuperRichGhostMode(economy.wealthXp)) "İhtişam 1+ ayrıcalığı: odaya sessiz giriş ve diğer üyelere “Gizli Kişi” olarak görünme. İstediğinde açıp kapatabilirsin." else "İhtişam 1 seviyesinde (40.000 Zenginlik XP) açılır. Oda yöneticileri ve moderatörler güvenlik için gerçek hesabı görür.",
+                                    text = if (LevelCatalog.hasHiddenIdentityMode(economy.wealthXp)) "İhtişam 1+ ayrıcalığı: odaya sessiz giriş ve diğer üyelere “Gizli Kişi” olarak görünme. İstediğinde açıp kapatabilirsin." else "İhtişam 1 seviyesinde (40.000 Zenginlik XP) açılır. Oda yöneticileri ve moderatörler güvenlik için gerçek hesabı görür.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -446,7 +446,7 @@ fun RichClubAndLevelsScreen(
                             Switch(
                                 checked = economy.invisibleRoomEntry,
                                 onCheckedChange = { onToggleInvisibleEntry() },
-                                enabled = LevelCatalog.hasSuperRichGhostMode(economy.wealthXp)
+                                enabled = LevelCatalog.hasHiddenIdentityMode(economy.wealthXp)
                             )
                         }
                     }
