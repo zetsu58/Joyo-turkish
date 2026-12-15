@@ -248,15 +248,23 @@ app.put("/api/v1/users/me/profile",async(req,reply)=>{
     city:z.string().max(80),
     bio:z.string().max(300),
     avatarUrl:z.string().url().nullable(),
+    avatarAssetId:z.string().uuid().nullable().optional(),
     interests:z.array(z.string().max(40)).max(30)
   }).safeParse(req.body);
   if(!p.success) return reply.code(400).send({error:"INVALID_INPUT",details:p.error.flatten()});
   const b=p.data, birth=new Date(`${b.birthDateIso}T00:00:00.000Z`);
   if(!adult(birth)) return reply.code(403).send({error:"AGE_RESTRICTED"});
+  if (b.avatarAssetId) {
+    const asset = await prisma.mediaAsset.findFirst({
+      where: { id: b.avatarAssetId, userId, status: "READY", mimeType: { in: ["image/jpeg", "image/png", "image/webp"] } },
+      select: { id: true }
+    });
+    if (!asset) return reply.code(404).send({ error: "MEDIA_NOT_FOUND" });
+  }
   try {
     const [user,profile]=await prisma.$transaction([
       prisma.user.update({where:{id:userId},data:{birthDate:birth}}),
-      prisma.profile.upsert({where:{userId},create:{userId,username:b.username,gender:b.gender,country:b.country.toUpperCase(),city:b.city,bio:b.bio,avatarUrl:b.avatarUrl,avatarAssetId:null,interests:b.interests},update:{username:b.username,gender:b.gender,country:b.country.toUpperCase(),city:b.city,bio:b.bio,avatarUrl:b.avatarUrl,avatarAssetId:null,interests:b.interests}})
+      prisma.profile.upsert({where:{userId},create:{userId,username:b.username,gender:b.gender,country:b.country.toUpperCase(),city:b.city,bio:b.bio,avatarUrl:b.avatarUrl,avatarAssetId:b.avatarAssetId??null,interests:b.interests},update:{username:b.username,gender:b.gender,country:b.country.toUpperCase(),city:b.city,bio:b.bio,avatarUrl:b.avatarUrl,avatarAssetId:null,interests:b.interests}})
     ]);
     return {id:user.id,email:user.email,username:profile.username,birthDateIso:user.birthDate.toISOString().slice(0,10),gender:profile.gender,country:profile.country,city:profile.city,bio:profile.bio,avatarUrl:profile.avatarUrl,avatarAssetId:profile.avatarAssetId,emailVerified:Boolean(user.emailVerifiedAt),phoneVerified:profile.phoneVerified,status:user.status,interests:profile.interests};
   } catch(e) {
