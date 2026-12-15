@@ -569,7 +569,7 @@ class VoiceAgencyRepository(
         )
     }
 
-    // --- Xena / Somatch Tarzı Sesli Odalar, Dinamik Koltuklar & PK ---
+    // --- JOYO Sesli Odalar, Dinamik Koltuklar & PK ---
 
     private suspend fun <T> runInTx(block: suspend () -> T): T {
         val db = database
