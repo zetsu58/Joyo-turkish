@@ -101,3 +101,11 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 - Moments tab now fetches the authenticated remote feed on entry, resolves fresh image URLs, creates text/image posts, persists active-room association, and uses server-authoritative like/unlike plus comment list/create endpoints. The Android comment dialog loads the server comment list and refreshes it after a successful submission. Authors can delete only their own remote Moments; other users can submit a rate-limited report, stored against the post author with the Moment ID retained in report details. Reporting a Moment also blocks its author for the reporter. Server-backed user blocks now persist in PostgreSQL, sync from Android block/unblock actions, hide blocked peers' Moments, and prevent direct messages, Moment likes/comments and friend requests across a block. Local Room cache remains the UI source of truth after sync.
 - Signed media URLs expire after five minutes; the feed refreshes when the Moments tab is opened. Long-lived/background refresh and retry UX remain to be validated.
 - Schema changes require Prisma client regeneration and a reviewed database migration, or the controlled `prisma db push` startup flow used by this backend, before deployment. No build, migration, storage-provider, or device test was run in this change.
+
+## Server-backed user blocks (2026-12-15)
+
+- Added the PostgreSQL `UserBlock` relation and migration `202612150001_user_blocks`.
+- Added authenticated block-list, block and unblock endpoints. Android block/unblock actions call the API before changing the local cache.
+- Moments feed and comment lists filter blocked peers; likes, comments, direct messages and friend-request create/accept operations reject blocked pairs.
+- A Moment report also creates a persistent block from reporter to post author.
+- Migration is committed but has NOT been applied to a database. Run `npm run db:migrate:deploy` only after reviewing the target database and confirming it is the intended environment. Cross-device rendering of the blocked-users screen and runtime tests remain outstanding.
