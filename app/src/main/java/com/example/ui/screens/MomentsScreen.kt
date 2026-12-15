@@ -82,6 +82,8 @@ fun MomentsTab(
     onAddComment: (String, String) -> Unit,
     comments: List<MomentCommentDto>,
     onLoadComments: (String) -> Unit,
+    onDeleteMoment: (String) -> Unit,
+    onReportMoment: (String, String, String) -> Unit,
     onRefreshMoments: () -> Unit,
     onOpenChatWithAuthor: (String) -> Unit,
     onEnterRoom: (String) -> Unit,
@@ -89,6 +91,8 @@ fun MomentsTab(
 ) {
     var showComposeDialog by remember { mutableStateOf(false) }
     var commentTargetId by remember { mutableStateOf<String?>(null) }
+    var deleteTargetId by remember { mutableStateOf<String?>(null) }
+    var reportTargetId by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) { onRefreshMoments() }
 
     val friendIds = remember(friends) {
@@ -168,6 +172,8 @@ fun MomentsTab(
                         isMine = post.authorId == currentUser.id,
                         onToggleLike = { onToggleLike(post.id) },
                         onComment = { commentTargetId = post.id; onLoadComments(post.id) },
+                        onDelete = { deleteTargetId = post.id },
+                        onReport = { reportTargetId = post.id },
                         onOpenChat = { onOpenChatWithAuthor(post.authorId) },
                         onEnterRoom = { post.activeRoomId?.let(onEnterRoom) }
                     )
@@ -181,6 +187,12 @@ fun MomentsTab(
             onDismiss = { showComposeDialog = false },
             onPublish = onPublishMoment
         )
+    }
+    deleteTargetId?.let { postId ->
+        AlertDialog(onDismissRequest = { deleteTargetId = null }, title = { Text("Moment silinsin mi?") }, text = { Text("Bu paylaşım ve yorumları kalıcı olarak silinecek.") }, confirmButton = { Button(onClick = { onDeleteMoment(postId); deleteTargetId = null }) { Text("Sil") } }, dismissButton = { TextButton(onClick = { deleteTargetId = null }) { Text("Vazgeç") } })
+    }
+    reportTargetId?.let { postId ->
+        AlertDialog(onDismissRequest = { reportTargetId = null }, title = { Text("Moment'i şikayet et") }, text = { Text("Bu paylaşım uygunsuz veya zararlı mı?") }, confirmButton = { Button(onClick = { onReportMoment(postId, "INAPPROPRIATE_CONTENT", ""); reportTargetId = null }) { Text("Şikayet et") } }, dismissButton = { TextButton(onClick = { reportTargetId = null }) { Text("Vazgeç") } })
     }
     commentTargetId?.let { postId ->
         MomentCommentDialog(
@@ -197,6 +209,8 @@ private fun MomentPostCard(
     isMine: Boolean,
     onToggleLike: () -> Unit,
     onComment: () -> Unit,
+    onDelete: () -> Unit,
+    onReport: () -> Unit,
     onOpenChat: () -> Unit,
     onEnterRoom: () -> Unit
 ) {
@@ -255,7 +269,10 @@ private fun MomentPostCard(
                     )
                 }
 
-                if (!isMine) {
+                if (isMine) {
+                    TextButton(onClick = onDelete) { Text("Sil") }
+                } else {
+                    Column(horizontalAlignment = Alignment.End) {
                     OutlinedButton(
                         onClick = onOpenChat,
                         shape = RoundedCornerShape(12.dp),
@@ -270,6 +287,8 @@ private fun MomentPostCard(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text("Sohbet")
+                    }
+                    TextButton(onClick = onReport) { Text("Şikayet") }
                     }
                 }
             }
