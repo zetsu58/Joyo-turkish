@@ -36,6 +36,12 @@ data class MediaCompleteResponseDto(
 )
 
 @JsonClass(generateAdapter = true)
+data class MediaAssetAttachRequestDto(val assetId: String)
+
+@JsonClass(generateAdapter = true)
+data class MediaAssetAttachResponseDto(val avatarAssetId: String)
+
+@JsonClass(generateAdapter = true)
 data class MediaUrlResponseDto(
     val assetId: String,
     val url: String,
@@ -105,6 +111,7 @@ data class UserProfileDto(
     val city: String,
     val bio: String,
     val avatarUrl: String?,
+    val avatarAssetId: String? = null,
     val emailVerified: Boolean,
     val phoneVerified: Boolean,
     val status: String,
@@ -292,6 +299,12 @@ interface KarsimaApiService {
 
     @GET("api/v1/media/{assetId}/url")
     suspend fun getMediaUrl(@Header("Authorization") bearerToken: String, @Path("assetId") assetId: String): Response<MediaUrlResponseDto>
+
+    @PUT("api/v1/users/me/avatar")
+    suspend fun attachProfileAvatar(
+        @Header("Authorization") bearerToken: String,
+        @Body body: MediaAssetAttachRequestDto
+    ): Response<MediaAssetAttachResponseDto>
 
     // --- Sesli Oda Yetki, LiveKit Token & Hediye ---
     @POST("api/v1/rooms/{roomId}/token")
