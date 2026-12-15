@@ -475,7 +475,7 @@ fun ProfileAndSettingsTab(
                     testTag = "settings_store_button"
                 )
                 KarsimaSecondaryButton(
-                    text = "Seviye Merkezi & Zengin Club (R1–R6 / SR1–SR4)",
+                    text = "Parıltı & İhtişam Merkezi (1–10 / 1–5)",
                     leadingIcon = Icons.Outlined.AutoAwesome,
                     onClick = onOpenRichClub,
                     testTag = "settings_rich_club_button"
@@ -530,7 +530,7 @@ fun ProfileAndSettingsTab(
                     testTag = "settings_voice_rooms_button"
                 )
                 KarsimaSecondaryButton(
-                    text = "Jeton cüzdanı ve VIP (${wallet.coinBalance} jeton • ${wallet.diamondBalance} elmas)",
+                    text = "Jeton cüzdanı ve JOYO PLUS (${wallet.coinBalance} jeton • ${wallet.diamondBalance} elmas)",
                     leadingIcon = Icons.Outlined.WorkspacePremium,
                     onClick = onOpenWallet,
                     testTag = "settings_wallet_button"
@@ -962,12 +962,12 @@ private fun ProfileVipBadge() {
         ) {
             Icon(
                 imageVector = Icons.Outlined.WorkspacePremium,
-                contentDescription = "VIP üyelik",
+                contentDescription = "JOYO PLUS üyeliği",
                 tint = Color(0xFFFFD479),
                 modifier = Modifier.size(15.dp)
             )
             Text(
-                text = "VIP ÜYE",
+                text = "JOYO PLUS",
                 style = MaterialTheme.typography.labelSmall,
                 color = Color(0xFFFFDFA0)
             )
