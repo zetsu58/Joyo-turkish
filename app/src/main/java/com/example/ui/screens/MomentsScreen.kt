@@ -44,6 +44,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -78,12 +79,14 @@ fun MomentsTab(
     onPublishMoment: suspend (String, String?) -> Boolean,
     onToggleLike: (String) -> Unit,
     onAddComment: (String, String) -> Unit,
+    onRefreshMoments: () -> Unit,
     onOpenChatWithAuthor: (String) -> Unit,
     onEnterRoom: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var showComposeDialog by remember { mutableStateOf(false) }
     var commentTargetId by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) { onRefreshMoments() }
 
     val friendIds = remember(friends) {
         friends.filter { it.status == FriendshipStatus.ACCEPTED }.map { it.peer.id }.toSet() + currentUser.id
