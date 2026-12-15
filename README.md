@@ -2,7 +2,7 @@
 
 > **Proje Adı / GitHub Deposu:** [`zetsu58/Joyo-turkish`](https://github.com/zetsu58/Joyo-turkish)  
 > **Platform:** Android (Kotlin, Jetpack Compose, Material Design 3, Room v5, DataStore, Retrofit + OkHttp Interceptor/Authenticator, BiometricPrompt, CameraX, AudioRecord, AudioManager + Foreground Microphone Service)  
-> **Temel Konsept:** **SoMatch** & **Xena** esintili, ses odaklı güvenli sosyal tanışma, 8–48 koltuklu canlı sesli odalar, konuşmacı kuyruğu & moderasyon yetki yönetimi, PK kapışmaları, Sosyal Akış (Momentler), Üçlü Seviye / R1–R10 Zengin Club, Çift Mağaza (Altın & Puan), Görev Merkezi, sanal puanlı Mini Oyunlar, Biyometrik Doğrulama, Ajans/Haftalık Bonus ve Google Play Billing sözleşmeli Cüzdan platformu.
+> **Temel Konsept:** özgün JOYO marka kimliğiyle tasarlanmış, ses odaklı güvenli sosyal tanışma, 8–48 koltuklu canlı sesli odalar, konuşmacı kuyruğu & moderasyon yetki yönetimi, PK kapışmaları, Sosyal Akış (Momentler), Parıltı 1–10 / İhtişam 1–5 ilerleme sistemi, Çift Mağaza (Altın & Puan), Görev Merkezi, sanal puanlı Mini Oyunlar, Biyometrik Doğrulama, Ajans/Haftalık Bonus ve Google Play Billing sözleşmeli Cüzdan platformu.
 
 ---
 
@@ -22,7 +22,7 @@ Joyo uygulaması **MVVM + Clean Repository** mimarisi ile geliştirilmiştir:
 3. **Cihaz Güvenliği ve Doğrulama Kanıtı Kaydı:**
    - **Cihaz Kilidi** (`BiometricPrompt`), **Ses Örneği Özeti** (`AudioRecord` + SHA-256) ve **Selfie Kaydı** (CameraX / `PickVisualMedia`). Bu yerel adımlar kişinin kimliğini, yaşını, ses sahibini veya canlılığını doğrulamaz. Sunucu taraflı inceleme/kanıtlama tamamlanana kadar kullanıcı doğrulanmış sayılmaz ve doğrulanmış rozet/ajans yetkisi verilmez.
 4. **Cüzdan, Google Play Billing Sözleşmesi & Ajans/Haftalık Bonus:**
-   - `WalletAndVipScreen`: `TransactionCategory` filtreleri, `TransactionStatus` rozetleri, referans kodu, hediye gelir/harcama özeti, Play Billing VIP / VIP Plus planları ve sunucu/Play Store bağlı değilse sahte satın alma onayı üretmeyen şeffaf `BillingAvailability` kontrolü (`PlayBillingCoordinator`).
+   - `WalletMembershipScreen`: `TransactionCategory` filtreleri, `TransactionStatus` rozetleri, referans kodu, hediye gelir/harcama özeti, Google Play JOYO PLUS / JOYO PLUS+ abonelikleri ve sunucu/Play Store bağlı değilse sahte satın alma onayı üretmeyen şeffaf `BillingAvailability` kontrolü (`PlayBillingCoordinator`).
    - `AgencyHubScreen`: Ajansa katılma, ajans kurma, yayıncı kadrosu, `S–N` ajans katman politikası ve **Haftalık Bonus** sekmesi (18 elmas eşiği / %80 bonus kuralı için sunucu yapılandırması gerektirir; sahte tablo uydurmaz).
 
 ---
