@@ -475,7 +475,7 @@ fun ProfileAndSettingsTab(
                     testTag = "settings_store_button"
                 )
                 KarsimaSecondaryButton(
-                    text = "Seviye Merkezi & Zengin Club (R1–R10)",
+                    text = "Seviye Merkezi & Zengin Club (R1–R6 / SR1–SR4)",
                     leadingIcon = Icons.Outlined.AutoAwesome,
                     onClick = onOpenRichClub,
                     testTag = "settings_rich_club_button"
