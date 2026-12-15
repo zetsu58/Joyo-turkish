@@ -25,7 +25,7 @@ Additive production API for the existing Kotlin/Jetpack Compose Android applicat
 
 When `KARSIMA_API_BASE_URL` is set as a Gradle property or environment variable, the Android app uses `RemoteAccountRepository` for account registration, login, Google login, profile reads/updates, email verification, password reset, token rotation, freeze, deletion and logout. Room remains a profile cache for the existing UI. A release build fails closed when the API URL is missing; the local repository is retained for debug builds only.
 
-Phone verification and avatar upload are intentionally not presented as production-ready: they require an SMS provider and object storage respectively. The remote account adapter refuses to simulate SMS verification.
+Phone verification is not presented as production-ready and still requires an SMS provider. The backend now exposes owner-scoped S3-compatible signed media upload endpoints; Android avatar and Moments screens are not yet wired to them, and storage credentials plus upload/read tests are required before enabling media in production. The remote account adapter refuses to simulate SMS verification.
 
 ## Required production configuration
 
@@ -33,7 +33,7 @@ Set `DATABASE_URL`, `JWT_ACCESS_SECRET`, `GOOGLE_WEB_CLIENT_ID`, `RESEND_API_KEY
 
 ## Remaining platform work
 
-This API is the account foundation, not the entire Joyo social platform. The wallet ledger and Google Play purchase verification routes are implemented, and the Android app now has an integrated BillingClient purchase/receipt flow for coin packs and VIP subscriptions. Real-money release still requires configured Google Play service-account credentials and Play Console products, Android build/device license tests, ledger reconciliation, fraud controls and compliance review. Voice-room media/signaling, room membership and moderation, direct messaging, moments/feed, friends, server-side gifts, agency/host workflows, payout settlement, media uploads and end-to-end device tests still require completion.
+This API is the account foundation, not the entire Joyo social platform. The wallet ledger and Google Play purchase verification routes are implemented, and the Android app now has an integrated BillingClient purchase/receipt flow for coin packs and VIP subscriptions. Real-money release still requires configured Google Play service-account credentials and Play Console products, Android build/device license tests, ledger reconciliation, fraud controls and compliance review. Realtime social delivery, block-list enforcement, automated moderation review, agency/host settlement rules, payout-provider settlement, Android media integration and end-to-end device tests still require completion. The backend media upload API is present but storage must be configured and tested.
 
 ## Safety
 
@@ -59,7 +59,7 @@ Endpoints:
 - `POST /api/v1/rooms/:roomId/join` — validates room access/capacity and returns a 10-minute LiveKit token.
 - `POST /api/v1/rooms/:roomId/leave` — removes the current user's membership.
 
-Apply the new migration with `npm run db:migrate:deploy`. The Android app now includes LiveKit Android SDK 2.32.0, requests microphone permission at runtime, fetches its room token from the Joyo API, connects the active room, publishes the host microphone, subscribes to remote audio, and disconnects on exit/ViewModel cleanup. The room lobby refreshes server rooms and remote rooms can be joined as listeners. Host microphone state follows the existing local seat/mute controls. Full multi-speaker seat promotion, remote participant/seat synchronization, realtime room chat, foreground audio service and device-level audio/reconnect verification remain required before production.
+Apply the new migration with `npm run db:migrate:deploy`. The Android app now includes LiveKit Android SDK 2.32.0, requests microphone permission at runtime, fetches its room token from the Joyo API, connects the active room, publishes the host microphone, subscribes to remote audio, and disconnects on exit/ViewModel cleanup. The room lobby refreshes server rooms and remote rooms can be joined as listeners. Host microphone state follows the existing local seat/mute controls. Server-side active participant publish permission synchronization is now implemented for host promote/demote operations. Remote participant/seat event synchronization, realtime room chat and device-level audio/reconnect verification remain required before production.
 
 
 ## Social API foundation
@@ -74,6 +74,17 @@ The backend also includes PostgreSQL-backed social primitives:
 - `POST /api/v1/reports/:targetUserId` — create a moderation report.
 
 These endpoints require a valid active session and verified email. Text is length-limited and stripped of markup/control characters. This is a REST persistence layer, not realtime chat: push delivery, typing/presence, block lists, media uploads, automated moderation review and moderator/admin workflows are not yet connected.
+
+
+## Signed media upload API (S3-compatible)
+
+Configure `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, and `S3_REGION`. Set `S3_ENDPOINT` for Cloudflare R2 or another S3-compatible provider; omit it for AWS S3. Never expose storage credentials in the Android app.
+
+- `POST /api/v1/media/presign` — accepts `mimeType` and `sizeBytes`, creates an owner-scoped pending asset and returns a short-lived signed PUT URL. JPEG, PNG and WebP are limited to 10 MiB; MP4 is limited to 50 MiB.
+- `POST /api/v1/media/:assetId/complete` — verifies the uploaded object's actual content type and byte size before marking the asset READY.
+- `GET /api/v1/media/:assetId/url` — returns a five-minute signed GET URL to the owning account only.
+
+This is a private upload foundation, not public media hosting. Android profile-avatar and Moments integration, malware/content moderation, orphan cleanup, retention policy and production storage tests remain outstanding. The `MediaAsset` Prisma model is applied by the current container's `prisma db push`; migration-based environments must generate and review a migration before deploying.
 
 ## Agency commission and publisher weekly bonus
 
