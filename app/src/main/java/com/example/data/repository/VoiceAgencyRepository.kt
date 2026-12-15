@@ -1276,7 +1276,7 @@ class VoiceAgencyRepository(
         }
 
     fun observeRoomGiftHistory(roomId: String): Flow<List<GiftHistoryEntry>> =
-        featureDao.observeRoomGiftHistory(roomId).map { list ->
+        featureDao.observeRoomGiftHistoryWithPrivacy(roomId).map { list ->
             list.map { row ->
                 GiftHistoryEntry(
                     id = row.id,
@@ -1288,24 +1288,24 @@ class VoiceAgencyRepository(
                     giftType = GiftType.entries.firstOrNull { it.name == row.giftName } ?: GiftType.COFFEE,
                     coinCost = row.coinCost,
                     diamondReward = row.diamondReward,
-                    createdAtMillis = row.createdAtMillis
+                    createdAtMillis = row.createdAtMillis,
+                    isSenderIdentityHidden = row.isSenderIdentityHidden,
+                    isRecipientIdentityHidden = row.isRecipientIdentityHidden
                 )
             }
         }
 
     fun observeRoomGiftLeaderboard(roomId: String): Flow<List<GiftLeaderboardRow>> =
-        featureDao.observeRoomGiftHistory(roomId).map { list ->
-            list.groupBy { it.senderId }
-                .map { (uid, rows) ->
-                    GiftLeaderboardRow(
-                        userId = uid,
-                        username = rows.firstOrNull()?.senderUsername ?: "üye",
-                        totalCoinsOrDiamonds = rows.sumOf { it.coinCost },
-                        giftCount = rows.size
-                    )
-                }
-                .sortedByDescending { it.totalCoinsOrDiamonds }
-                .take(15)
+        featureDao.observeRoomGiftLeaderboardWithPrivacy(roomId).map { list ->
+            list.map { row ->
+                GiftLeaderboardRow(
+                    userId = row.userId,
+                    username = row.username,
+                    totalCoinsOrDiamonds = row.totalCoinsOrDiamonds,
+                    giftCount = row.giftCount,
+                    isIdentityHidden = row.isIdentityHidden
+                )
+            }
         }
 
     suspend fun requestToSpeak(
