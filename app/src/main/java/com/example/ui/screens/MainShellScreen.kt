@@ -68,6 +68,7 @@ import com.example.ui.theme.JoyoNavigationBackground
 import com.example.ui.theme.JoyoNavigationContent
 import com.example.ui.theme.JoyoNavigationIndicator
 import com.example.ui.theme.JoyoNavigationMuted
+import com.example.ui.theme.JoyoNavigationMuted
 import com.example.ui.theme.JoyoNavigationSelected
 
 private enum class MainTab(val label: String) {
