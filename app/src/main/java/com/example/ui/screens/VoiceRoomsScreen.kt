@@ -1052,6 +1052,7 @@ fun ActiveVoiceRoomScreen(
             initialTarget = target,
             giftHistory = giftHistory,
             leaderboard = giftLeaderboard,
+            canModerate = isCurrentUserHost || isCurrentUserMod,
             onSendGift = { uid, uname, gift ->
                 giftTarget = null
                 onSendGiftToSpeaker(uid, uname, gift)
