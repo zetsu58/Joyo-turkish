@@ -140,6 +140,7 @@ fun MainShellScreen(
     val inventory by joyoViewModel.inventory.collectAsStateWithLifecycle()
     val missions by joyoViewModel.missions.collectAsStateWithLifecycle()
     val momentPosts by joyoViewModel.momentPosts.collectAsStateWithLifecycle()
+    val momentComments by joyoViewModel.momentComments.collectAsStateWithLifecycle()
     val agencies by joyoViewModel.agencies.collectAsStateWithLifecycle()
     val hostApplications by joyoViewModel.hostApplications.collectAsStateWithLifecycle()
     val diamondPayouts by joyoViewModel.diamondPayouts.collectAsStateWithLifecycle()
@@ -562,6 +563,8 @@ fun MainShellScreen(
                         onPublishMoment = joyoViewModel::publishMoment,
                         onToggleLike = joyoViewModel::toggleLikeMoment,
                         onAddComment = joyoViewModel::addMomentComment,
+                        comments = momentComments,
+                        onLoadComments = joyoViewModel::loadMomentComments,
                         onRefreshMoments = joyoViewModel::refreshMoments,
                         onOpenChatWithAuthor = joyoViewModel::openChatByAuthorId,
                         onEnterRoom = { roomId -> joyoViewModel.enterVoiceRoom(roomId) }
