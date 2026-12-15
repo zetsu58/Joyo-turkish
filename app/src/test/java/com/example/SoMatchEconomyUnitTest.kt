@@ -15,35 +15,43 @@ import org.junit.Test
 
 class SoMatchEconomyUnitTest {
     @Test
-    fun richClubProgressionCoversR1ThroughR10AndSuperRich() {
-        assertEquals(10, LevelCatalog.richClubTiers.size)
+    fun joyoProgressionCoversPariltiAndIhtisamWithoutBorrowedTierCodes() {
+        assertEquals(15, LevelCatalog.richClubTiers.size)
         assertNull(LevelCatalog.richClubTier(50L))
 
-        val r1 = LevelCatalog.richClubTier(100L)
-        assertNotNull(r1)
-        assertEquals(1, r1!!.level)
-        assertFalse(r1.isSuperRich)
+        val p1 = LevelCatalog.richClubTier(100L)
+        assertNotNull(p1)
+        assertEquals(1, p1!!.level)
+        assertEquals("P1", p1.code)
+        assertEquals("Parıltı 1", p1.labelTr)
+        assertFalse(p1.isApex)
 
-        val r7 = LevelCatalog.richClubTier(6_500L)
-        assertNotNull(r7)
-        assertEquals(7, r7!!.level)
-        assertTrue(r7.isSuperRich)
+        val p10 = LevelCatalog.richClubTier(25_000L)
+        assertNotNull(p10)
+        assertEquals("P10", p10!!.code)
+        assertFalse(p10.isApex)
 
-        val r10 = LevelCatalog.richClubTier(30_000L)
-        assertNotNull(r10)
-        assertEquals("SR4", r10!!.code)
+        val i1 = LevelCatalog.richClubTier(40_000L)
+        assertNotNull(i1)
+        assertEquals("I1", i1!!.code)
+        assertEquals("İhtişam 1", i1.labelTr)
+        assertTrue(i1.isApex)
+
+        val i5 = LevelCatalog.richClubTier(180_000L)
+        assertNotNull(i5)
+        assertEquals("İhtişam 5", i5!!.labelTr)
 
         assertFalse(LevelCatalog.hasPermanentUsernameChange(699L))
         assertTrue(LevelCatalog.hasPermanentUsernameChange(700L))
         assertTrue(LevelCatalog.hasPermanentUsernameChange(1_400L))
         assertTrue(LevelCatalog.unlockedRichClubFeatures(1_400L).any {
-            it.contains("renk geçişli isim", ignoreCase = true)
+            it.contains("renkli isim", ignoreCase = true)
         })
-        assertFalse(LevelCatalog.hasSuperRichGhostMode(6_499L))
-        assertTrue(LevelCatalog.hasSuperRichGhostMode(6_500L))
-        assertFalse(LevelCatalog.hasDynamicNameEffect(9_999L))
-        assertTrue(LevelCatalog.hasDynamicNameEffect(10_000L))
-        assertTrue(LevelCatalog.hasGifProfilePhoto(10_000L))
+        assertFalse(LevelCatalog.hasHiddenIdentityMode(39_999L))
+        assertTrue(LevelCatalog.hasHiddenIdentityMode(40_000L))
+        assertFalse(LevelCatalog.hasDynamicNameEffect(129_999L))
+        assertTrue(LevelCatalog.hasDynamicNameEffect(130_000L))
+        assertTrue(LevelCatalog.hasGifProfilePhoto(130_000L))
     }
 
     @Test
