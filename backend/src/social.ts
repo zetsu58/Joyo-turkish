@@ -41,22 +41,41 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     });
     return { moments: posts.map(post => ({
       id: post.id, authorId: post.authorId, authorUsername: post.author.profile?.username ?? null,
-      body: post.body, likesCount: post._count.likes, commentsCount: post._count.comments,
+      body: post.body, mediaAssetId: post.mediaAssetId,
+      likesCount: post._count.likes, commentsCount: post._count.comments,
       createdAt: post.createdAt.toISOString()
     })) };
   });
 
   app.post("/api/v1/moments", { config: { rateLimit: { max: 10, timeWindow: "1 hour" } } }, async (req, reply) => {
     const userId = await requireVerifiedUser(req, reply); if (!userId) return;
-    const parsed = z.object({ body: z.string().min(1).max(500) }).safeParse(req.body);
+    const parsed = z.object({
+      body: z.string().max(500).default(""),
+      mediaAssetId: z.string().uuid().optional().nullable()
+    }).safeParse(req.body);
     if (!parsed.success) return reply.code(400).send({ error: "INVALID_INPUT" });
     const body = cleanText(parsed.data.body).slice(0, 500);
-    if (!body) return reply.code(400).send({ error: "EMPTY_CONTENT" });
-    const post = await prisma.momentPost.create({ data: { authorId: userId, body } });
+    if (!body && !parsed.data.mediaAssetId) return reply.code(400).send({ error: "EMPTY_CONTENT" });
+    if (parsed.data.mediaAssetId) {
+      const asset = await prisma.mediaAsset.findFirst({
+        where: {
+          id: parsed.data.mediaAssetId, userId, status: "READY",
+          mimeType: { in: ["image/jpeg", "image/png", "image/webp"] }
+        },
+        select: { id: true }
+      });
+      if (!asset) return reply.code(404).send({ error: "MEDIA_NOT_FOUND" });
+      const existingPost = await prisma.momentPost.findFirst({ where: { mediaAssetId: asset.id }, select: { id: true } });
+      if (existingPost) return reply.code(409).send({ error: "MEDIA_ALREADY_ATTACHED" });
+    }
+    const post = await prisma.momentPost.create({
+      data: { authorId: userId, body, mediaAssetId: parsed.data.mediaAssetId ?? null }
+    });
     const profile = await prisma.profile.findUnique({ where: { userId }, select: { username: true } });
     return reply.code(201).send({
       id: post.id, authorId: post.authorId, authorUsername: profile?.username ?? null,
-      body: post.body, likesCount: 0, commentsCount: 0, createdAt: post.createdAt.toISOString()
+      body: post.body, mediaAssetId: post.mediaAssetId,
+      likesCount: 0, commentsCount: 0, createdAt: post.createdAt.toISOString()
     });
   });
 
