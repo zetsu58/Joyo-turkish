@@ -8,6 +8,7 @@ import com.example.data.local.InventoryItemEntity
 import com.example.data.local.KarsimaDatabase
 import com.example.data.local.MissionTaskEntity
 import com.example.data.local.MomentPostEntity
+import com.example.data.local.SessionDataStore
 import com.example.data.local.TransactionEntity
 import com.example.data.local.UserEconomyEntity
 import com.example.data.local.WalletEntity
@@ -38,6 +39,8 @@ class SoMatchRepository(
     private val featureDao: FeatureDao,
     private val accountDao: AccountDao,
     private val apiService: KarsimaApiService? = null,
+    private val sessionDataStore: SessionDataStore? = null,
+    private val mediaUploadRepository: MediaUploadRepository? = null,
     private val clock: () -> Long = { System.currentTimeMillis() }
 ) {
     private val rng = SecureRandom()
@@ -247,6 +250,40 @@ class SoMatchRepository(
             }
         }
 
+    suspend fun refreshRemoteMoments(): Result<Unit> = runCatching {
+        val api = apiService ?: return@runCatching
+        val session = sessionDataStore?.sessionFlow?.first()
+            ?: throw IllegalStateException("Oturum bilgisi bulunamadı.")
+        val token = session.accessToken?.takeIf { it.isNotBlank() }
+            ?: throw IllegalStateException("Oturum süresi dolmuş. Yeniden giriş yap.")
+        val bearer = "Bearer " + token
+        val response = api.fetchMoments(bearer)
+        if (!response.isSuccessful) throw IllegalStateException("Moment akışı alınamadı (HTTP ${response.code()}).")
+        val remotePosts = response.body()?.moments.orEmpty()
+        val entities = remotePosts.map { post ->
+            val photoUrl = post.mediaAssetId?.let { assetId ->
+                val mediaResponse = api.getMediaUrl(bearer, assetId)
+                if (mediaResponse.isSuccessful) mediaResponse.body()?.url else null
+            }
+            val createdAt = runCatching { java.time.Instant.parse(post.createdAt).toEpochMilli() }.getOrDefault(clock())
+            MomentPostEntity(
+                id = post.id,
+                authorId = post.authorId,
+                authorUsername = post.authorUsername ?: "joyo_uyesi",
+                authorCity = post.authorCity,
+                authorVipLevel = 1,
+                body = post.body,
+                photoUri = photoUrl,
+                likesCount = post.likesCount,
+                commentsCount = post.commentsCount,
+                isLikedByMe = post.isLikedByMe,
+                activeRoomId = post.activeRoomId,
+                createdAtMillis = createdAt
+            )
+        }
+        if (entities.isNotEmpty()) featureDao.upsertMomentPosts(entities)
+    }
+
     suspend fun createMomentPost(
         userId: String,
         rawBody: String,
@@ -260,6 +297,43 @@ class SoMatchRepository(
         val user = featureDao.getUserById(userId) ?: throw IllegalStateException("Kullanıcı bulunamadı.")
         val econ = featureDao.getEconomyProgress(userId)
         val vipLevel = econ?.let { LevelCatalog.richClubTier(it.wealthXp)?.level } ?: 1
+        val api = apiService
+        val session = sessionDataStore?.sessionFlow?.first()
+        val token = session?.accessToken?.takeIf { it.isNotBlank() }
+        if (api != null && token != null) {
+            val bearer = "Bearer " + token
+            val uploaded = if (!photoUri.isNullOrBlank()) {
+                val uploader = mediaUploadRepository ?: throw IllegalStateException("Medya yükleme servisi yapılandırılmadı.")
+                uploader.uploadAndCreateMoment(android.net.Uri.parse(photoUri), bearer, clean, activeRoomId)
+            } else {
+                val response = api.createMoment(
+                    bearer,
+                    com.example.data.remote.MomentCreateRequestDto(body = clean, activeRoomId = activeRoomId)
+                )
+                if (!response.isSuccessful) throw IllegalStateException("Moment paylaşılamadı (HTTP ${response.code()}).")
+                val post = response.body() ?: throw IllegalStateException("Sunucu Moment yanıtı döndürmedi.")
+                UploadedMoment(post, null)
+            }
+            val post = uploaded.post
+            val createdAt = runCatching { java.time.Instant.parse(post.createdAt).toEpochMilli() }.getOrDefault(clock())
+            featureDao.upsertMomentPost(
+                MomentPostEntity(
+                    id = post.id,
+                    authorId = post.authorId,
+                    authorUsername = post.authorUsername ?: user.username ?: "joyo_uyesi",
+                    authorCity = post.authorCity.ifBlank { user.city },
+                    authorVipLevel = vipLevel,
+                    body = post.body,
+                    photoUri = uploaded.displayUrl,
+                    likesCount = post.likesCount,
+                    commentsCount = post.commentsCount,
+                    isLikedByMe = post.isLikedByMe,
+                    activeRoomId = post.activeRoomId ?: activeRoomId,
+                    createdAtMillis = createdAt
+                )
+            )
+            return@runCatching
+        }
         featureDao.upsertMomentPost(
             MomentPostEntity(
                 id = "moment_${UUID.randomUUID()}",
@@ -281,12 +355,20 @@ class SoMatchRepository(
     suspend fun toggleLikeMoment(postId: String) {
         val post = featureDao.getMomentPost(postId) ?: return
         val nowLiked = !post.isLikedByMe
-        featureDao.upsertMomentPost(
-            post.copy(
+        val api = apiService
+        val token = sessionDataStore?.sessionFlow?.first()?.accessToken?.takeIf { it.isNotBlank() }
+        if (api != null && token != null && !post.id.startsWith("moment_")) {
+            val response = if (nowLiked) api.likeMoment("Bearer " + token, postId)
+                else api.unlikeMoment("Bearer " + token, postId)
+            if (!response.isSuccessful) throw IllegalStateException("Beğeni güncellenemedi (HTTP ${response.code()}).")
+            val result = response.body() ?: throw IllegalStateException("Sunucu beğeni yanıtı döndürmedi.")
+            featureDao.upsertMomentPost(post.copy(isLikedByMe = result.liked, likesCount = result.likesCount))
+        } else {
+            featureDao.upsertMomentPost(post.copy(
                 isLikedByMe = nowLiked,
                 likesCount = (post.likesCount + if (nowLiked) 1 else -1).coerceAtLeast(0)
-            )
-        )
+            ))
+        }
     }
 
     suspend fun addMomentComment(postId: String) {
