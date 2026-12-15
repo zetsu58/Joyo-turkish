@@ -69,3 +69,11 @@ Withdrawal operations now have allowlisted admin review endpoints. Admins can in
 - Added the `Profile.hiddenRoomIdentity` database flag and use it as the LiveKit participant display name source (`Gizli Kişi` when enabled). The flag defaults to false. A user-facing, entitlement-checked privacy preference endpoint and Android settings synchronization are not yet implemented; do not claim that users can currently enable this server-side setting.
 - The repository's Render service currently points to `https://github.com/zetsu58/Joyo`, not `https://github.com/zetsu58/Joyo-turkish`, and its configured commands are root-level `npm install` / `npm start`. Do not deploy this repository to that service until its source and monorepo `backend` build configuration are corrected. The current Render Postgres instance is on the free plan and reports an expiry date; verify its lifecycle in the dashboard before production data is stored.
 - Backend build, Prisma validation, Android Gradle build, physical-device tests, Play license tests and live API verification have not been run in this environment. GitHub Actions remains intentionally unused.
+
+## Media storage implementation (2026-12-15)
+
+- Added S3-compatible storage using short-lived presigned PUT and GET URLs. Uploads are owner-scoped, file types are allowlisted (JPEG/PNG/WebP/MP4), byte limits are enforced at presign time, and completion checks the stored object's actual content type and size before marking it READY.
+- Added the `MediaAsset` Prisma model and registered `POST /api/v1/media/presign`, `POST /api/v1/media/:assetId/complete`, and owner-only `GET /api/v1/media/:assetId/url`.
+- Configure `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_REGION`, and optionally `S3_ENDPOINT` in hosting secrets. No storage credentials are committed.
+- Android avatar/Moments upload wiring, moderation scanning, orphan cleanup, storage retention and real object-store tests are still outstanding. The API returns 503 until the storage provider is configured.
+
