@@ -508,8 +508,7 @@ class VoiceAgencyRepository(
             idempotencyKey = idempotencyKey,
             body = WithdrawalRequestDto(
                 ibanOrAccount = cleanIban,
-                diamondsAmount = diamondsAmount,
-                biometricSignatureToken = ""
+                diamondsAmount = diamondsAmount
             )
         )
         if (!response.isSuccessful) {
