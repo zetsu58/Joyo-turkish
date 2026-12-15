@@ -285,13 +285,13 @@ interface KarsimaApiService {
 
     // --- Güvenli medya yükleme ---
     @POST("api/v1/media/presign")
-    suspend fun createMediaUpload(@Body body: MediaPresignRequestDto): Response<MediaPresignResponseDto>
+    suspend fun createMediaUpload(@Header("Authorization") bearerToken: String, @Body body: MediaPresignRequestDto): Response<MediaPresignResponseDto>
 
     @POST("api/v1/media/{assetId}/complete")
-    suspend fun completeMediaUpload(@Path("assetId") assetId: String): Response<MediaCompleteResponseDto>
+    suspend fun completeMediaUpload(@Header("Authorization") bearerToken: String, @Path("assetId") assetId: String): Response<MediaCompleteResponseDto>
 
     @GET("api/v1/media/{assetId}/url")
-    suspend fun getMediaUrl(@Path("assetId") assetId: String): Response<MediaUrlResponseDto>
+    suspend fun getMediaUrl(@Header("Authorization") bearerToken: String, @Path("assetId") assetId: String): Response<MediaUrlResponseDto>
 
     // --- Sesli Oda Yetki, LiveKit Token & Hediye ---
     @POST("api/v1/rooms/{roomId}/token")
