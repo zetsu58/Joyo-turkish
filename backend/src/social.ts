@@ -319,8 +319,10 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     const post = await prisma.momentPost.findUnique({ where: { id: p.data.postId }, select: { authorId: true } });
     if (!post) return reply.code(404).send({ error: "POST_NOT_FOUND" });
     if (await hasBlockBetween(userId, post.authorId)) return reply.code(403).send({ error: "USER_BLOCKED" });
+    const blockedPeerIds = await getBlockedPeerIds(userId);
     const comments = await prisma.momentComment.findMany({
-      where: { postId: p.data.postId }, include: { user: { include: { profile: true } } },
+      where: { postId: p.data.postId, userId: { notIn: blockedPeerIds } },
+      include: { user: { include: { profile: true } } },
       orderBy: { createdAt: "asc" }, take: 100
     });
     return { comments: comments.map(comment => ({
