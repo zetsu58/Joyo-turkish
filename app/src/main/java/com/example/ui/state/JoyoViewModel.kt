@@ -704,7 +704,7 @@ class JoyoViewModel(
                     val roomTitle = voiceRooms.value.firstOrNull { it.id == roomId }?.title ?: "Sesli Oda"
                     val econ = economyProgress.value
                     val ghostNotice = if (econ.invisibleRoomEntry) {
-                        "👻 Hayalet Modu (R5+) ile odaya sessiz giriş yaptın."
+                        "👻 Hayalet Modu (Süper Zengin SR1+) ile odaya görünmez giriş yaptın."
                     } else if (!econ.equippedVehicleTitle.isNullOrBlank()) {
                         "${econ.equippedVehicleTitle} ile odaya giriş yaptın!"
                     } else null
