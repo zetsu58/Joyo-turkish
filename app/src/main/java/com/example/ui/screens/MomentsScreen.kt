@@ -51,6 +51,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -93,7 +97,16 @@ fun MomentsTab(
     var commentTargetId by remember { mutableStateOf<String?>(null) }
     var deleteTargetId by remember { mutableStateOf<String?>(null) }
     var reportTargetId by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) { onRefreshMoments() }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        onRefreshMoments()
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                delay(4 * 60 * 1000L)
+                onRefreshMoments()
+            }
+        }
+    }
 
     val friendIds = remember(friends) {
         friends.filter { it.status == FriendshipStatus.ACCEPTED }.map { it.peer.id }.toSet() + currentUser.id
