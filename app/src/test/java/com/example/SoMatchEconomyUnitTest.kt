@@ -31,7 +31,7 @@ class SoMatchEconomyUnitTest {
 
         val r10 = LevelCatalog.richClubTier(30_000L)
         assertNotNull(r10)
-        assertEquals("R10", r10!!.code)
+        assertEquals("SR4", r10!!.code)
 
         assertFalse(LevelCatalog.hasPermanentUsernameChange(699L))
         assertTrue(LevelCatalog.hasPermanentUsernameChange(700L))
@@ -39,6 +39,11 @@ class SoMatchEconomyUnitTest {
         assertTrue(LevelCatalog.unlockedRichClubFeatures(1_400L).any {
             it.contains("renk geçişli isim", ignoreCase = true)
         })
+        assertFalse(LevelCatalog.hasSuperRichGhostMode(6_499L))
+        assertTrue(LevelCatalog.hasSuperRichGhostMode(6_500L))
+        assertFalse(LevelCatalog.hasDynamicNameEffect(9_999L))
+        assertTrue(LevelCatalog.hasDynamicNameEffect(10_000L))
+        assertTrue(LevelCatalog.hasGifProfilePhoto(10_000L))
     }
 
     @Test
