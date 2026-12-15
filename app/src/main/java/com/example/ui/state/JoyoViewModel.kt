@@ -1230,6 +1230,22 @@ class JoyoViewModel(
         }
     }
 
+    fun deleteMomentPost(postId: String) {
+        viewModelScope.launch {
+            soMatchRepository.deleteMomentPost(postId)
+                .onSuccess { _uiState.update { it.copy(bannerMessage = "Moment silindi.", bannerIsError = false) } }
+                .onFailure { err -> _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) } }
+        }
+    }
+
+    fun reportMomentPost(postId: String, reason: String, details: String = "") {
+        viewModelScope.launch {
+            soMatchRepository.reportMomentPost(postId, reason, details)
+                .onSuccess { _uiState.update { it.copy(bannerMessage = "Şikayetin alındı. İnceleme kuyruğuna iletildi.", bannerIsError = false) } }
+                .onFailure { err -> _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) } }
+        }
+    }
+
     fun loadMomentComments(postId: String) {
         viewModelScope.launch {
             soMatchRepository.fetchMomentComments(postId)
