@@ -67,6 +67,12 @@ data class MomentCommentCreateRequestDto(val body: String)
 data class MomentReportRequestDto(val reason: String, val details: String = "")
 
 @JsonClass(generateAdapter = true)
+data class BlockedPeerDto(val userId: String, val username: String?, val createdAt: String)
+
+@JsonClass(generateAdapter = true)
+data class BlockListResponseDto(val blocks: List<BlockedPeerDto>)
+
+@JsonClass(generateAdapter = true)
 data class MomentCommentDto(
     val id: String,
     val postId: String,
@@ -344,6 +350,21 @@ interface KarsimaApiService {
 
     @GET("api/v1/media/{assetId}/url")
     suspend fun getMediaUrl(@Header("Authorization") bearerToken: String, @Path("assetId") assetId: String): Response<MediaUrlResponseDto>
+
+    @GET("api/v1/blocks")
+    suspend fun fetchBlockedUsers(@Header("Authorization") bearerToken: String): Response<BlockListResponseDto>
+
+    @POST("api/v1/blocks/{targetUserId}")
+    suspend fun blockUser(
+        @Header("Authorization") bearerToken: String,
+        @Path("targetUserId") targetUserId: String
+    ): Response<Unit>
+
+    @DELETE("api/v1/blocks/{targetUserId}")
+    suspend fun unblockUser(
+        @Header("Authorization") bearerToken: String,
+        @Path("targetUserId") targetUserId: String
+    ): Response<Unit>
 
     @GET("api/v1/moments")
     suspend fun fetchMoments(
