@@ -4,7 +4,7 @@
 
 - The API listens on port 8080 by default and exposes `GET /health`.
 - The Docker image builds the TypeScript API and generates the Prisma client.
-- The repository did not contain an initial Prisma migration at the time of this change. The container therefore runs `prisma db push` before starting the API so a new, empty managed PostgreSQL database receives the current schema.
+- The repository did not contain a committed initial Prisma migration at the time of this change. The container therefore runs `prisma db push` before starting the API so a new, empty managed PostgreSQL database receives the current schema. New profile/Moments media relations and the Moments active-room field are schema changes and must be applied by that controlled schema-sync path before the routes are deployed.
 - Before production data is stored, create and review a committed initial migration and switch the container startup back to `prisma migrate deploy`. Do not use schema push as a long-term production migration strategy.
 
 ## Required environment
