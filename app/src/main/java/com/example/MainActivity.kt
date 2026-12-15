@@ -9,6 +9,7 @@ import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -114,7 +115,11 @@ fun KarsimaApp(
         else -> AppStep.WELCOME
     }
 
-    Crossfade(targetState = resolvedStep, label = "joyo_step_transition") { step ->
+    Crossfade(
+        targetState = resolvedStep,
+        animationSpec = tween(durationMillis = 220),
+        label = "joyo_step_transition"
+    ) { step ->
         when (step) {
             AppStep.WELCOME -> WelcomeScreen(
                 onStartClick = { viewModel.navigateTo(AppStep.AUTH) }
