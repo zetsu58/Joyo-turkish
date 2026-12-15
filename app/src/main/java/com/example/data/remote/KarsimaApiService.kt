@@ -11,6 +11,37 @@ import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
 
+
+@JsonClass(generateAdapter = true)
+data class MediaPresignRequestDto(
+    val mimeType: String,
+    val sizeBytes: Long
+)
+
+@JsonClass(generateAdapter = true)
+data class MediaPresignResponseDto(
+    val assetId: String,
+    val uploadUrl: String,
+    val method: String,
+    val requiredHeaders: Map<String, String>,
+    val expiresInSeconds: Int
+)
+
+@JsonClass(generateAdapter = true)
+data class MediaCompleteResponseDto(
+    val assetId: String,
+    val status: String,
+    val mimeType: String? = null,
+    val sizeBytes: Long? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class MediaUrlResponseDto(
+    val assetId: String,
+    val url: String,
+    val expiresInSeconds: Int
+)
+
 @JsonClass(generateAdapter = true)
 data class RegisterRequestDto(
     val email: String,
@@ -250,6 +281,17 @@ interface KarsimaApiService {
         @Header("X-Idempotency-Key") idempotencyKey: String,
         @Body body: PlayPurchaseVerifyRequestDto
     ): Response<PlayPurchaseVerifyResponseDto>
+
+
+    // --- Güvenli medya yükleme ---
+    @POST("api/v1/media/presign")
+    suspend fun createMediaUpload(@Body body: MediaPresignRequestDto): Response<MediaPresignResponseDto>
+
+    @POST("api/v1/media/{assetId}/complete")
+    suspend fun completeMediaUpload(@Path("assetId") assetId: String): Response<MediaCompleteResponseDto>
+
+    @GET("api/v1/media/{assetId}/url")
+    suspend fun getMediaUrl(@Path("assetId") assetId: String): Response<MediaUrlResponseDto>
 
     // --- Sesli Oda Yetki, LiveKit Token & Hediye ---
     @POST("api/v1/rooms/{roomId}/token")
