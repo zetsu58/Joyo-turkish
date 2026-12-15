@@ -1234,7 +1234,7 @@ class JoyoViewModel(
         }
     }
 
-    // --- Mağaza, Çantam, Zengin Club (R1-R10), Görevler & Mini Oyunlar ---
+    // --- Mağaza, Çantam, Parıltı (1–10) & İhtişam (1–5), Görevler & Mini Oyunlar ---
 
     fun purchaseStoreItem(item: StoreCatalogItem) {
         viewModelScope.launch {
@@ -1610,7 +1610,7 @@ class JoyoViewModel(
                 .onSuccess {
                     _uiState.update {
                         it.copy(
-                            bannerMessage = "VIP üyeliğin aktif! Gelişmiş sesli filtreler ve öncelik açıldı.",
+                            bannerMessage = "JOYO PLUS üyeliğin aktif! Gelişmiş sesli filtreler ve öncelik açıldı.",
                             bannerIsError = false
                         )
                     }
