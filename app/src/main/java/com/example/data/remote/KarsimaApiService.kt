@@ -43,8 +43,11 @@ data class MomentPostDto(
     val id: String,
     val authorId: String,
     val authorUsername: String?,
+    val authorCity: String = "",
     val body: String,
     val mediaAssetId: String? = null,
+    val activeRoomId: String? = null,
+    val isLikedByMe: Boolean = false,
     val likesCount: Int,
     val commentsCount: Int,
     val createdAt: String
@@ -320,12 +323,30 @@ interface KarsimaApiService {
     suspend fun getMediaUrl(@Header("Authorization") bearerToken: String, @Path("assetId") assetId: String): Response<MediaUrlResponseDto>
 
     @GET("api/v1/moments")
-    suspend fun fetchMoments(): Response<MomentFeedResponseDto>
+    suspend fun fetchMoments(
+        @Header("Authorization") bearerToken: String
+    ): Response<MomentFeedResponseDto>
 
     @POST("api/v1/moments")
     suspend fun createMoment(
+        @Header("Authorization") bearerToken: String,
         @Body body: MomentCreateRequestDto
     ): Response<MomentPostDto>
+
+    @POST("api/v1/moments/{postId}/like")
+    suspend fun likeMoment(
+        @Header("Authorization") bearerToken: String,
+        @Path("postId") postId: String
+    ): Response<MomentLikeResponseDto>
+
+    @DELETE("api/v1/moments/{postId}/like")
+    suspend fun unlikeMoment(
+        @Header("Authorization") bearerToken: String,
+        @Path("postId") postId: String
+    ): Response<MomentLikeResponseDto>
+
+    @JsonClass(generateAdapter = true)
+    data class MomentLikeResponseDto(val liked: Boolean, val likesCount: Int)
 
     @PUT("api/v1/users/me/avatar")
     suspend fun attachProfileAvatar(
