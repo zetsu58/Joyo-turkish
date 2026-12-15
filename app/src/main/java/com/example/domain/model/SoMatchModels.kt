@@ -38,23 +38,57 @@ data class RichClubTier(
     val code: String,
     val labelTr: String,
     val requiredWealthXp: Long,
-    val perksTr: String
+    val perksTr: String,
+    val unlockFeaturesTr: List<String> = listOf(perksTr)
 ) {
     val isSuperRich: Boolean get() = level >= 7
 }
 
 object LevelCatalog {
+    const val PERMANENT_USERNAME_CHANGE_TIER = 3
+
     val richClubTiers: List<RichClubTier> = listOf(
-        RichClubTier(1, "R1", "Zengin Club R1", 100L, "Renkli takma ad ve R1 rozeti"),
-        RichClubTier(2, "R2", "Zengin Club R2", 300L, "Özel giriş ışığı ve mini kart çerçevesi"),
-        RichClubTier(3, "R3", "Zengin Club R3", 700L, "Gümüş Giriş Taşıtı ayrıcalığı"),
-        RichClubTier(4, "R4", "Zengin Club R4", 1_400L, "Öncelikli sohbet balonu ve R4 rozeti"),
-        RichClubTier(5, "R5", "Zengin Club R5", 2_500L, "Görünmez oda girişi (Hayalet Mod)"),
-        RichClubTier(6, "R6", "Zengin Club R6", 4_000L, "Özel ses odası arka plan erişimi"),
-        RichClubTier(7, "R7", "Süper Zengin R7", 6_500L, "Süper Zengin Kulübü • Altın giriş animasyonu"),
-        RichClubTier(8, "R8", "Süper Zengin R8", 10_000L, "Dinamik isim efekti ve koruma kalkanı"),
-        RichClubTier(9, "R9", "Süper Zengin R9", 15_000L, "VIP Oda Sabitleme ve özel taşıt"),
-        RichClubTier(10, "R10", "Süper Zengin R10", 25_000L, "Efsanevi taç, tüm efektler ve tam koruma")
+        RichClubTier(1, "R1", "Zengin Club R1", 100L, "R1 profil rozeti ve özel avatar çerçevesi", listOf(
+            "R1 özel profil rozeti",
+            "Mor-altın avatar çerçevesi"
+        )),
+        RichClubTier(2, "R2", "Zengin Club R2", 300L, "Özel oda giriş animasyonu ve mini profil kartı", listOf(
+            "Özel oda giriş animasyonu",
+            "Mini profil kartı çerçevesi"
+        )),
+        RichClubTier(3, "R3", "Zengin Club R3", 700L, "Kalıcı isim değiştirme hakkı ve gümüş giriş taşıtı", listOf(
+            "Kalıcı isim değiştirme hakkı: R3'e bir kez ulaştığında hesabında açık kalır",
+            "Gümüş giriş taşıtı"
+        )),
+        RichClubTier(4, "R4", "Zengin Club R4", 1_400L, "Renkli isim efekti ve özel sohbet balonu", listOf(
+            "Profilde ve odalarda renk geçişli isim",
+            "Özel renkli sohbet balonu"
+        )),
+        RichClubTier(5, "R5", "Zengin Club R5", 2_500L, "Kalıcı Hayalet Mod ayrıcalığı", listOf(
+            "Sesli odalara görünmez giriş (Hayalet Mod)",
+            "Hayalet Mod hesabında kalıcı olarak açık"
+        )),
+        RichClubTier(6, "R6", "Zengin Club R6", 4_000L, "Özel ses odası görünümü", listOf(
+            "Özel ses odası arka planları",
+            "Oda kartı için özel tema"
+        )),
+        RichClubTier(7, "R7", "Süper Zengin R7", 6_500L, "Süper Zengin Kulübü ve altın giriş animasyonu", listOf(
+            "Süper Zengin Kulübü erişimi",
+            "Altın giriş animasyonu"
+        )),
+        RichClubTier(8, "R8", "Süper Zengin R8", 10_000L, "Dinamik isim efekti ve profil vitrini", listOf(
+            "Animasyonlu/dinamik isim efekti",
+            "Genişletilmiş profil vitrini"
+        )),
+        RichClubTier(9, "R9", "Süper Zengin R9", 15_000L, "Özel taşıt ve oda önceliği", listOf(
+            "Özel premium giriş taşıtı",
+            "Etkinlik ve oda listelerinde öncelikli görünüm"
+        )),
+        RichClubTier(10, "R10", "Süper Zengin R10", 25_000L, "Efsanevi taç ve tüm üst seviye kozmetik efektler", listOf(
+            "Efsanevi R10 taç rozeti",
+            "Tüm isim, profil ve giriş efektleri",
+            "Özel R10 profil vitrini"
+        ))
     )
 
     fun wealthLevel(wealthXp: Long): Int = ((wealthXp / 150L) + 1L).toInt().coerceIn(1, 99)
@@ -63,6 +97,12 @@ object LevelCatalog {
 
     fun richClubTier(wealthXp: Long): RichClubTier? =
         richClubTiers.lastOrNull { wealthXp >= it.requiredWealthXp }
+
+    fun hasPermanentUsernameChange(wealthXp: Long): Boolean =
+        wealthXp >= richClubTiers.first { it.level == PERMANENT_USERNAME_CHANGE_TIER }.requiredWealthXp
+
+    fun unlockedRichClubFeatures(wealthXp: Long): List<String> =
+        richClubTiers.filter { wealthXp >= it.requiredWealthXp }.flatMap { it.unlockFeaturesTr }
 }
 
 // --- Çift Mağaza, Çantam (Envanter) & Şanslı ID ---
