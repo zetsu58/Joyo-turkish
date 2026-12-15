@@ -109,3 +109,11 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 - Moments feed and comment lists filter blocked peers; likes, comments, direct messages and friend-request create/accept operations reject blocked pairs.
 - A Moment report also creates a persistent block from reporter to post author.
 - Migration is committed but has NOT been applied to a database. Run `npm run db:migrate:deploy` only after reviewing the target database and confirming it is the intended environment. Cross-device rendering of the blocked-users screen and runtime tests remain outstanding.
+
+
+## Cross-device blocked-user list sync (2026-12-15)
+
+- The authenticated Android blocked-users screen now fetches the server-authoritative list whenever the screen is opened, instead of relying only on the current device's Room cache.
+- The block-list response includes only display fields needed by the screen (user ID, username, city and country); no email or private account fields are returned.
+- Unblock actions refresh the server list after a successful API response. The local-only/demo path continues to read the Room cache when no backend API is configured.
+- This change has been committed but has not been Android/Node built or exercised against a multi-device account. The PostgreSQL UserBlock migration still must be applied before the endpoint can operate against a fresh database.
