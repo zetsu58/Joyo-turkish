@@ -914,7 +914,7 @@ fun ActiveVoiceRoomScreen(
                 ) {
                     items(messages, key = { it.id }) { msg ->
                         Text(
-                            text = if (msg.isGiftSystem) msg.text else "@${msg.senderUsername}: ${msg.text}",
+                            text = if (msg.isGiftSystem) msg.text else "@${if (msg.isIdentityHidden && !isCurrentUserHost && !isCurrentUserMod) "Gizli Kişi" else msg.senderUsername}: ${msg.text}",
                             style = MaterialTheme.typography.bodySmall,
                             color = if (msg.isGiftSystem) Color(0xFFFFD166) else Color.White
                         )
