@@ -232,6 +232,7 @@ app.get("/api/v1/users/me",async(req,reply)=>{
     birthDateIso:user.birthDate.toISOString().slice(0,10),
     gender:profile?.gender??"UNSPECIFIED",country:profile?.country??"TR",
     city:profile?.city??"",bio:profile?.bio??"",avatarUrl:profile?.avatarUrl??null,
+    avatarAssetId:profile?.avatarAssetId??null,
     emailVerified:Boolean(user.emailVerifiedAt),phoneVerified:Boolean(profile?.phoneVerified),
     status:user.status,interests:profile?.interests??[]
   };
@@ -262,6 +263,23 @@ app.put("/api/v1/users/me/profile",async(req,reply)=>{
     if(e instanceof Prisma.PrismaClientKnownRequestError && e.code==="P2002") return reply.code(409).send({error:"USERNAME_IN_USE"});
     throw e;
   }
+});
+
+app.put("/api/v1/users/me/avatar",async(req,reply)=>{
+  const userId=await authenticatedUser(req,reply); if(!userId) return;
+  const parsed=z.object({assetId:z.string().uuid()}).safeParse(req.body);
+  if(!parsed.success) return reply.code(400).send({error:"INVALID_MEDIA_ID"});
+  const asset=await prisma.mediaAsset.findFirst({
+    where:{id:parsed.data.assetId,userId,status:"READY",mimeType:{in:["image/jpeg","image/png","image/webp"]}},
+    select:{id:true}
+  });
+  if(!asset) return reply.code(404).send({error:"MEDIA_NOT_FOUND"});
+  await prisma.profile.upsert({
+    where:{userId},
+    create:{userId,avatarAssetId:asset.id,avatarUrl:null},
+    update:{avatarAssetId:asset.id,avatarUrl:null}
+  });
+  return {avatarAssetId:asset.id};
 });
 
 app.post("/api/v1/users/me/freeze",async(req,reply)=>{
