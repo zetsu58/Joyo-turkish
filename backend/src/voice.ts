@@ -322,6 +322,9 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
         where: { id: target.id },
         data: { seatIndex: target.seatIndex, role: target.role }
       });
+      await syncLiveKitPublishPermission(room.id, target.userId, target.role === "HOST" || target.seatIndex !== null).catch(rollbackError => {
+        req.log.error({ err: rollbackError, roomId: room.id, targetUserId: target.userId }, "LiveKit promotion compensation failed");
+      });
       req.log.error({ err: error, roomId: room.id, targetUserId: target.userId }, "LiveKit speaker promotion sync failed");
       return reply.code(503).send({ error: "VOICE_PERMISSION_SYNC_FAILED" });
     }
@@ -356,6 +359,9 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
       await prisma.voiceRoomMember.update({
         where: { id: target.id },
         data: { seatIndex: target.seatIndex, role: target.role }
+      });
+      await syncLiveKitPublishPermission(room.id, target.userId, target.role === "HOST" || target.seatIndex !== null).catch(rollbackError => {
+        req.log.error({ err: rollbackError, roomId: room.id, targetUserId: target.userId }, "LiveKit demotion compensation failed");
       });
       req.log.error({ err: error, roomId: room.id, targetUserId: target.userId }, "LiveKit speaker demotion sync failed");
       return reply.code(503).send({ error: "VOICE_PERMISSION_SYNC_FAILED" });
