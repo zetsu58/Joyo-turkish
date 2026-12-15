@@ -53,16 +53,16 @@ object LevelCatalog {
         RichClubTier(2, "P2", "Parıltı 2", 300L, "Oda giriş efekti ve mini profil kartı", listOf("Özel oda giriş efekti", "Mini profil kartı çerçevesi")),
         RichClubTier(3, "P3", "Parıltı 3", 700L, "Kalıcı kullanıcı adı değiştirme hakkı", listOf("Hesapta kalıcı kalan bir defalık kullanıcı adı değiştirme hakkı", "Özel profil rozeti")),
         RichClubTier(4, "P4", "Parıltı 4", 1_400L, "Renkli isim ve sohbet balonu", listOf("Profil ve oda içinde renkli isim görünümü", "Özel sohbet balonu")),
-        RichClubTier(5, "P5", "Parıltı 5", 2_500L, "Profil ziyaret istatistikleri", listOf("Profil ziyaretlerinin 30 günlük geçmişi", "Günlük ziyaretçi özeti")),
+        RichClubTier(5, "P5", "Parıltı 5", 2_500L, "Özel profil kartı ve rozet", listOf("Parıltı 5 özel profil rozeti", "Koleksiyonluk mini profil kartı")),
         RichClubTier(6, "P6", "Parıltı 6", 4_000L, "Özel ses odası görünümü", listOf("Özel ses odası arka planları", "Oda kartı için özel tema")),
-        RichClubTier(7, "P7", "Parıltı 7", 6_500L, "Gelişmiş profil ve oda kozmetikleri", listOf("Özel profil vitrini", "Özel oda görünüm koleksiyonu")),
+        RichClubTier(7, "P7", "Parıltı 7", 6_500L, "Gelişmiş oda kozmetikleri", listOf("Özel oda arka planı koleksiyonu", "Parıltı 7 özel rozeti")),
         RichClubTier(8, "P8", "Parıltı 8", 10_000L, "Özel giriş ve profil efektleri", listOf("Gelişmiş oda giriş efekti", "Özel profil çerçevesi")),
-        RichClubTier(9, "P9", "Parıltı 9", 15_000L, "Öne çıkan topluluk görünümü", listOf("Özel profil rozeti", "Etkinliklerde Parıltı 9 işareti")),
+        RichClubTier(9, "P9", "Parıltı 9", 15_000L, "Koleksiyonluk Parıltı rozeti", listOf("Parıltı 9 özel rozeti", "Özel profil kartı görünümü")),
         RichClubTier(10, "P10", "Parıltı 10", 25_000L, "İhtişam serisine geçiş", listOf("Parıltı 10 özel rozeti", "İhtişam serisine özel geçiş kartı")),
         RichClubTier(11, "I1", "İhtişam 1", 40_000L, "Gizli Kimlik Modu", listOf("Sesli odaya sessiz giriş", "Oda koltuklarında ad ve profil fotoğrafı yerine “Gizli Kişi” görünümü", "Oda yöneticileri ve moderatörler güvenlik için gerçek hesabı görür")),
         RichClubTier(12, "I2", "İhtişam 2", 60_000L, "Gelişmiş oda ve profil kozmetikleri", listOf("İhtişam profili ve özel rozet", "Özel oda arka planı ve profil çerçevesi koleksiyonu")),
         RichClubTier(13, "I3", "İhtişam 3", 90_000L, "Özel giriş sahnesi", listOf("Koleksiyonluk giriş taşıtları", "Oda girişinde özel görsel sunum")),
-        RichClubTier(14, "I4", "İhtişam 4", 130_000L, "Üst düzey kişisel vitrin", listOf("Genişletilmiş profil vitrini", "Özel isim ve sohbet görünümü koleksiyonu")),
+        RichClubTier(14, "I4", "İhtişam 4", 130_000L, "Üst düzey profil ve sohbet kozmetikleri", listOf("Özel profil çerçevesi koleksiyonu", "Özel sohbet balonu koleksiyonu")),
         RichClubTier(15, "I5", "İhtişam 5", 180_000L, "JOYO'nun en üst prestij kademesi", listOf("Efsanevi İhtişam rozeti", "Tüm Parıltı ve İhtişam kozmetik ayrıcalıkları", "Özel profil ve oda tema koleksiyonu"))
     )
 
@@ -79,10 +79,6 @@ object LevelCatalog {
     fun hasHiddenIdentityMode(wealthXp: Long): Boolean =
         wealthXp >= richClubTiers.first { it.code == "I1" }.requiredWealthXp
 
-    fun hasDynamicNameEffect(wealthXp: Long): Boolean =
-        wealthXp >= richClubTiers.first { it.code == "I4" }.requiredWealthXp
-
-    fun hasGifProfilePhoto(wealthXp: Long): Boolean = hasDynamicNameEffect(wealthXp)
 
     fun unlockedRichClubFeatures(wealthXp: Long): List<String> =
         richClubTiers.filter { wealthXp >= it.requiredWealthXp }.flatMap { it.unlockFeaturesTr }
