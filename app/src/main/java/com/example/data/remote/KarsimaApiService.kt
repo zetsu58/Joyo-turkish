@@ -289,6 +289,17 @@ data class MiniGamePlayRequestDto(
     val requestNonce: String
 )
 
+@JsonClass(generateAdapter = true)
+data class ProgressionSnapshotDto(
+    val wealthXp: String,
+    val charmXp: String,
+    val hiddenIdentityUnlocked: Boolean,
+    val hiddenIdentityEnabled: Boolean
+)
+
+@JsonClass(generateAdapter = true)
+data class HiddenIdentityUpdateRequestDto(val enabled: Boolean)
+
 /**
  * Node.js / REST backend sözleşmesi.
  * KARSIMA_API_BASE_URL tanımlı değilken uzak onay çağrıları sahte 200 OK üretmez.
@@ -305,6 +316,18 @@ interface KarsimaApiService {
 
     @POST("api/v1/auth/refresh")
     suspend fun refreshToken(@Body body: RefreshTokenRequestDto): Response<AuthResponseDto>
+
+
+    @GET("api/v1/progression/me")
+    suspend fun fetchMyProgression(
+        @Header("Authorization") bearerToken: String
+    ): Response<ProgressionSnapshotDto>
+
+    @PUT("api/v1/progression/me/hidden-identity")
+    suspend fun updateHiddenIdentity(
+        @Header("Authorization") bearerToken: String,
+        @Body body: HiddenIdentityUpdateRequestDto
+    ): Response<ProgressionSnapshotDto>
 
     @PUT("api/v1/users/me/profile")
     suspend fun updateProfile(
