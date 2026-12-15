@@ -1195,6 +1195,13 @@ class JoyoViewModel(
 
     // --- Momentler (Sosyal Akış) ---
 
+    fun refreshMoments() {
+        viewModelScope.launch {
+            soMatchRepository.refreshRemoteMoments()
+                .onFailure { err -> _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) } }
+        }
+    }
+
     suspend fun publishMoment(body: String, photoUri: String?): Boolean {
         val activeRoom = _uiState.value.activeVoiceRoomId ?: _uiState.value.minimizedVoiceRoomId
         val result = soMatchRepository.createMomentPost(currentUserId, body, photoUri, activeRoom)
