@@ -191,6 +191,7 @@ fun SpeakerQueueAndParticipantsSheet(
                 } else {
                     participants.forEach { member ->
                         val seat = seats.firstOrNull { it.occupantId == member.userId }
+                        val visibleUsername = if (member.isIdentityHidden && !canModerate) "Gizli Kişi" else member.username
                         Surface(
                             shape = RoundedCornerShape(12.dp),
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
@@ -207,7 +208,7 @@ fun SpeakerQueueAndParticipantsSheet(
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = "@${member.username}",
+                                            text = "@$visibleUsername",
                                             style = MaterialTheme.typography.titleSmall,
                                             fontWeight = FontWeight.SemiBold
                                         )
@@ -225,7 +226,7 @@ fun SpeakerQueueAndParticipantsSheet(
                                     }
                                     if (member.userId != currentUserId) {
                                         IconButton(
-                                            onClick = { onReportParticipant(member.userId, member.username) },
+                                            onClick = { onReportParticipant(member.userId, visibleUsername) },
                                             modifier = Modifier.size(40.dp)
                                         ) {
                                             Icon(
