@@ -1223,8 +1223,8 @@ class VoiceAgencyRepository(
         }
 
     fun observeRoomMembers(roomId: String): Flow<List<RoomParticipantInfo>> =
-        featureDao.observeRoomMemberStates(roomId).map { states ->
-            val seats = featureDao.getRoomSeats(roomId)
+        featureDao.observeRoomMemberStatesWithPrivacy(roomId).map { states ->
+            val seats = featureDao.getRoomSeatsWithPrivacy(roomId)
             val seatByUser = seats.mapNotNull { seat -> seat.occupantId?.let { it to seat } }.toMap()
             val merged = mutableMapOf<String, RoomParticipantInfo>()
             seats.forEach { seat ->
@@ -1237,7 +1237,8 @@ class VoiceAgencyRepository(
                     seatIndex = seat.seatIndex,
                     isMuted = seat.isMuted,
                     isBannedFromChat = false,
-                    isKicked = false
+                    isKicked = false,
+                    isIdentityHidden = seat.isIdentityHidden
                 )
             }
             states.forEach { state ->
@@ -1253,7 +1254,8 @@ class VoiceAgencyRepository(
                     seatIndex = seat?.seatIndex,
                     isMuted = seat?.isMuted ?: false,
                     isBannedFromChat = state.isBannedFromChat,
-                    isKicked = state.isKicked
+                    isKicked = state.isKicked,
+                    isIdentityHidden = state.isIdentityHidden
                 )
             }
             merged.values.sortedBy { it.role.ordinal }
