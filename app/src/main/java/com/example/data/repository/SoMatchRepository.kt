@@ -373,6 +373,9 @@ class SoMatchRepository(
         userId: String,
         item: StoreCatalogItem
     ): Result<String> = runCatching {
+        if (item.currency == StoreCurrency.ALTIN) {
+            throw IllegalStateException("Jeton ile market alışverişi, sunucu cüzdan defterine bağlanana kadar kapalı. Yerel cihazda bakiye veya satın alma oluşturulmaz.")
+        }
         val now = clock()
         database.withTransaction {
             val wallet = featureDao.getWallet(userId) ?: WalletEntity(userId = userId, coinBalance = 100L)
@@ -517,56 +520,9 @@ class SoMatchRepository(
         }
     }
 
-    suspend fun claimMissionReward(userId: String, missionId: String): Result<String> = runCatching {
-        database.withTransaction {
-            val nonceKey = "mission_claim:$userId:$missionId"
-            if (featureDao.getClaimedNonce(nonceKey) != null) {
-                throw IllegalStateException("Bu görevin ödülü zaten talep edildi (yinelenen talep engellendi).")
-            }
-            val list = featureDao.getMissions(userId)
-            val mission = list.firstOrNull { it.id == missionId }
-                ?: throw IllegalStateException("Görev bulunamadı.")
-            if (mission.isClaimed) throw IllegalStateException("Bu görevin ödülü zaten alındı.")
-            if (mission.currentCount < mission.targetCount) {
-                throw IllegalStateException("Görev henüz tamamlanmadı (${mission.currentCount}/${mission.targetCount}).")
-            }
-            val now = clock()
-            val wallet = featureDao.getWallet(userId) ?: WalletEntity(userId = userId, updatedAtMillis = now)
-            val econ = featureDao.getEconomyProgress(userId) ?: UserEconomyEntity(userId = userId)
-
-            val isDiamond = mission.rewardUnitLabel == "Elmas"
-            featureDao.insertClaimedNonce(
-                ClaimedNonceEntity(
-                    nonceKey = nonceKey,
-                    userId = userId,
-                    purpose = "MISSION_CLAIM",
-                    createdAtMillis = now
-                )
-            )
-            featureDao.upsertWallet(
-                wallet.copy(
-                    coinBalance = if (!isDiamond) wallet.coinBalance + mission.rewardAmount else wallet.coinBalance,
-                    diamondBalance = if (isDiamond) wallet.diamondBalance + mission.rewardAmount else wallet.diamondBalance,
-                    updatedAtMillis = now
-                )
-            )
-            featureDao.upsertEconomyProgress(econ.copy(gamePoints = econ.gamePoints + 30L))
-            featureDao.upsertMission(mission.copy(isClaimed = true))
-            featureDao.insertTransaction(
-                TransactionEntity(
-                    id = UUID.randomUUID().toString(),
-                    userId = userId,
-                    type = if (isDiamond) "MISSION_DIAMOND_REWARD" else "MISSION_COIN_REWARD",
-                    amount = mission.rewardAmount,
-                    description = "Görev Ödülü: ${mission.title} (+${mission.rewardAmount} ${mission.rewardUnitLabel} & +30 Oyun Puanı)",
-                    status = TransactionStatus.COMPLETED.name,
-                    referenceCode = "MSN-${UUID.randomUUID().toString().take(8).uppercase()}",
-                    createdAtMillis = now
-                )
-            )
-            "${mission.title} tamamlandı! +${mission.rewardAmount} ${mission.rewardUnitLabel} ve +30 Oyun Puanı eklendi."
-        }
-    }
+    suspend fun claimMissionReward(userId: String, missionId: String): Result<String> = Result.failure(
+        IllegalStateException("Jeton/elmas görev ödülleri, sunucu tarafı görev ilerlemesi ve idempotent ledger endpointi tamamlanana kadar kapalı. Yerel cihazda para benzeri bakiye üretilmez.")
+    )
 
     /**
      * Play Creator Track uyumlu mini oyun motoru:
