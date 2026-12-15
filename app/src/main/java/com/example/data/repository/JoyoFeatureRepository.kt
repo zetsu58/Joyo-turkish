@@ -25,6 +25,7 @@ import com.example.data.local.UserEntity
 import com.example.data.local.UserInterestCrossRef
 import com.example.data.local.UserWithInterests
 import com.example.data.local.WalletEntity
+import com.example.data.remote.BlockedPeerDto
 import com.example.data.remote.KarsimaApiService
 import com.example.domain.matching.MatchingEngine
 import com.example.domain.matching.NextSwipeDecision
@@ -84,6 +85,29 @@ class JoyoFeatureRepository(
         featureDao.observeBlockedUsers(userId).map { list ->
             list.map { it.toProfile(emptyList()) }
         }
+
+    suspend fun fetchBlockedUsers(userId: String): Result<List<BlockedPeerDto>> = runCatching {
+        if (apiService == null) {
+            return@runCatching featureDao.observeBlockedUsers(userId).first().map { user ->
+                BlockedPeerDto(
+                    userId = user.id,
+                    username = user.username,
+                    createdAt = "",
+                    city = user.city,
+                    country = user.country
+                )
+            }
+        }
+        val token = sessionDataStore.sessionFlow.first().accessToken
+            ?.takeIf { it.isNotBlank() }
+            ?: throw IllegalStateException("Oturum süresi dolmuş. Engellenenler listesi için yeniden giriş yap.")
+        val response = apiService.fetchBlockedUsers("Bearer " + token)
+        if (!response.isSuccessful) {
+            throw IllegalStateException("Engellenenler listesi sunucudan alınamadı (HTTP ${response.code()}).")
+        }
+        response.body()?.blocks
+            ?: throw IllegalStateException("Engellenenler listesi boş yanıt döndürdü.")
+    }
 
     fun observeAllReports(): Flow<List<ReportItem>> =
         featureDao.observeAllReports().map { entities ->
