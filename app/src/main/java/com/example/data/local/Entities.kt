@@ -565,6 +565,29 @@ data class GiftHistoryEntity(
     val createdAtMillis: Long
 )
 
+data class RoomGiftHistoryPrivacyRow(
+    val id: String,
+    val roomId: String?,
+    val senderId: String,
+    val senderUsername: String,
+    val recipientId: String,
+    val recipientUsername: String,
+    val giftName: String,
+    val coinCost: Long,
+    val diamondReward: Long,
+    val createdAtMillis: Long,
+    val isSenderIdentityHidden: Boolean,
+    val isRecipientIdentityHidden: Boolean
+)
+
+data class RoomGiftLeaderboardPrivacyRow(
+    val userId: String,
+    val username: String,
+    val totalCoinsOrDiamonds: Long,
+    val giftCount: Int,
+    val isIdentityHidden: Boolean
+)
+
 @Entity(tableName = "claimed_nonces")
 data class ClaimedNonceEntity(
     @PrimaryKey val nonceKey: String,
