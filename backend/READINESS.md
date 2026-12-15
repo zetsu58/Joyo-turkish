@@ -117,3 +117,11 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 - The block-list response includes only display fields needed by the screen (user ID, username, city and country); no email or private account fields are returned.
 - Unblock actions refresh the server list after a successful API response. The local-only/demo path continues to read the Room cache when no backend API is configured.
 - This change has been committed but has not been Android/Node built or exercised against a multi-device account. The PostgreSQL UserBlock migration still must be applied before the endpoint can operate against a fresh database.
+
+
+## Voice-room block enforcement (2026-12-15)
+
+- Room discovery now omits rooms containing a user blocked in either direction by the requesting user.
+- Join and LiveKit token refresh routes reject a room when any current member has a block relationship with the requester, preventing blocked pairs from continuing into a room through the API.
+- LiveKit token display names now honor the server-side hidden identity flag consistently with the join response.
+- This is server code only; no backend build, database migration, or two-account voice-room integration test has been run. Existing active LiveKit participants are not forcibly disconnected at the instant a block is created; the new checks apply to subsequent joins/token requests.
