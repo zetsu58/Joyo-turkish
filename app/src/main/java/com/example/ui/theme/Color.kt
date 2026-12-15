@@ -25,6 +25,7 @@ val JoyoNavigationBackground = Color(0xFF171222)
 val JoyoNavigationContent = Color(0xFFF5ECFF)
 val JoyoNavigationSelected = Color(0xFFFFE0A3)
 val JoyoNavigationIndicator = Color(0xFF493263)
+val JoyoNavigationMuted = Color(0xFFB9AEC8)
 
 val KarsimaSuccess = Color(0xFF2E8B57)
 val KarsimaSuccessContainer = Color(0xFFDDF1E6)
