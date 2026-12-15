@@ -174,7 +174,8 @@ data class VoiceRoomMessage(
     val senderUsername: String,
     val text: String,
     val isGiftSystem: Boolean,
-    val createdAtMillis: Long
+    val createdAtMillis: Long,
+    val isIdentityHidden: Boolean = false
 )
 
 // --- Biyometrik Doğrulama & Ajans Ekonomisi ---
