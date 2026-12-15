@@ -5,6 +5,9 @@ import android.net.Uri
 import com.example.data.remote.KarsimaApiService
 import com.example.data.remote.MediaCompleteResponseDto
 import com.example.data.remote.MediaPresignRequestDto
+import com.example.data.remote.MediaAssetAttachRequestDto
+import com.example.data.remote.MomentCreateRequestDto
+import com.example.data.remote.MomentPostDto
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -21,6 +24,9 @@ data class UploadedMedia(
     val temporaryReadUrl: String,
     val readUrlExpiresInSeconds: Int
 )
+
+data class UploadedProfileAvatar(val assetId: String, val displayUrl: String)
+data class UploadedMoment(val post: MomentPostDto, val displayUrl: String?)
 
 /**
  * Authenticated control-plane calls use KarsimaApiService.
@@ -39,6 +45,38 @@ class MediaUploadRepository(
         .callTimeout(120, TimeUnit.SECONDS)
         .build()
 ) {
+    suspend fun uploadAndAttachProfileAvatar(uri: Uri, bearerToken: String): UploadedProfileAvatar {
+        val uploaded = uploadImage(uri, bearerToken)
+        val attached = api.attachProfileAvatar(
+            bearerToken,
+            MediaAssetAttachRequestDto(uploaded.assetId)
+        )
+        if (!attached.isSuccessful) {
+            throw IOException("Profil fotoğrafı ilişkilendirilemedi (HTTP ${attached.code()}).")
+        }
+        val urlResponse = api.getMediaUrl(bearerToken, uploaded.assetId)
+        if (!urlResponse.isSuccessful) {
+            throw IOException("Profil fotoğrafı görüntüleme bağlantısı alınamadı (HTTP ${urlResponse.code()}).")
+        }
+        val url = urlResponse.body()?.url ?: throw IOException("Sunucu profil fotoğrafı bağlantısı döndürmedi.")
+        return UploadedProfileAvatar(uploaded.assetId, url)
+    }
+
+    suspend fun uploadAndCreateMoment(uri: Uri, bearerToken: String, caption: String): UploadedMoment {
+        val uploaded = uploadImage(uri, bearerToken)
+        val created = api.createMoment(MomentCreateRequestDto(body = caption, mediaAssetId = uploaded.assetId))
+        if (!created.isSuccessful) {
+            throw IOException("Moments gönderisi oluşturulamadı (HTTP ${created.code()}).")
+        }
+        val post = created.body() ?: throw IOException("Sunucu Moments gönderisi döndürmedi.")
+        val urlResponse = api.getMediaUrl(bearerToken, uploaded.assetId)
+        if (!urlResponse.isSuccessful) {
+            throw IOException("Moments görseli görüntüleme bağlantısı alınamadı (HTTP ${urlResponse.code()}).")
+        }
+        val url = urlResponse.body()?.url ?: throw IOException("Sunucu Moments görseli bağlantısı döndürmedi.")
+        return UploadedMoment(post, url)
+    }
+
     suspend fun uploadImage(uri: Uri, bearerToken: String): UploadedMedia = withContext(Dispatchers.IO) {
         require(bearerToken.startsWith("Bearer ") && bearerToken.length > 7) { "Geçerli oturum belirteci gerekli." }
         val mimeType = contentResolver.getType(uri)
