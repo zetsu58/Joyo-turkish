@@ -456,7 +456,7 @@ fun ProfileAndSettingsTab(
             }
         }
 
-        // SoMatch Araçları: Görevler, Market & Çantam, Zengin Club, Mini Oyunlar
+        // JOYO Araçları: Görevler, Market & Çantam, Parıltı & İhtişam, Mini Oyunlar
         Surface(
             color = MaterialTheme.colorScheme.surface,
             shape = RoundedCornerShape(16.dp),
