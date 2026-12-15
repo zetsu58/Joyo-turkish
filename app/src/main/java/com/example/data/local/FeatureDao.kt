@@ -382,6 +382,29 @@ interface FeatureDao {
     @Query("SELECT * FROM gift_history WHERE roomId = :roomId ORDER BY createdAtMillis DESC LIMIT 100")
     fun observeRoomGiftHistory(roomId: String): Flow<List<GiftHistoryEntity>>
 
+    @Query(
+        "SELECT g.id, g.roomId, g.senderId, g.senderUsername, g.recipientId, g.recipientUsername, " +
+            "g.giftName, g.coinCost, g.diamondReward, g.createdAtMillis, " +
+            "COALESCE(se.invisibleRoomEntry, 0) AS isSenderIdentityHidden, " +
+            "COALESCE(re.invisibleRoomEntry, 0) AS isRecipientIdentityHidden " +
+            "FROM gift_history AS g " +
+            "LEFT JOIN user_economy_progress AS se ON se.userId = g.senderId " +
+            "LEFT JOIN user_economy_progress AS re ON re.userId = g.recipientId " +
+            "WHERE g.roomId = :roomId ORDER BY g.createdAtMillis DESC LIMIT 100"
+    )
+    fun observeRoomGiftHistoryWithPrivacy(roomId: String): Flow<List<RoomGiftHistoryPrivacyRow>>
+
+    @Query(
+        "SELECT g.senderId AS userId, MAX(g.senderUsername) AS username, " +
+            "SUM(g.coinCost) AS totalCoinsOrDiamonds, COUNT(*) AS giftCount, " +
+            "COALESCE(MAX(e.invisibleRoomEntry), 0) AS isIdentityHidden " +
+            "FROM gift_history AS g " +
+            "LEFT JOIN user_economy_progress AS e ON e.userId = g.senderId " +
+            "WHERE g.roomId = :roomId GROUP BY g.senderId " +
+            "ORDER BY totalCoinsOrDiamonds DESC LIMIT 15"
+    )
+    fun observeRoomGiftLeaderboardWithPrivacy(roomId: String): Flow<List<RoomGiftLeaderboardPrivacyRow>>
+
     @Query("SELECT * FROM gift_history WHERE senderId = :userId OR recipientId = :userId ORDER BY createdAtMillis DESC LIMIT 100")
     fun observeUserGiftHistory(userId: String): Flow<List<GiftHistoryEntity>>
 
