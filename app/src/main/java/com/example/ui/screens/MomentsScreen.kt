@@ -192,7 +192,13 @@ fun MomentsTab(
         AlertDialog(onDismissRequest = { deleteTargetId = null }, title = { Text("Moment silinsin mi?") }, text = { Text("Bu paylaşım ve yorumları kalıcı olarak silinecek.") }, confirmButton = { Button(onClick = { onDeleteMoment(postId); deleteTargetId = null }) { Text("Sil") } }, dismissButton = { TextButton(onClick = { deleteTargetId = null }) { Text("Vazgeç") } })
     }
     reportTargetId?.let { postId ->
-        AlertDialog(onDismissRequest = { reportTargetId = null }, title = { Text("Moment'i şikayet et") }, text = { Text("Bu paylaşım uygunsuz veya zararlı mı?") }, confirmButton = { Button(onClick = { onReportMoment(postId, "INAPPROPRIATE_CONTENT", ""); reportTargetId = null }) { Text("Şikayet et") } }, dismissButton = { TextButton(onClick = { reportTargetId = null }) { Text("Vazgeç") } })
+        MomentReportDialog(
+            onDismiss = { reportTargetId = null },
+            onSubmit = { reason, details ->
+                onReportMoment(postId, reason, details)
+                reportTargetId = null
+            }
+        )
     }
     commentTargetId?.let { postId ->
         MomentCommentDialog(
@@ -436,6 +442,51 @@ private fun ComposeMomentDialog(
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Vazgeç") }
         }
+    )
+}
+
+
+@Composable
+private fun MomentReportDialog(
+    onDismiss: () -> Unit,
+    onSubmit: (String, String) -> Unit
+) {
+    var reason by remember { mutableStateOf("INAPPROPRIATE_CONTENT") }
+    var details by remember { mutableStateOf("") }
+    val reasons = listOf(
+        "INAPPROPRIATE_CONTENT" to "Uygunsuz içerik",
+        "HARASSMENT" to "Taciz",
+        "SPAM" to "Spam",
+        "UNDERAGE_SUSPICION" to "Yaş şüphesi",
+        "OTHER" to "Diğer"
+    )
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Moment'i şikayet et") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Şikayet nedenini seç.")
+                reasons.forEach { item ->
+                    FilterChip(
+                        selected = reason == item.first,
+                        onClick = { reason = item.first },
+                        label = { Text(item.second) }
+                    )
+                }
+                OutlinedTextField(
+                    value = details,
+                    onValueChange = { if (it.length <= 450) details = it },
+                    label = { Text("Açıklama (isteğe bağlı)") },
+                    minLines = 2,
+                    maxLines = 4,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(onClick = { onSubmit(reason, details.trim()) }) { Text("Şikayeti gönder") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Vazgeç") } }
     )
 }
 
