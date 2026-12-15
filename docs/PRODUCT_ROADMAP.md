@@ -132,3 +132,9 @@ This roadmap is based on the current repository code and the backend readiness n
 | 11 | Missing integration alignment | API contracts and docs updated; media and voice integrations remain partly unconnected | Android API wiring, credentials and end-to-end tests |
 
 Do not label items 7–11 complete until their evidence gates have passed. Render deployment was intentionally not triggered because the connected free service is wired to a different GitHub repository and the current database is a temporary free instance with a stated expiry date.
+
+### 2026-12-15 follow-up — weekly bonus claim
+- Added `POST /api/v1/agencies/weekly-bonus/claim` for server-approved publisher bonuses.
+- The API does not accept a client-supplied reward amount; it credits only the stored `APPROVED` bonus, marks it `CLAIMED`, and writes a wallet ledger entry in one serializable transaction.
+- `X-Idempotency-Key` is required; repeated claims return the original ledger result instead of crediting diamonds again. Android API/repository call was already present and now has a matching backend route.
+- Still requires Prisma migration/deploy and integration tests against a configured database before production use.
