@@ -458,9 +458,8 @@ class SoMatchRepository(
 
     suspend fun toggleInvisibleEntry(userId: String): Result<Boolean> = runCatching {
         val econ = featureDao.getEconomyProgress(userId) ?: UserEconomyEntity(userId = userId)
-        val tier = LevelCatalog.richClubTier(econ.wealthXp)
-        if ((tier?.level ?: 0) < 7) {
-            throw IllegalStateException("Hayalet Mod, Süper Zengin Kulübü SR1 ve üzeri üyeler içindir.")
+        if (!LevelCatalog.hasHiddenIdentityMode(econ.wealthXp)) {
+            throw IllegalStateException("Gizli Kimlik Modu, İhtişam 1 (40.000 Zenginlik XP) ve üzeri içindir.")
         }
         val next = !econ.invisibleRoomEntry
         featureDao.upsertEconomyProgress(econ.copy(invisibleRoomEntry = next))
