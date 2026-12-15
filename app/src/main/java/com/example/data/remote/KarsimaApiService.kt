@@ -36,6 +36,24 @@ data class MediaCompleteResponseDto(
 )
 
 @JsonClass(generateAdapter = true)
+data class MomentCreateRequestDto(val body: String = "", val mediaAssetId: String? = null)
+
+@JsonClass(generateAdapter = true)
+data class MomentPostDto(
+    val id: String,
+    val authorId: String,
+    val authorUsername: String?,
+    val body: String,
+    val mediaAssetId: String? = null,
+    val likesCount: Int,
+    val commentsCount: Int,
+    val createdAt: String
+)
+
+@JsonClass(generateAdapter = true)
+data class MomentFeedResponseDto(val moments: List<MomentPostDto>)
+
+@JsonClass(generateAdapter = true)
 data class MediaAssetAttachRequestDto(val assetId: String)
 
 @JsonClass(generateAdapter = true)
@@ -299,6 +317,14 @@ interface KarsimaApiService {
 
     @GET("api/v1/media/{assetId}/url")
     suspend fun getMediaUrl(@Header("Authorization") bearerToken: String, @Path("assetId") assetId: String): Response<MediaUrlResponseDto>
+
+    @GET("api/v1/moments")
+    suspend fun fetchMoments(): Response<MomentFeedResponseDto>
+
+    @POST("api/v1/moments")
+    suspend fun createMoment(
+        @Body body: MomentCreateRequestDto
+    ): Response<MomentPostDto>
 
     @PUT("api/v1/users/me/avatar")
     suspend fun attachProfileAvatar(
