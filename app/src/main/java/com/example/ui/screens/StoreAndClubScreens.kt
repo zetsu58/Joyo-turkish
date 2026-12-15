@@ -159,16 +159,23 @@ fun StoreAndBagScreen(
                 } else {
                     items(inventory, key = { it.id }) { item ->
                         Surface(
-                            color = MaterialTheme.colorScheme.surface,
-                            shape = RoundedCornerShape(16.dp),
+                            color = Color(0xFF21172F),
+                            contentColor = Color(0xFFF8F1FF),
+                            shape = RoundedCornerShape(18.dp),
                             border = BorderStroke(
-                                1.dp,
-                                if (item.isEquipped) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                                if (item.isEquipped) 2.dp else 1.dp,
+                                if (item.isEquipped) Color(0xFFFFD479) else Color(0xFF574A63)
                             ),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
-                                modifier = Modifier.padding(14.dp),
+                                modifier = Modifier
+                                    .background(
+                                        Brush.linearGradient(
+                                            listOf(Color(0xFF21172F), Color(0xFF382747), Color(0xFF24182F))
+                                        )
+                                    )
+                                    .padding(14.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
@@ -177,7 +184,7 @@ fun StoreAndBagScreen(
                                     Text(
                                         text = buildString {
                                             append(item.category.labelTr)
-                                            append(if (item.expiresAtMillis == null) " • Kalıcı (Daimi)" else " • 7 Günlük")
+                                            append(if (item.expiresAtMillis == null) " • Kalıcı" else " • Süreli")
                                             if (item.luckyIdValue != null) append(" • ID: ${item.luckyIdValue}")
                                         },
                                         style = MaterialTheme.typography.bodySmall,
@@ -192,9 +199,13 @@ fun StoreAndBagScreen(
                                         Icon(
                                             imageVector = Icons.Outlined.CheckCircle,
                                             contentDescription = "Kuşanıldı",
-                                            tint = MaterialTheme.colorScheme.primary
+                                            tint = Color(0xFFFFD479)
                                         )
-                                        Text("Takılı", style = MaterialTheme.typography.labelLarge)
+                                        Text(
+                                            "KUŞANILDI",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = Color(0xFFFFDFA0)
+                                        )
                                     }
                                 } else {
                                     OutlinedButton(onClick = { onEquipItem(item.id) }) {
