@@ -127,7 +127,13 @@ fun SpeakerQueueAndParticipantsSheet(
             }
 
             if (selectedTab == 0) {
-                if (speakerRequests.isEmpty()) {
+                if (!canModerate) {
+                    Text(
+                        text = "Mikrofon istekleri yalnızca oda yöneticileri ve moderatörler tarafından görüntülenebilir.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else if (speakerRequests.isEmpty()) {
                     Text(
                         text = "Şu an bekleyen mikrofon / konuşmacı isteği yok.",
                         style = MaterialTheme.typography.bodyMedium,
@@ -303,6 +309,7 @@ fun RoomGiftSheetWithLeaderboard(
     initialTarget: Pair<String, String>?,
     giftHistory: List<GiftHistoryEntry>,
     leaderboard: List<GiftLeaderboardRow>,
+    canModerate: Boolean = false,
     onSendGift: (String, String, GiftType) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -310,9 +317,9 @@ fun RoomGiftSheetWithLeaderboard(
     var activeTab by remember { mutableIntStateOf(0) }
     var selectedCategory by remember { mutableStateOf(GiftCategory.ALL) }
 
-    val availableRecipients = remember(seats, initialTarget) {
+    val availableRecipients = remember(seats, initialTarget, canModerate) {
         val seated = seats.mapNotNull { s ->
-            if (s.occupantId != null && s.occupantUsername != null) s.occupantId to s.occupantUsername else null
+            if (s.occupantId != null && s.occupantUsername != null) s.occupantId to if (s.isIdentityHidden && !canModerate) "Gizli Kişi" else s.occupantUsername else null
         }
         val base = if (initialTarget != null && seated.none { it.first == initialTarget.first }) {
             listOf(initialTarget) + seated
@@ -465,7 +472,7 @@ fun RoomGiftSheetWithLeaderboard(
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Icon(Icons.Outlined.EmojiEvents, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                        Text("#${idx + 1} @${if (row.isIdentityHidden) "Gizli Kişi" else row.username}", style = MaterialTheme.typography.titleSmall)
+                                        Text("#${idx + 1} @${if (row.isIdentityHidden && !canModerate) "Gizli Kişi" else row.username}", style = MaterialTheme.typography.titleSmall)
                                     }
                                     Text(
                                         text = "${row.totalCoinsOrDiamonds} Jeton (${row.giftCount} hediye)",
@@ -491,7 +498,7 @@ fun RoomGiftSheetWithLeaderboard(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
-                                    text = "${entry.giftType.emoji} @${if (entry.isSenderIdentityHidden) "Gizli Kişi" else entry.senderUsername} → @${if (entry.isRecipientIdentityHidden) "Gizli Kişi" else entry.recipientUsername}",
+                                    text = "${entry.giftType.emoji} @${if (entry.isSenderIdentityHidden && !canModerate) "Gizli Kişi" else entry.senderUsername} → @${if (entry.isRecipientIdentityHidden && !canModerate) "Gizli Kişi" else entry.recipientUsername}",
                                     style = MaterialTheme.typography.bodySmall,
                                     modifier = Modifier.weight(1f)
                                 )
