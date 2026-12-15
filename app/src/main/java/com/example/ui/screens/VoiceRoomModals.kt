@@ -464,7 +464,7 @@ fun RoomGiftSheetWithLeaderboard(
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Icon(Icons.Outlined.EmojiEvents, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                        Text("#${idx + 1} @${row.username}", style = MaterialTheme.typography.titleSmall)
+                                        Text("#${idx + 1} @${if (row.isIdentityHidden) "Gizli Kişi" else row.username}", style = MaterialTheme.typography.titleSmall)
                                     }
                                     Text(
                                         text = "${row.totalCoinsOrDiamonds} Jeton (${row.giftCount} hediye)",
@@ -490,7 +490,7 @@ fun RoomGiftSheetWithLeaderboard(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
-                                    text = "${entry.giftType.emoji} @${entry.senderUsername} → @${entry.recipientUsername}",
+                                    text = "${entry.giftType.emoji} @${if (entry.isSenderIdentityHidden) "Gizli Kişi" else entry.senderUsername} → @${if (entry.isRecipientIdentityHidden) "Gizli Kişi" else entry.recipientUsername}",
                                     style = MaterialTheme.typography.bodySmall,
                                     modifier = Modifier.weight(1f)
                                 )
