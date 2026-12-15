@@ -885,7 +885,7 @@ fun ActiveVoiceRoomScreen(
                                     onToggleLock = { onToggleSeatLock(seat.seatIndex) },
                                     onGiftClick = {
                                         if (seat.occupantId != null && seat.occupantUsername != null) {
-                                            giftTarget = seat.occupantId to seat.occupantUsername
+                                            giftTarget = seat.occupantId to if (seat.isIdentityHidden && !isCurrentUserHost && !isCurrentUserMod) "Gizli Kişi" else seat.occupantUsername
                                         }
                                     },
                                     modifier = Modifier.weight(1f)
@@ -1169,6 +1169,7 @@ private fun VoiceSeatTile(
     onGiftClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val showIdentity = !seat.isIdentityHidden || isMe || canHostManage || seat.isHostSeat
     Surface(
         onClick = onClick,
         color = when {
@@ -1201,7 +1202,7 @@ private fun VoiceSeatTile(
                                 brush = Brush.linearGradient(
                                     if (seat.isHostSeat) {
                                         listOf(Color(0xFFFFE29A), Color(0xFFD69A3A), Color(0xFFFFD166))
-                                    } else if (seat.isVerifiedBiometric) {
+                                    } else if (showIdentity && seat.isVerifiedBiometric) {
                                         listOf(Color(0xFF8BE7FF), Color(0xFF477DCE))
                                     } else {
                                         listOf(Color(0xFF8E6AC8), Color(0xFF493A72))
@@ -1214,7 +1215,7 @@ private fun VoiceSeatTile(
                                 CircleShape
                             )
                     ) {
-                        if (!seat.occupantAvatarUri.isNullOrBlank()) {
+                        if (showIdentity && !seat.occupantAvatarUri.isNullOrBlank()) {
                             AsyncImage(
                                 model = seat.occupantAvatarUri,
                                 contentDescription = "@${seat.occupantUsername.orEmpty()} profil fotoğrafı",
@@ -1237,7 +1238,7 @@ private fun VoiceSeatTile(
                         horizontalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         Text(
-                            text = "@${seat.occupantUsername.orEmpty()}",
+                            text = if (showIdentity) "@${seat.occupantUsername.orEmpty()}" else "Gizli Kişi",
                             style = MaterialTheme.typography.labelSmall,
                             color = Color.White,
                             maxLines = 1,
