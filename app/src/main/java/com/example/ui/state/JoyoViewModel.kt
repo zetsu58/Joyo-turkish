@@ -13,6 +13,7 @@ import com.example.data.billing.PlayBillingCoordinator
 import com.example.data.billing.PlayPurchaseOutcome
 import com.example.data.local.KarsimaDatabase
 import com.example.data.local.SessionDataStore
+import com.example.data.remote.BlockedPeerDto
 import com.example.data.remote.BackendConnectionStatus
 import com.example.data.remote.MomentCommentDto
 import com.example.data.remote.NetworkClient
@@ -171,8 +172,8 @@ class JoyoViewModel(
     val notifications: StateFlow<List<NotificationItem>> = repository.observeNotifications(currentUserId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
 
-    val blockedUsers: StateFlow<List<UserProfile>> = repository.observeBlockedUsers(currentUserId)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+    private val _blockedUsers = MutableStateFlow<List<UserProfile>>(emptyList())
+    val blockedUsers: StateFlow<List<UserProfile>> = _blockedUsers.asStateFlow()
 
     val wallet: StateFlow<WalletSummary> = repository.observeWallet(currentUserId)
         .stateIn(
@@ -1681,13 +1682,37 @@ class JoyoViewModel(
         }
     }
 
+    fun refreshBlockedUsers() {
+        viewModelScope.launch {
+            repository.fetchBlockedUsers(currentUserId)
+                .onSuccess { peers ->
+                    _blockedUsers.value = peers.map { peer ->
+                        UserProfile(
+                            id = peer.userId,
+                            email = "",
+                            username = peer.username?.takeIf { it.isNotBlank() } ?: peer.userId.take(8),
+                            city = peer.city,
+                            country = peer.country
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(bannerMessage = err.message ?: "Engellenenler listesi yüklenemedi.", bannerIsError = true) }
+                }
+        }
+    }
+
     fun unblockUser(targetId: String) {
         viewModelScope.launch {
             repository.unblockUser(currentUserId, targetId)
                 .onSuccess {
+                    refreshBlockedUsers()
                     _uiState.update {
                         it.copy(bannerMessage = "Engel kaldırıldı.", bannerIsError = false)
                     }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(bannerMessage = err.message ?: "Engel kaldırılamadı.", bannerIsError = true) }
                 }
         }
     }
