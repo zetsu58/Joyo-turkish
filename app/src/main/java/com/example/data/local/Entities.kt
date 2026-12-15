@@ -202,6 +202,20 @@ data class VoiceRoomSeatEntity(
     val isVerifiedBiometric: Boolean = false
 )
 
+/** Read-only projection: room clients can mask identity while moderators retain account visibility. */
+data class VoiceRoomSeatPrivacyRow(
+    val roomId: String,
+    val seatIndex: Int,
+    val occupantId: String?,
+    val occupantUsername: String?,
+    val occupantAvatarUri: String?,
+    val isHostSeat: Boolean,
+    val isMuted: Boolean,
+    val isLocked: Boolean,
+    val isVerifiedBiometric: Boolean,
+    val isIdentityHidden: Boolean
+)
+
 @Entity(
     tableName = "voice_room_messages",
     indices = [Index(value = ["roomId", "createdAtMillis"])]
