@@ -1219,12 +1219,15 @@ class JoyoViewModel(
         }
     }
 
-    fun addMomentComment(postId: String) {
+    fun addMomentComment(postId: String, body: String) {
         viewModelScope.launch {
-            soMatchRepository.addMomentComment(postId)
-            _uiState.update {
-                it.copy(bannerMessage = "Yorumun paylaşıma eklendi.", bannerIsError = false)
-            }
+            soMatchRepository.addMomentComment(postId, body)
+                .onSuccess {
+                    _uiState.update { it.copy(bannerMessage = "Yorumun paylaşıma eklendi.", bannerIsError = false) }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) }
+                }
         }
     }
 
