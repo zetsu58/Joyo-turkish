@@ -79,7 +79,7 @@ class VoiceAgencyRepository(
                 inviteCode = "YILDIZ10",
                 ownerId = "demo_peer_elif",
                 city = "İstanbul",
-                description = "Somatch ve Xena tarzı sesli sohbet odaları ve akşam yayınları için resmi yayıncı ajansı.",
+                description = "JOYO sesli sohbet odaları ve akşam yayınları için resmi yayıncı ajansı.",
                 commissionPercent = 15,
                 totalDiamondsEarned = 4_850L,
                 isVerifiedAgency = true,
