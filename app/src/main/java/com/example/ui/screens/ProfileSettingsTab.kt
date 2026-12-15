@@ -338,7 +338,7 @@ fun ProfileAndSettingsTab(
                         ProfileStatusBadge(text = "Telefon doğrulandı", verified = true)
                     }
                     if (wallet.isVip) {
-                        ProfileStatusBadge(text = "VIP", verified = true)
+                        ProfileVipBadge()
                     }
                 }
 
@@ -392,7 +392,7 @@ fun ProfileAndSettingsTab(
                 modifier = Modifier.padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("SoMatch Ekonomi & Araçlar", style = MaterialTheme.typography.titleMedium)
+                Text("Joyo Ekonomi & Araçlar", style = MaterialTheme.typography.titleMedium)
                 KarsimaSecondaryButton(
                     text = "Market, Şanslı ID & Çantam (${economy.gamePoints} Puan)",
                     leadingIcon = Icons.Outlined.Storefront,
@@ -870,6 +870,33 @@ private fun SettingSwitchRow(
             onCheckedChange = onCheckedChange,
             modifier = if (testTag != null) Modifier.testTag(testTag) else Modifier
         )
+    }
+}
+
+@Composable
+private fun ProfileVipBadge() {
+    Surface(
+        color = Color(0xFF49305F),
+        shape = RoundedCornerShape(9.dp),
+        border = BorderStroke(1.dp, Color(0xFFFFD479))
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.WorkspacePremium,
+                contentDescription = "VIP üyelik",
+                tint = Color(0xFFFFD479),
+                modifier = Modifier.size(15.dp)
+            )
+            Text(
+                text = "VIP ÜYE",
+                style = MaterialTheme.typography.labelSmall,
+                color = Color(0xFFFFDFA0)
+            )
+        }
     }
 }
 
