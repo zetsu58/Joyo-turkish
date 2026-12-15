@@ -82,9 +82,11 @@ Configure `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, and `S3_REGIO
 
 - `POST /api/v1/media/presign` — accepts `mimeType` and `sizeBytes`, creates an owner-scoped pending asset and returns a short-lived signed PUT URL. JPEG, PNG and WebP are limited to 10 MiB; MP4 is limited to 50 MiB.
 - `POST /api/v1/media/:assetId/complete` — verifies the uploaded object's actual content type and byte size before marking the asset READY.
-- `GET /api/v1/media/:assetId/url` — returns a five-minute signed GET URL to the owning account only.
+- `GET /api/v1/media/:assetId/url` — returns a five-minute signed GET URL to the owner, or to an authenticated user when the READY asset is attached to a profile avatar or a Moments post. Unattached assets remain owner-only.
+- `PUT /api/v1/users/me/avatar` — attaches an already-uploaded READY image owned by the authenticated user; `GET /api/v1/users/me` returns its `avatarAssetId`.
+- `POST /api/v1/moments` — accepts optional `mediaAssetId` alongside the caption; image-only Moments are allowed and the feed returns the media asset ID. Each image asset can be attached to one Moment only.
 
-This is a private upload foundation, not public media hosting. Android profile-avatar and Moments integration, malware/content moderation, orphan cleanup, retention policy and production storage tests remain outstanding. The `MediaAsset` Prisma model is applied by the current container's `prisma db push`; migration-based environments must generate and review a migration before deploying.
+The Android upload repository now has combined upload-and-attach methods for profile avatars and Moments. The UI is not yet wired to those methods, and returned signed URLs still expire after five minutes; consumers must resolve fresh URLs rather than persist them. Malware/content moderation, orphan cleanup, retention policy, migration review, and production storage tests remain outstanding. The `MediaAsset` Prisma model and associations require Prisma client regeneration plus a reviewed migration (or the documented `db:push` flow on a controlled environment) before deployment.
 
 ## Agency commission and publisher weekly bonus
 
