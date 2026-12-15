@@ -623,7 +623,7 @@ class VoiceAgencyRepository(
     }
 
     fun observeRoomSeats(roomId: String): Flow<List<VoiceRoomSeat>> =
-        featureDao.observeRoomSeats(roomId).map { list ->
+        featureDao.observeRoomSeatsWithPrivacy(roomId).map { list ->
             list.map {
                 VoiceRoomSeat(
                     seatIndex = it.seatIndex,
@@ -633,7 +633,8 @@ class VoiceAgencyRepository(
                     isHostSeat = it.isHostSeat,
                     isMuted = it.isMuted,
                     isLocked = it.isLocked,
-                    isVerifiedBiometric = it.isVerifiedBiometric
+                    isVerifiedBiometric = it.isVerifiedBiometric,
+                    isIdentityHidden = it.isIdentityHidden
                 )
             }
         }
