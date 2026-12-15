@@ -356,7 +356,7 @@ fun HomeMatchTab(
             )
         }
 
-        // SoMatch 3 Eşleşme Modu Kartları: Rastgele Sesli / 1v1 Sesli Arama / Yazılı Sohbet
+        // JOYO 3 Eşleşme Modu Kartları: Rastgele Sesli / 1v1 Sesli Arama / Yazılı Sohbet
         Surface(
             color = MaterialTheme.colorScheme.surface,
             shape = RoundedCornerShape(16.dp),
@@ -503,7 +503,7 @@ fun HomeMatchTab(
             }
         }
 
-        // Sesli Oda Keşfi (Xena / Somatch Tarzı)
+        // Sesli Oda Keşfi (JOYO)
         Surface(
             onClick = onOpenVoiceRooms,
             color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
@@ -544,7 +544,7 @@ fun HomeMatchTab(
             }
         }
 
-        // Somatch Tarzı Sesli Vibe Seçimi & Filtre
+        // JOYO Sesli Vibe Seçimi & Filtre
         Surface(
             color = MaterialTheme.colorScheme.surface,
             shape = RoundedCornerShape(16.dp),
@@ -556,7 +556,7 @@ fun HomeMatchTab(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "Sesli sohbet atmosferi (Somatch modu)",
+                    text = "Sesli sohbet atmosferi",
                     style = MaterialTheme.typography.titleMedium
                 )
                 FlowRow(
@@ -778,11 +778,11 @@ fun MatchFilterBottomSheet(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "VIP ile gelişmiş filtre önceliği kazan.",
+                            text = "JOYO PLUS ile gelişmiş filtre önceliği kazan.",
                             style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.weight(1f)
                         )
-                        TextButton(onClick = onOpenWallet) { Text("VIP'e bak") }
+                        TextButton(onClick = onOpenWallet) { Text("JOYO PLUS'a bak") }
                     }
                 }
             }
