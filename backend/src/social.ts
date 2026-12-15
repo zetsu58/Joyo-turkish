@@ -261,6 +261,7 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     const userId = await requireVerifiedUser(req, reply); if (!userId) return;
     const p = z.object({ peerId: z.string().uuid() }).safeParse(req.params);
     if (!p.success || p.data.peerId === userId) return reply.code(400).send({ error: "INVALID_PEER" });
+    if (await hasBlockBetween(userId, p.data.peerId)) return reply.code(403).send({ error: "USER_BLOCKED" });
     const peer = await prisma.user.findUnique({ where: { id: p.data.peerId }, select: { id: true, status: true } });
     if (!peer || peer.status !== "ACTIVE") return reply.code(404).send({ error: "USER_NOT_FOUND" });
     const existing = await prisma.friendship.findUnique({
@@ -333,6 +334,7 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     const userId = await requireVerifiedUser(req, reply); if (!userId) return;
     const p = z.object({ peerId: z.string().uuid() }).safeParse(req.params);
     if (!p.success) return reply.code(400).send({ error: "INVALID_PEER" });
+    if (await hasBlockBetween(userId, p.data.peerId)) return reply.code(403).send({ error: "USER_BLOCKED" });
     const result = await prisma.friendship.updateMany({
       where: { requesterId: p.data.peerId, recipientId: userId, status: "PENDING" },
       data: { status: "ACCEPTED" }
