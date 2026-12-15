@@ -103,7 +103,15 @@ export async function registerMediaRoutes(app: FastifyInstance, authenticate: Au
     const params = z.object({ assetId: z.string().uuid() }).safeParse(req.params);
     if (!params.success) return reply.code(400).send({ error: "INVALID_MEDIA_ID" });
     const asset = await prisma.mediaAsset.findFirst({
-      where: { id: params.data.assetId, userId, status: "READY" }
+      where: {
+        id: params.data.assetId,
+        status: "READY",
+        OR: [
+          { userId },
+          { profileAvatar: { isNot: null } },
+          { momentPost: { isNot: null } }
+        ]
+      }
     });
     if (!asset) return reply.code(404).send({ error: "MEDIA_NOT_FOUND" });
     const url = await getSignedUrl(storage.client, new GetObjectCommand({
