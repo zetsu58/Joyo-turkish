@@ -215,14 +215,17 @@ data class GiftHistoryEntry(
     val giftType: GiftType,
     val coinCost: Long,
     val diamondReward: Long,
-    val createdAtMillis: Long
+    val createdAtMillis: Long,
+    val isSenderIdentityHidden: Boolean = false,
+    val isRecipientIdentityHidden: Boolean = false
 )
 
 data class GiftLeaderboardRow(
     val userId: String,
     val username: String,
     val totalCoinsOrDiamonds: Long,
-    val giftCount: Int
+    val giftCount: Int,
+    val isIdentityHidden: Boolean = false
 )
 
 data class PkHistoryEntry(
