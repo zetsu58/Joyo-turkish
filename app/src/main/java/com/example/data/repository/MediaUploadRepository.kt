@@ -63,9 +63,9 @@ class MediaUploadRepository(
         return UploadedProfileAvatar(uploaded.assetId, url)
     }
 
-    suspend fun uploadAndCreateMoment(uri: Uri, bearerToken: String, caption: String): UploadedMoment {
+    suspend fun uploadAndCreateMoment(uri: Uri, bearerToken: String, caption: String, activeRoomId: String? = null): UploadedMoment {
         val uploaded = uploadImage(uri, bearerToken)
-        val created = api.createMoment(MomentCreateRequestDto(body = caption, mediaAssetId = uploaded.assetId))
+        val created = api.createMoment(bearerToken, MomentCreateRequestDto(body = caption, mediaAssetId = uploaded.assetId, activeRoomId = activeRoomId))
         if (!created.isSuccessful) {
             throw IOException("Moments gönderisi oluşturulamadı (HTTP ${created.code()}).")
         }
