@@ -95,6 +95,16 @@ interface FeatureDao {
     )
     fun observeRoomSeatsWithPrivacy(roomId: String): Flow<List<VoiceRoomSeatPrivacyRow>>
 
+    @Query(
+        "SELECT s.roomId, s.seatIndex, s.occupantId, s.occupantUsername, s.occupantAvatarUri, " +
+            "s.isHostSeat, s.isMuted, s.isLocked, s.isVerifiedBiometric, " +
+            "COALESCE(e.invisibleRoomEntry, 0) AS isIdentityHidden " +
+            "FROM voice_room_seats AS s " +
+            "LEFT JOIN user_economy_progress AS e ON e.userId = s.occupantId " +
+            "WHERE s.roomId = :roomId ORDER BY s.seatIndex ASC"
+    )
+    suspend fun getRoomSeatsWithPrivacy(roomId: String): List<VoiceRoomSeatPrivacyRow>
+
     @Query("SELECT * FROM voice_room_seats WHERE roomId = :roomId ORDER BY seatIndex ASC")
     suspend fun getRoomSeats(roomId: String): List<VoiceRoomSeatEntity>
 
@@ -366,6 +376,15 @@ interface FeatureDao {
 
     @Query("SELECT * FROM room_member_states WHERE roomId = :roomId ORDER BY updatedAtMillis DESC")
     fun observeRoomMemberStates(roomId: String): Flow<List<RoomMemberStateEntity>>
+
+    @Query(
+        "SELECT s.roomId, s.userId, s.username, s.role, s.isBannedFromChat, s.isKicked, s.updatedAtMillis, " +
+            "COALESCE(e.invisibleRoomEntry, 0) AS isIdentityHidden " +
+            "FROM room_member_states AS s " +
+            "LEFT JOIN user_economy_progress AS e ON e.userId = s.userId " +
+            "WHERE s.roomId = :roomId ORDER BY s.updatedAtMillis DESC"
+    )
+    fun observeRoomMemberStatesWithPrivacy(roomId: String): Flow<List<RoomMemberPrivacyRow>>
 
     @Query("SELECT * FROM room_member_states WHERE roomId = :roomId AND userId = :userId LIMIT 1")
     suspend fun getRoomMemberState(roomId: String, userId: String): RoomMemberStateEntity?
