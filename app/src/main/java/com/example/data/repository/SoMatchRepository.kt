@@ -377,6 +377,17 @@ class SoMatchRepository(
         }
     }
 
+    suspend fun fetchMomentComments(postId: String): Result<List<com.example.data.remote.MomentCommentDto>> = runCatching {
+        val post = featureDao.getMomentPost(postId) ?: throw IllegalStateException("Moment bulunamadı.")
+        if (post.id.startsWith("moment_")) return@runCatching emptyList()
+        val api = apiService ?: throw IllegalStateException("Yorumlar için sunucu bağlantısı gerekli.")
+        val token = sessionDataStore?.sessionFlow?.first()?.accessToken?.takeIf { it.isNotBlank() }
+            ?: throw IllegalStateException("Oturum süresi dolmuş. Yorumları görmek için yeniden giriş yap.")
+        val response = api.fetchMomentComments("Bearer " + token, postId)
+        if (!response.isSuccessful) throw IllegalStateException("Yorumlar alınamadı (HTTP ${response.code()}).")
+        response.body()?.comments.orEmpty()
+    }
+
     suspend fun addMomentComment(postId: String, rawBody: String): Result<Unit> = runCatching {
         val body = SafetyModerator.sanitizePlainText(rawBody, 300)
         require(body.isNotBlank()) { "Yorum boş olamaz." }
