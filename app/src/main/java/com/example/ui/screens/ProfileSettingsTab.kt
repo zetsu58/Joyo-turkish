@@ -31,6 +31,7 @@ import androidx.compose.material.icons.outlined.AcUnit
 import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.CardGiftcard
 import androidx.compose.material.icons.outlined.BusinessCenter
 import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.DarkMode
@@ -86,6 +87,7 @@ import com.example.data.local.StoredSessionState
 import com.example.domain.model.AppLanguage
 import com.example.domain.model.AppThemeMode
 import com.example.domain.model.HostStatus
+import com.example.domain.model.GiftHistoryEntry
 import com.example.domain.model.MatchFilter
 import com.example.domain.model.UserEconomyProgress
 import com.example.domain.model.UserProfile
@@ -131,7 +133,8 @@ fun ProfileAndSettingsTab(
     modifier: Modifier = Modifier,
     friendsCount: Int = 0,
     pendingRequestsCount: Int = 0,
-    onClearCache: () -> Unit = {}
+    onClearCache: () -> Unit = {},
+    giftHistory: List<GiftHistoryEntry> = emptyList()
 ) {
     val context = LocalContext.current
     var showKvkkDialog by rememberSaveable { mutableStateOf(false) }
@@ -362,6 +365,78 @@ fun ProfileAndSettingsTab(
                         value = blockedCount.toString(),
                         modifier = Modifier.weight(1f)
                     )
+                }
+
+                // Son Hediye Hareketleri
+                val recentGiftHistory = remember(giftHistory) {
+                    giftHistory.sortedByDescending { it.createdAtMillis }.take(4)
+                }
+                Surface(
+                    color = Color(0xFF21172F),
+                    contentColor = Color(0xFFF8F1FF),
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, Color(0xFF75558F)),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("profile_recent_gift_history")
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(Color(0xFF21172F), Color(0xFF382747), Color(0xFF24182F))
+                                )
+                            )
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(9.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.CardGiftcard,
+                                contentDescription = null,
+                                tint = Color(0xFFFFD479)
+                            )
+                            Text("Son Hediye Hareketleri", style = MaterialTheme.typography.titleSmall)
+                        }
+                        if (recentGiftHistory.isEmpty()) {
+                            Text(
+                                "Henüz hediye hareketi bulunmuyor.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color(0xFFD0C4DA)
+                            )
+                        } else {
+                            recentGiftHistory.forEach { gift ->
+                                val sentByMe = gift.senderId == wallet.userId
+                                val direction = if (sentByMe) "Gönderdin" else "Aldın"
+                                val counterpart = if (sentByMe) gift.recipientUsername else gift.senderUsername
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            "${gift.giftType.emoji} $direction • @$counterpart",
+                                            style = MaterialTheme.typography.bodySmall
+                                        )
+                                        Text(
+                                            "${gift.coinCost} Jeton • ${gift.diamondReward} Elmas",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = Color(0xFFD0C4DA)
+                                        )
+                                    }
+                                    Text(
+                                        if (sentByMe) "GÖNDERİLDİ" else "ALINDI",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color(0xFFFFDFA0)
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
 
                 KarsimaPrimaryButton(
