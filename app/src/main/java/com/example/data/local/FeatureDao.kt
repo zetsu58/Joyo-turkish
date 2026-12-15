@@ -144,7 +144,7 @@ interface FeatureDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertRoomAuditLog(log: RoomAuditLogEntity)
 
-    // --- Ekonomi (Wealth/Charm/R1-R10), Çantam & Görevler ---
+    // --- Ekonomi (Wealth/Charm/Parıltı-İhtişam), Çantam & Görevler ---
     @Query("SELECT * FROM user_economy_progress WHERE userId = :userId LIMIT 1")
     fun observeEconomyProgress(userId: String): Flow<UserEconomyEntity?>
 
