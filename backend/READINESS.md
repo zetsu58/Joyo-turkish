@@ -65,6 +65,10 @@ Withdrawal operations now have allowlisted admin review endpoints. Admins can in
 
 ## Latest repository work (2026-12-15)
 
+- Added authenticated progression endpoints. Server wealth XP is currently derived from successfully settled room gifts sent by the user (sum of server-stored coin costs); charm XP is derived from received room gifts. The hidden-identity toggle is persisted in `Profile.hiddenRoomIdentity` and the server rejects enabling it below 40,000 server-derived wealth XP. This intentionally does not trust Android's local XP value.
+- Android's hidden-identity toggle now reads the server progression and persists the setting remotely whenever the API client is configured; without a configured API it retains the local demo/offline behavior. A full remote progression refresh on every app/session start and server-side XP coverage for non-room-gift progression sources remain follow-up work.
+
+
 - Added server-side active LiveKit participant permission synchronization for host seat promotion/demotion. Existing connected participants are updated through the LiveKit RoomService API; membership changes roll back if the LiveKit permission update fails.
 - Added the `Profile.hiddenRoomIdentity` database flag and use it as the LiveKit participant display name source (`Gizli Kişi` when enabled). The flag defaults to false. A user-facing, entitlement-checked privacy preference endpoint and Android settings synchronization are not yet implemented; do not claim that users can currently enable this server-side setting.
 - The repository's Render service currently points to `https://github.com/zetsu58/Joyo`, not `https://github.com/zetsu58/Joyo-turkish`, and its configured commands are root-level `npm install` / `npm start`. Do not deploy this repository to that service until its source and monorepo `backend` build configuration are corrected. The current Render Postgres instance is on the free plan and reports an expiry date; verify its lifecycle in the dashboard before production data is stored.
