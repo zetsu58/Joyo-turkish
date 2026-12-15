@@ -151,5 +151,6 @@ Do not label items 7–11 complete until their evidence gates have passed. Rende
 - [x] Persist media asset references for profile avatars and Moments images.
 - [x] Add owner-checked avatar attachment and READY-image validation for Moments creation.
 - [x] Permit signed URL resolution for owned assets and assets referenced by a profile avatar or Moments post; unreferenced assets stay private.
-- [ ] Wire Android profile/Moments UI to upload, attach, and resolve fresh signed URLs.
+- [x] Wire Android remote profile saving to upload/attach avatars and resolve fresh signed URLs.
+- [ ] Wire the Moments screen/feed to upload, attach, display and refresh image URLs.
 - [ ] Add migration, moderation scanning, orphan cleanup, and object-store/device integration tests.
