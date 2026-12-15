@@ -25,7 +25,7 @@ class ProfileSetupScreenTest {
                     isEditingExisting = false,
                     onBack = null,
                     onImportAvatar = { _, _ -> },
-                    onRequestPhoneCode = {},
+                    onRequestPhoneCode = { _ -> },
                     onConfirmPhoneCode = { _, _ -> },
                     onSaveProfile = { _, _, _, _, _, _, _, _ -> }
                 )
@@ -50,7 +50,7 @@ class ProfileSetupScreenTest {
                     isEditingExisting = true,
                     onBack = {},
                     onImportAvatar = { _, _ -> },
-                    onRequestPhoneCode = {},
+                    onRequestPhoneCode = { _ -> },
                     onConfirmPhoneCode = { _, _ -> },
                     onSaveProfile = { _, _, _, _, _, _, _, _ -> }
                 )
