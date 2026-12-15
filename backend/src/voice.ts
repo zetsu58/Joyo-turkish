@@ -46,6 +46,51 @@ function liveKitReady() {
   return Boolean(config.LIVEKIT_URL && config.LIVEKIT_API_KEY && config.LIVEKIT_API_SECRET);
 }
 
+function liveKitHttpUrl() {
+  if (!config.LIVEKIT_URL) throw new Error("LIVEKIT_NOT_CONFIGURED");
+  return config.LIVEKIT_URL.replace(/^wss:/, "https:").replace(/^ws:/, "http:").replace(/\/$/, "");
+}
+
+async function liveKitAdminToken(roomName: string) {
+  if (!config.LIVEKIT_API_KEY || !config.LIVEKIT_API_SECRET) throw new Error("LIVEKIT_NOT_CONFIGURED");
+  return new SignJWT({
+    video: { room: roomName, roomAdmin: true }
+  })
+    .setProtectedHeader({ alg: "HS256", typ: "JWT" })
+    .setIssuer(config.LIVEKIT_API_KEY)
+    .setSubject("joyo-api")
+    .setIssuedAt()
+    .setExpirationTime("60s")
+    .sign(new TextEncoder().encode(config.LIVEKIT_API_SECRET));
+}
+
+// Persisted membership is authoritative for new tokens. This helper also
+// updates an already-connected participant so a demoted listener cannot keep
+// publishing with an older token.
+async function syncLiveKitPublishPermission(roomId: string, participantId: string, canPublish: boolean) {
+  if (!liveKitReady()) throw new Error("LIVEKIT_NOT_CONFIGURED");
+  const roomName = `joyo_${roomId}`;
+  const token = await liveKitAdminToken(roomName);
+  const base = liveKitHttpUrl();
+  const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+  const listResponse = await fetch(`${base}/twirp/livekit.RoomService/ListParticipants`, {
+    method: "POST", headers, body: JSON.stringify({ room: roomName })
+  });
+  if (!listResponse.ok) throw new Error(`LIVEKIT_LIST_PARTICIPANTS_${listResponse.status}`);
+  const list = await listResponse.json() as { participants?: Array<{ identity?: string }> };
+  if (!(list.participants ?? []).some(item => item.identity === participantId)) return { connected: false };
+  const updateResponse = await fetch(`${base}/twirp/livekit.RoomService/UpdateParticipant`, {
+    method: "POST", headers,
+    body: JSON.stringify({
+      room: roomName,
+      identity: participantId,
+      permission: { canSubscribe: true, canPublish, canPublishData: true }
+    })
+  });
+  if (!updateResponse.ok) throw new Error(`LIVEKIT_UPDATE_PARTICIPANT_${updateResponse.status}`);
+  return { connected: true };
+}
+
 async function createLiveKitToken(userId: string, roomId: string, displayName: string, canPublish: boolean) {
   if (!config.LIVEKIT_API_KEY || !config.LIVEKIT_API_SECRET || !config.LIVEKIT_URL) {
     throw new Error("LIVEKIT_NOT_CONFIGURED");
@@ -270,6 +315,16 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
     } catch {
       return reply.code(409).send({ error: "SEAT_UNAVAILABLE" });
     }
+    try {
+      await syncLiveKitPublishPermission(room.id, target.userId, true);
+    } catch (error) {
+      await prisma.voiceRoomMember.update({
+        where: { id: target.id },
+        data: { seatIndex: target.seatIndex, role: target.role }
+      });
+      req.log.error({ err: error, roomId: room.id, targetUserId: target.userId }, "LiveKit speaker promotion sync failed");
+      return reply.code(503).send({ error: "VOICE_PERMISSION_SYNC_FAILED" });
+    }
     return reply.code(200).send({ accepted: true, targetUserId: target.userId, seatIndex });
   });
 
@@ -295,6 +350,16 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
       where: { id: target.id },
       data: { seatIndex: null, role: "LISTENER" }
     });
+    try {
+      await syncLiveKitPublishPermission(room.id, target.userId, false);
+    } catch (error) {
+      await prisma.voiceRoomMember.update({
+        where: { id: target.id },
+        data: { seatIndex: target.seatIndex, role: target.role }
+      });
+      req.log.error({ err: error, roomId: room.id, targetUserId: target.userId }, "LiveKit speaker demotion sync failed");
+      return reply.code(503).send({ error: "VOICE_PERMISSION_SYNC_FAILED" });
+    }
     return reply.code(200).send({ accepted: true, targetUserId: target.userId });
   });
 
