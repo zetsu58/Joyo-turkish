@@ -85,6 +85,16 @@ interface FeatureDao {
     @Query("SELECT * FROM voice_room_seats WHERE roomId = :roomId ORDER BY seatIndex ASC")
     fun observeRoomSeats(roomId: String): Flow<List<VoiceRoomSeatEntity>>
 
+    @Query(
+        "SELECT s.roomId, s.seatIndex, s.occupantId, s.occupantUsername, s.occupantAvatarUri, " +
+            "s.isHostSeat, s.isMuted, s.isLocked, s.isVerifiedBiometric, " +
+            "COALESCE(e.invisibleRoomEntry, 0) AS isIdentityHidden " +
+            "FROM voice_room_seats AS s " +
+            "LEFT JOIN user_economy_progress AS e ON e.userId = s.occupantId " +
+            "WHERE s.roomId = :roomId ORDER BY s.seatIndex ASC"
+    )
+    fun observeRoomSeatsWithPrivacy(roomId: String): Flow<List<VoiceRoomSeatPrivacyRow>>
+
     @Query("SELECT * FROM voice_room_seats WHERE roomId = :roomId ORDER BY seatIndex ASC")
     suspend fun getRoomSeats(roomId: String): List<VoiceRoomSeatEntity>
 
