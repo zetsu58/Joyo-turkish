@@ -222,7 +222,7 @@ private fun MomentPostCard(
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.WorkspacePremium,
-                                    contentDescription = "Zengin Club seviyesi",
+                                    contentDescription = "JOYO seviye rozeti",
                                     tint = Color(0xFFFFD98E),
                                     modifier = Modifier.size(12.dp)
                                 )
