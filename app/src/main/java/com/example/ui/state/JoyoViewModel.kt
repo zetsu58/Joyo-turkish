@@ -704,7 +704,7 @@ class JoyoViewModel(
                     val roomTitle = voiceRooms.value.firstOrNull { it.id == roomId }?.title ?: "Sesli Oda"
                     val econ = economyProgress.value
                     val ghostNotice = if (econ.invisibleRoomEntry) {
-                        "👻 Hayalet Modu (Süper Zengin SR1+) ile odaya görünmez giriş yaptın."
+                        "👤 Gizli Kimlik Modu (İhtişam 1+) ile odaya sessiz giriş yaptın."
                     } else if (!econ.equippedVehicleTitle.isNullOrBlank()) {
                         "${econ.equippedVehicleTitle} ile odaya giriş yaptın!"
                     } else null
@@ -1266,7 +1266,7 @@ class JoyoViewModel(
                 .onSuccess { enabled ->
                     _uiState.update {
                         it.copy(
-                            bannerMessage = if (enabled) "Gizli Kimlik Modu (İhtişam 1+) açıldı." else "Hayalet oda girişi kapatıldı.",
+                            bannerMessage = if (enabled) "Gizli Kimlik Modu (İhtişam 1+) açıldı." else "Gizli Kimlik Modu kapatıldı.",
                             bannerIsError = false
                         )
                     }
