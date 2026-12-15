@@ -885,7 +885,7 @@ fun ActiveVoiceRoomScreen(
                                     onToggleLock = { onToggleSeatLock(seat.seatIndex) },
                                     onGiftClick = {
                                         if (seat.occupantId != null && seat.occupantUsername != null) {
-                                            giftTarget = seat.occupantId to if (seat.isIdentityHidden && !isCurrentUserHost && !isCurrentUserMod) "Gizli Kişi" else seat.occupantUsername
+                                            giftTarget = seat.occupantId to if (seat.isIdentityHidden) "Gizli Kişi" else seat.occupantUsername
                                         }
                                     },
                                     modifier = Modifier.weight(1f)
@@ -914,7 +914,7 @@ fun ActiveVoiceRoomScreen(
                 ) {
                     items(messages, key = { it.id }) { msg ->
                         Text(
-                            text = if (msg.isGiftSystem) { if (msg.isIdentityHidden && !isCurrentUserHost && !isCurrentUserMod) msg.text.replace("@${msg.senderUsername}", "Gizli Kişi") else msg.text } else "@${if (msg.isIdentityHidden && !isCurrentUserHost && !isCurrentUserMod) "Gizli Kişi" else msg.senderUsername}: ${msg.text}",
+                            text = if (msg.isGiftSystem) { if (msg.isIdentityHidden) msg.text.replace("@${msg.senderUsername}", "Gizli Kişi") else msg.text } else "@${if (msg.isIdentityHidden) "Gizli Kişi" else msg.senderUsername}: ${msg.text}",
                             style = MaterialTheme.typography.bodySmall,
                             color = if (msg.isGiftSystem) Color(0xFFFFD166) else Color.White
                         )
@@ -1170,7 +1170,7 @@ private fun VoiceSeatTile(
     onGiftClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val showIdentity = !seat.isIdentityHidden || isMe || canHostManage || seat.isHostSeat
+    val showIdentity = !seat.isIdentityHidden || isMe
     Surface(
         onClick = onClick,
         color = when {
