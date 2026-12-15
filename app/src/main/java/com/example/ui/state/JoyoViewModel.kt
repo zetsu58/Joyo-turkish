@@ -694,7 +694,7 @@ class JoyoViewModel(
         }
     }
 
-    // --- Xena / Somatch Tarzı Dinamik Sesli Odalar, PK & Oda Eklentileri ---
+    // --- JOYO Dinamik Sesli Odalar, PK & Oda Eklentileri ---
 
     fun enterVoiceRoom(roomId: String, enteredPin: String? = null) {
         viewModelScope.launch {
