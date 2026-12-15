@@ -64,6 +64,9 @@ data class MomentFeedResponseDto(val moments: List<MomentPostDto>)
 data class MomentCommentCreateRequestDto(val body: String)
 
 @JsonClass(generateAdapter = true)
+data class MomentReportRequestDto(val reason: String, val details: String = "")
+
+@JsonClass(generateAdapter = true)
 data class MomentCommentDto(
     val id: String,
     val postId: String,
@@ -352,6 +355,19 @@ interface KarsimaApiService {
         @Header("Authorization") bearerToken: String,
         @Body body: MomentCreateRequestDto
     ): Response<MomentPostDto>
+
+    @DELETE("api/v1/moments/{postId}")
+    suspend fun deleteMoment(
+        @Header("Authorization") bearerToken: String,
+        @Path("postId") postId: String
+    ): Response<Unit>
+
+    @POST("api/v1/moments/{postId}/report")
+    suspend fun reportMoment(
+        @Header("Authorization") bearerToken: String,
+        @Path("postId") postId: String,
+        @Body body: MomentReportRequestDto
+    ): Response<Unit>
 
     @POST("api/v1/moments/{postId}/like")
     suspend fun likeMoment(
