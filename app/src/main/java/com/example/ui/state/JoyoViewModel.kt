@@ -14,6 +14,7 @@ import com.example.data.billing.PlayPurchaseOutcome
 import com.example.data.local.KarsimaDatabase
 import com.example.data.local.SessionDataStore
 import com.example.data.remote.BackendConnectionStatus
+import com.example.data.remote.MomentCommentDto
 import com.example.data.remote.NetworkClient
 import com.example.data.repository.JoyoFeatureRepository
 import com.example.data.repository.SoMatchRepository
@@ -200,6 +201,9 @@ class JoyoViewModel(
 
     val momentPosts: StateFlow<List<MomentPostItem>> = soMatchRepository.observeMomentPosts()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+
+    private val _momentComments = MutableStateFlow<List<MomentCommentDto>>(emptyList())
+    val momentComments: StateFlow<List<MomentCommentDto>> = _momentComments.asStateFlow()
 
     init {
         viewModelScope.launch {
@@ -1226,11 +1230,20 @@ class JoyoViewModel(
         }
     }
 
+    fun loadMomentComments(postId: String) {
+        viewModelScope.launch {
+            soMatchRepository.fetchMomentComments(postId)
+                .onSuccess { comments -> _momentComments.value = comments }
+                .onFailure { err -> _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) } }
+        }
+    }
+
     fun addMomentComment(postId: String, body: String) {
         viewModelScope.launch {
             soMatchRepository.addMomentComment(postId, body)
                 .onSuccess {
                     _uiState.update { it.copy(bannerMessage = "Yorumun paylaşıma eklendi.", bannerIsError = false) }
+                    loadMomentComments(postId)
                 }
                 .onFailure { err ->
                     _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) }
