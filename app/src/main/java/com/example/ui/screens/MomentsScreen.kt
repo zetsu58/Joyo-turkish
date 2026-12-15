@@ -63,6 +63,7 @@ import com.example.domain.model.FriendItem
 import com.example.domain.model.FriendshipStatus
 import com.example.domain.model.MomentFilter
 import com.example.domain.model.MomentPostItem
+import com.example.data.remote.MomentCommentDto
 import com.example.domain.model.LevelCatalog
 import com.example.domain.model.UserProfile
 import com.example.ui.components.KarsimaInfoCallout
@@ -79,6 +80,8 @@ fun MomentsTab(
     onPublishMoment: suspend (String, String?) -> Boolean,
     onToggleLike: (String) -> Unit,
     onAddComment: (String, String) -> Unit,
+    comments: List<MomentCommentDto>,
+    onLoadComments: (String) -> Unit,
     onRefreshMoments: () -> Unit,
     onOpenChatWithAuthor: (String) -> Unit,
     onEnterRoom: (String) -> Unit,
@@ -164,7 +167,7 @@ fun MomentsTab(
                         post = post,
                         isMine = post.authorId == currentUser.id,
                         onToggleLike = { onToggleLike(post.id) },
-                        onComment = { commentTargetId = post.id },
+                        onComment = { commentTargetId = post.id; onLoadComments(post.id) },
                         onOpenChat = { onOpenChatWithAuthor(post.authorId) },
                         onEnterRoom = { post.activeRoomId?.let(onEnterRoom) }
                     )
@@ -181,6 +184,7 @@ fun MomentsTab(
     }
     commentTargetId?.let { postId ->
         MomentCommentDialog(
+            comments = comments,
             onDismiss = { commentTargetId = null },
             onSubmit = { body -> onAddComment(postId, body) }
         )
@@ -418,22 +422,44 @@ private fun ComposeMomentDialog(
 
 @Composable
 private fun MomentCommentDialog(
+    comments: List<MomentCommentDto>,
     onDismiss: () -> Unit,
     onSubmit: (String) -> Unit
 ) {
     var body by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Yorum yaz") },
+        title = { Text("Yorumlar") },
         text = {
-            OutlinedTextField(
-                value = body,
-                onValueChange = { if (it.length <= 300) body = it },
-                label = { Text("Yorumun") },
-                minLines = 2,
-                maxLines = 4,
-                modifier = Modifier.fillMaxWidth()
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (comments.isEmpty()) {
+                    Text("Henüz yorum yok. İlk yorumu sen yaz.")
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(comments, key = { it.id }) { comment ->
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = "@${comment.username ?: "joyo_uyesi"}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text(comment.body, style = MaterialTheme.typography.bodyMedium)
+                            }
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = body,
+                    onValueChange = { if (it.length <= 300) body = it },
+                    label = { Text("Yorumun") },
+                    minLines = 2,
+                    maxLines = 4,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
         },
         confirmButton = {
             Button(onClick = { onSubmit(body.trim()); onDismiss() }, enabled = body.trim().isNotEmpty()) {
