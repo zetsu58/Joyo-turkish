@@ -565,6 +565,8 @@ fun MainShellScreen(
                         onAddComment = joyoViewModel::addMomentComment,
                         comments = momentComments,
                         onLoadComments = joyoViewModel::loadMomentComments,
+                        onDeleteMoment = joyoViewModel::deleteMomentPost,
+                        onReportMoment = joyoViewModel::reportMomentPost,
                         onRefreshMoments = joyoViewModel::refreshMoments,
                         onOpenChatWithAuthor = joyoViewModel::openChatByAuthorId,
                         onEnterRoom = { roomId -> joyoViewModel.enterVoiceRoom(roomId) }
