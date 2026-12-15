@@ -256,9 +256,9 @@ app.put("/api/v1/users/me/profile",async(req,reply)=>{
   try {
     const [user,profile]=await prisma.$transaction([
       prisma.user.update({where:{id:userId},data:{birthDate:birth}}),
-      prisma.profile.upsert({where:{userId},create:{userId,username:b.username,gender:b.gender,country:b.country.toUpperCase(),city:b.city,bio:b.bio,avatarUrl:b.avatarUrl,interests:b.interests},update:{username:b.username,gender:b.gender,country:b.country.toUpperCase(),city:b.city,bio:b.bio,avatarUrl:b.avatarUrl,interests:b.interests}})
+      prisma.profile.upsert({where:{userId},create:{userId,username:b.username,gender:b.gender,country:b.country.toUpperCase(),city:b.city,bio:b.bio,avatarUrl:b.avatarUrl,avatarAssetId:null,interests:b.interests},update:{username:b.username,gender:b.gender,country:b.country.toUpperCase(),city:b.city,bio:b.bio,avatarUrl:b.avatarUrl,avatarAssetId:null,interests:b.interests}})
     ]);
-    return {id:user.id,email:user.email,username:profile.username,birthDateIso:user.birthDate.toISOString().slice(0,10),gender:profile.gender,country:profile.country,city:profile.city,bio:profile.bio,avatarUrl:profile.avatarUrl,emailVerified:Boolean(user.emailVerifiedAt),phoneVerified:profile.phoneVerified,status:user.status,interests:profile.interests};
+    return {id:user.id,email:user.email,username:profile.username,birthDateIso:user.birthDate.toISOString().slice(0,10),gender:profile.gender,country:profile.country,city:profile.city,bio:profile.bio,avatarUrl:profile.avatarUrl,avatarAssetId:profile.avatarAssetId,emailVerified:Boolean(user.emailVerifiedAt),phoneVerified:profile.phoneVerified,status:user.status,interests:profile.interests};
   } catch(e) {
     if(e instanceof Prisma.PrismaClientKnownRequestError && e.code==="P2002") return reply.code(409).send({error:"USERNAME_IN_USE"});
     throw e;
