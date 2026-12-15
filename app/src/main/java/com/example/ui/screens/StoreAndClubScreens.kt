@@ -315,7 +315,7 @@ fun RichClubAndLevelsScreen(
         modifier = modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                title = { Text("Seviye Merkezi & Zengin Club") },
+                title = { Text("Parıltı & İhtişam Merkezi") },
                 navigationIcon = {
                     IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Geri")
@@ -396,7 +396,7 @@ fun RichClubAndLevelsScreen(
                                         ((it - System.currentTimeMillis()) / 86_400_000L).coerceAtLeast(0L)
                                     }
                                     Text(
-                                        text = if (daysLeft != null) "👑 VIP Aktif ($daysLeft gün)" else "👑 VIP Aktif",
+                                        text = if (daysLeft != null) "✨ JOYO PLUS aktif ($daysLeft gün)" else "✨ JOYO PLUS aktif",
                                         style = MaterialTheme.typography.labelLarge,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                     )
@@ -415,7 +415,7 @@ fun RichClubAndLevelsScreen(
 
                         if (nextTier != null) {
                             Text(
-                                text = "Sonraki kademe (${nextTier.code} - ${nextTier.labelTr}) için kalan: ${(nextTier.requiredWealthXp - economy.wealthXp).coerceAtLeast(0L)} Zenginlik XP",
+                                text = "Sonraki kademe (${nextTier.labelTr}) için kalan: ${(nextTier.requiredWealthXp - economy.wealthXp).coerceAtLeast(0L)} Zenginlik XP",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.primary
                             )
@@ -423,7 +423,7 @@ fun RichClubAndLevelsScreen(
 
                         if (LevelCatalog.hasPermanentUsernameChange(economy.wealthXp)) {
                             Text(
-                                text = "✓ Kalıcı isim değiştirme hakkın açık (R3)",
+                                text = "✓ Kalıcı isim değiştirme hakkın açık (Parıltı 3)",
                                 style = MaterialTheme.typography.labelLarge,
                                 color = Color(0xFFFFD479),
                                 modifier = Modifier.testTag("permanent_username_change_unlocked")
@@ -436,9 +436,9 @@ fun RichClubAndLevelsScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Süper Zengin Hayalet Modu", style = MaterialTheme.typography.titleSmall)
+                                Text("İhtişam Gizli Kimlik Modu", style = MaterialTheme.typography.titleSmall)
                                 Text(
-                                    text = if (LevelCatalog.hasSuperRichGhostMode(economy.wealthXp)) "SR1+ ayrıcalığı: sesli odalara görünmez giriş. İstediğinde açıp kapatabilirsin." else "SR1 seviyesinde (6.500 Zenginlik XP) açılır. R5 ve R6 bu özelliğe sahip değildir.",
+                                    text = if (LevelCatalog.hasSuperRichGhostMode(economy.wealthXp)) "İhtişam 1+ ayrıcalığı: odaya sessiz giriş ve diğer üyelere “Gizli Kişi” olarak görünme. İstediğinde açıp kapatabilirsin." else "İhtişam 1 seviyesinde (40.000 Zenginlik XP) açılır. Oda yöneticileri ve moderatörler güvenlik için gerçek hesabı görür.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -455,7 +455,7 @@ fun RichClubAndLevelsScreen(
 
             item {
                 Text(
-                    text = "Zengin Club (R1–R6) & Süper Zengin Kulübü (SR1–SR4)",
+                    text = "Parıltı 1–10 & İhtişam 1–5",
                     style = MaterialTheme.typography.titleMedium
                 )
             }
@@ -466,7 +466,7 @@ fun RichClubAndLevelsScreen(
                 Surface(
                     color = when {
                         currentTier?.level == tier.level -> Color(0xFF49305F)
-                        tier.isSuperRich -> Color(0xFF30213F)
+                        tier.isApex -> Color(0xFF30213F)
                         else -> Color(0xFF211A2C)
                     },
                     contentColor = Color(0xFFF8F1FF),
@@ -492,7 +492,7 @@ fun RichClubAndLevelsScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("${tier.code} • ${tier.labelTr}", style = MaterialTheme.typography.titleMedium)
+                            Text("${tier.labelTr}", style = MaterialTheme.typography.titleMedium)
                             Text(
                                 text = if (unlocked) "AÇIK ✓" else "${tier.requiredWealthXp} XP",
                                 style = MaterialTheme.typography.labelLarge,
