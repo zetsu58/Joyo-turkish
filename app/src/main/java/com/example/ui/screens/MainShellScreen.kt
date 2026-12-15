@@ -151,8 +151,10 @@ fun MainShellScreen(
     }
 
     LaunchedEffect(activeSubScreen) {
-        if (activeSubScreen == ShellSubScreen.WALLET) {
-            joyoViewModel.refreshBillingAvailability()
+        when (activeSubScreen) {
+            ShellSubScreen.WALLET -> joyoViewModel.refreshBillingAvailability()
+            ShellSubScreen.BLOCKED_USERS -> joyoViewModel.refreshBlockedUsers()
+            else -> Unit
         }
     }
 
