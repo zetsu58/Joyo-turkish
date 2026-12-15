@@ -77,3 +77,11 @@ Withdrawal operations now have allowlisted admin review endpoints. Admins can in
 - Configure `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_REGION`, and optionally `S3_ENDPOINT` in hosting secrets. No storage credentials are committed.
 - Android avatar/Moments upload wiring, moderation scanning, orphan cleanup, storage retention and real object-store tests are still outstanding. The API returns 503 until the storage provider is configured.
 
+
+## Android withdrawal integration (2026-12-15)
+
+- `VoiceAgencyRepository.requestDiamondPayout` now calls `POST /api/v1/wallet/withdrawals` with an idempotency key and does not locally debit diamonds or create a payout unless the server accepts the request.
+- After server acceptance, Android refreshes the wallet snapshot and records a local display cache entry for the pending request. The server remains authoritative.
+- The client biometric prompt is not treated as KYC. The backend still requires `User.payoutVerifiedAt` and the encrypted payout-storage key; a real KYC process must set that field through a trusted workflow.
+- Remaining economy issue: mission coin/diamond rewards and ALTIN store purchases still contain local-only paths in the Android repository. They must be moved to server-owned, idempotent ledger endpoints or disabled for production before real balances are considered fully protected. Weekly bonus claim is declared in the Android API interface but is not yet implemented on the backend.
+
