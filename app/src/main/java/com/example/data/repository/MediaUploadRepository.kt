@@ -2,6 +2,7 @@ package com.example.data.repository
 
 import android.content.ContentResolver
 import android.net.Uri
+import android.webkit.MimeTypeMap
 import com.example.data.remote.KarsimaApiService
 import com.example.data.remote.MediaCompleteResponseDto
 import com.example.data.remote.MediaPresignRequestDto
@@ -79,7 +80,10 @@ class MediaUploadRepository(
 
     suspend fun uploadImage(uri: Uri, bearerToken: String): UploadedMedia = withContext(Dispatchers.IO) {
         require(bearerToken.startsWith("Bearer ") && bearerToken.length > 7) { "Geçerli oturum belirteci gerekli." }
-        val mimeType = contentResolver.getType(uri)
+        val extensionMime = MimeTypeMap.getFileExtensionFromUrl(uri.toString())
+            .takeIf { it.isNotBlank() }
+            ?.let { MimeTypeMap.getSingleton().getMimeTypeFromExtension(it.lowercase()) }
+        val mimeType = (contentResolver.getType(uri) ?: extensionMime)
             ?.substringBefore(';')
             ?.lowercase()
             ?: throw IllegalArgumentException("Fotoğrafın dosya türü belirlenemedi.")
