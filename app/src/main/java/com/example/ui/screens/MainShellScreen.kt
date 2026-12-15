@@ -598,7 +598,8 @@ fun MainShellScreen(
                         onLogout = onLogout,
                         friendsCount = acceptedFriendsCount,
                         pendingRequestsCount = pendingFriendRequests,
-                        onClearCache = joyoViewModel::clearAppCache
+                        onClearCache = joyoViewModel::clearAppCache,
+                        giftHistory = userGiftHistory
                     )
                 }
 
