@@ -54,7 +54,6 @@ export async function registerMediaRoutes(app: FastifyInstance, authenticate: Au
         Key: objectKey,
         ContentType: parsed.data.mimeType,
         ContentLength: parsed.data.sizeBytes,
-        Metadata: { owner: userId }
       }), { expiresIn: 120 });
       return reply.code(201).send({
         assetId: asset.id,
@@ -88,8 +87,7 @@ export async function registerMediaRoutes(app: FastifyInstance, authenticate: Au
       req.log.warn({ err: error, assetId: asset.id }, "uploaded media object not found");
       return reply.code(409).send({ error: "MEDIA_UPLOAD_NOT_FOUND" });
     }
-    const owner = head.Metadata?.owner;
-    if (head.ContentLength !== asset.sizeBytes || head.ContentType !== asset.mimeType || owner !== userId) {
+    if (head.ContentLength !== asset.sizeBytes || head.ContentType !== asset.mimeType) {
       await storage.client.send(new DeleteObjectCommand({ Bucket: storage.bucket, Key: asset.objectKey })).catch(() => undefined);
       await prisma.mediaAsset.update({ where: { id: asset.id }, data: { status: "REJECTED" } });
       return reply.code(422).send({ error: "MEDIA_METADATA_MISMATCH" });
