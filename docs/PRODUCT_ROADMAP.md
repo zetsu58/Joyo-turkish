@@ -144,3 +144,12 @@ Do not label items 7–11 complete until their evidence gates have passed. Rende
 - Added `MediaUploadRepository`: validates JPEG/PNG/WebP, enforces a 10 MiB client limit, obtains a presigned PUT URL, uploads with a separate credential-free OkHttp client, asks the API to verify the stored object, and obtains a temporary read URL.
 - Not yet connected to avatar or Moments UI. The current read URL expires after five minutes and the backend read endpoint is owner-only; persisting it in public profiles/posts would create broken links and other users could not read the media. Before UI wiring, add a durable, authorization-aware media delivery contract (e.g. stable public image URL or authenticated image proxy with explicit visibility rules).
 - Android build and storage integration tests have not been run.
+
+
+### Media association and authorization (2026-12-15)
+
+- [x] Persist media asset references for profile avatars and Moments images.
+- [x] Add owner-checked avatar attachment and READY-image validation for Moments creation.
+- [x] Permit signed URL resolution for owned assets and assets referenced by a profile avatar or Moments post; unreferenced assets stay private.
+- [ ] Wire Android profile/Moments UI to upload, attach, and resolve fresh signed URLs.
+- [ ] Add migration, moderation scanning, orphan cleanup, and object-store/device integration tests.
