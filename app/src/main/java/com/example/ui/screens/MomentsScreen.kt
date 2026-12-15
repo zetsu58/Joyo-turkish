@@ -62,6 +62,7 @@ import com.example.domain.model.FriendItem
 import com.example.domain.model.FriendshipStatus
 import com.example.domain.model.MomentFilter
 import com.example.domain.model.MomentPostItem
+import com.example.domain.model.LevelCatalog
 import com.example.domain.model.UserProfile
 import com.example.ui.components.KarsimaInfoCallout
 import com.example.ui.theme.KarsimaCoral
@@ -185,6 +186,7 @@ private fun MomentPostCard(
     onOpenChat: () -> Unit,
     onEnterRoom: () -> Unit
 ) {
+    val tierLabel = LevelCatalog.richClubTiers.firstOrNull { it.level == post.authorVipLevel }?.labelTr ?: "Yeni Üye"
     Surface(
         color = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(16.dp),
@@ -225,7 +227,7 @@ private fun MomentPostCard(
                                     modifier = Modifier.size(12.dp)
                                 )
                                 Text(
-                                    text = "R${post.authorVipLevel.coerceIn(1, 10)}",
+                                    text = tierLabel,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = Color(0xFFFFD98E)
                                 )
