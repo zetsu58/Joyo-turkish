@@ -318,7 +318,7 @@ class PlayBillingCoordinator(
         val vipStatus = body.vipTier?.let { tier ->
             VipMembershipStatus(
                 tierCode = tier,
-                labelTr = if (tier == "VIP_PLUS") "Joyo VIP Plus" else "Joyo VIP",
+                labelTr = if (tier == "VIP_PLUS") "JOYO PLUS+" else "JOYO PLUS",
                 isActive = true,
                 expiresAtMillis = body.vipExpiresAtMillis,
                 autoRenewing = true,
