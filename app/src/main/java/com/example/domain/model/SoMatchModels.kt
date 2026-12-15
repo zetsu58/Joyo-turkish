@@ -64,30 +64,34 @@ object LevelCatalog {
             "Profilde ve odalarda renk geçişli isim",
             "Özel renkli sohbet balonu"
         )),
-        RichClubTier(5, "R5", "Zengin Club R5", 2_500L, "Kalıcı Hayalet Mod ayrıcalığı", listOf(
-            "Sesli odalara görünmez giriş (Hayalet Mod)",
-            "Hayalet Mod hesabında kalıcı olarak açık"
+        RichClubTier(5, "R5", "Zengin Club R5", 2_500L, "Gelişmiş profil ziyaretçi analizi", listOf(
+            "Profil ziyaretçilerinin 30 günlük geçmişini görüntüleme",
+            "Profil ziyaret istatistikleri ve günlük ziyaretçi özeti"
         )),
         RichClubTier(6, "R6", "Zengin Club R6", 4_000L, "Özel ses odası görünümü", listOf(
             "Özel ses odası arka planları",
             "Oda kartı için özel tema"
         )),
-        RichClubTier(7, "R7", "Süper Zengin R7", 6_500L, "Süper Zengin Kulübü ve altın giriş animasyonu", listOf(
-            "Süper Zengin Kulübü erişimi",
-            "Altın giriş animasyonu"
+        RichClubTier(7, "SR1", "Süper Zengin Kulübü • SR1", 6_500L, "Süper Zengin Kulübü üyeliği ve altın giriş animasyonu", listOf(
+            "Süper Zengin Kulübü özel alanına erişim",
+            "Altın oda giriş animasyonu ve altın isim rozeti",
+            "Hayalet Mod: sesli odalara görünmez giriş"
         )),
-        RichClubTier(8, "R8", "Süper Zengin R8", 10_000L, "Dinamik isim efekti ve profil vitrini", listOf(
-            "Animasyonlu/dinamik isim efekti",
-            "Genişletilmiş profil vitrini"
+        RichClubTier(8, "SR2", "Süper Zengin Kulübü • SR2", 10_000L, "Dinamik isim efektleri ve GIF profil fotoğrafı", listOf(
+            "Animasyonlu/dinamik isim efektleri (profil, oda ve sohbet)",
+            "GIF profil fotoğrafı yükleme ve görüntüleme",
+            "Genişletilmiş profil vitrini",
+            "SR üyelerine özel Hayalet Mod ayrıcalığı"
         )),
-        RichClubTier(9, "R9", "Süper Zengin R9", 15_000L, "Özel taşıt ve oda önceliği", listOf(
+        RichClubTier(9, "SR3", "Süper Zengin Kulübü • SR3", 15_000L, "Efsanevi giriş ve görünürlük ayrıcalıkları", listOf(
             "Özel premium giriş taşıtı",
-            "Etkinlik ve oda listelerinde öncelikli görünüm"
+            "Etkinlik ve oda listelerinde öncelikli görünüm",
+            "Gelişmiş profil vitrin alanı"
         )),
-        RichClubTier(10, "R10", "Süper Zengin R10", 25_000L, "Efsanevi taç ve tüm üst seviye kozmetik efektler", listOf(
-            "Efsanevi R10 taç rozeti",
+        RichClubTier(10, "SR4", "Süper Zengin Kulübü • SR4", 25_000L, "Efsanevi taç ve tüm üst seviye kozmetik efektler", listOf(
+            "Efsanevi SR4 taç rozeti",
             "Tüm isim, profil ve giriş efektleri",
-            "Özel R10 profil vitrini"
+            "Özel SR4 elit profil vitrini"
         ))
     )
 
@@ -100,6 +104,9 @@ object LevelCatalog {
 
     fun hasPermanentUsernameChange(wealthXp: Long): Boolean =
         wealthXp >= richClubTiers.first { it.level == PERMANENT_USERNAME_CHANGE_TIER }.requiredWealthXp
+
+    fun hasSuperRichGhostMode(wealthXp: Long): Boolean =
+        wealthXp >= richClubTiers.first { it.level == 7 }.requiredWealthXp
 
     fun unlockedRichClubFeatures(wealthXp: Long): List<String> =
         richClubTiers.filter { wealthXp >= it.requiredWealthXp }.flatMap { it.unlockFeaturesTr }
