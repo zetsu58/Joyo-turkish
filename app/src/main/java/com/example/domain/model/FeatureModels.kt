@@ -145,7 +145,8 @@ data class VoiceRoomSeat(
     val isHostSeat: Boolean,
     val isMuted: Boolean,
     val isLocked: Boolean,
-    val isVerifiedBiometric: Boolean = false
+    val isVerifiedBiometric: Boolean = false,
+    val isIdentityHidden: Boolean = false
 )
 
 data class VoiceRoomSummary(
