@@ -30,6 +30,7 @@ import com.example.domain.model.TransactionStatus
 import com.example.domain.model.UserEconomyProgress
 import com.example.safety.SafetyModerator
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.security.SecureRandom
 import java.util.UUID
