@@ -185,11 +185,15 @@ class RemoteAccountRepository(
             if (response.isSuccessful) response.body() else null
         }.getOrNull()
         val localAvatar = avatarUri?.takeIf { it.startsWith("file://") || it.startsWith("content://") }
+        val looksLikeTemporaryStorageUrl = avatarUri?.contains("X-Amz-Signature", ignoreCase = true) == true
+        if (looksLikeTemporaryStorageUrl && currentProfile == null) {
+            throw IllegalStateException("Mevcut profil fotoğrafı doğrulanamadı; geçici bağlantının kalıcı URL olarak kaydedilmesi engellendi.")
+        }
         val hasAttachedAvatar = currentProfile?.avatarAssetId != null
         val remoteAvatarUrl = if (hasAttachedAvatar) null else avatarUri?.takeIf {
             it.startsWith("https://") || it.startsWith("http://")
         }
-        val retainedAssetId = if (localAvatar == null && remoteAvatarUrl == null) currentProfile?.avatarAssetId else null
+        val retainedAssetId = if (remoteAvatarUrl == null) currentProfile?.avatarAssetId else null
         val dto = ProfileUpdateRequestDto(
             username.trim(), birthDateIso, gender.name, countryCode(country), city.trim(), bio.trim(),
             remoteAvatarUrl, interests.distinct().take(5), retainedAssetId
