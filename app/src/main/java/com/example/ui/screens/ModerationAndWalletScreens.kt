@@ -579,7 +579,7 @@ fun WalletAndVipScreen(
                             Text("JOYO PLUS & JOYO PLUS+", style = MaterialTheme.typography.titleMedium)
                         }
                         Text(
-                            text = "Gelişmiş sesli filtreleme, özel taç rozeti, öncelikli eşleşme ve VIP hediye ayrıcalıkları. Reklam içermez.",
+                            text = "Gelişmiş sesli filtreleme, özel taç rozeti, öncelikli eşleşme ve JOYO PLUS hediye ayrıcalıkları. Reklam içermez.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
