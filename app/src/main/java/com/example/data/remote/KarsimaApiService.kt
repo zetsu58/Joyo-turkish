@@ -115,7 +115,8 @@ data class ProfileUpdateRequestDto(
     val city: String,
     val bio: String,
     val avatarUrl: String?,
-    val interests: List<String>
+    val interests: List<String>,
+    val avatarAssetId: String? = null
 )
 
 @JsonClass(generateAdapter = true)
