@@ -163,6 +163,9 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     const userId = await requireVerifiedUser(req, reply); if (!userId) return;
     const p = z.object({ postId: z.string().uuid() }).safeParse(req.params);
     if (!p.success) return reply.code(400).send({ error: "INVALID_INPUT" });
+    const post = await prisma.momentPost.findUnique({ where: { id: p.data.postId }, select: { authorId: true } });
+    if (!post) return reply.code(404).send({ error: "POST_NOT_FOUND" });
+    if (await hasBlockBetween(userId, post.authorId)) return reply.code(403).send({ error: "USER_BLOCKED" });
     await prisma.momentLike.deleteMany({ where: { postId: p.data.postId, userId } });
     const likesCount = await prisma.momentLike.count({ where: { postId: p.data.postId } });
     return { liked: false, likesCount };
@@ -197,6 +200,11 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     const evidence = `Moment ID: ${post.id}\n${cleanText(b.data.details).slice(0, 450)}`.slice(0, 500);
     await prisma.report.create({
       data: { reporterId: userId, targetUserId: post.authorId, reason: b.data.reason, details: evidence }
+    });
+    await prisma.userBlock.upsert({
+      where: { blockerId_blockedId: { blockerId: userId, blockedId: post.authorId } },
+      create: { blockerId: userId, blockedId: post.authorId },
+      update: {}
     });
     return reply.code(202).send({ accepted: true });
   });
@@ -307,6 +315,9 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     const userId = await requireVerifiedUser(req, reply); if (!userId) return;
     const p = z.object({ postId: z.string().uuid() }).safeParse(req.params);
     if (!p.success) return reply.code(400).send({ error: "INVALID_INPUT" });
+    const post = await prisma.momentPost.findUnique({ where: { id: p.data.postId }, select: { authorId: true } });
+    if (!post) return reply.code(404).send({ error: "POST_NOT_FOUND" });
+    if (await hasBlockBetween(userId, post.authorId)) return reply.code(403).send({ error: "USER_BLOCKED" });
     const comments = await prisma.momentComment.findMany({
       where: { postId: p.data.postId }, include: { user: { include: { profile: true } } },
       orderBy: { createdAt: "asc" }, take: 100
