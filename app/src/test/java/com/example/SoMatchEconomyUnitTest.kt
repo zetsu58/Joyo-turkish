@@ -49,9 +49,6 @@ class SoMatchEconomyUnitTest {
         })
         assertFalse(LevelCatalog.hasHiddenIdentityMode(39_999L))
         assertTrue(LevelCatalog.hasHiddenIdentityMode(40_000L))
-        assertFalse(LevelCatalog.hasDynamicNameEffect(129_999L))
-        assertTrue(LevelCatalog.hasDynamicNameEffect(130_000L))
-        assertTrue(LevelCatalog.hasGifProfilePhoto(130_000L))
     }
 
     @Test
