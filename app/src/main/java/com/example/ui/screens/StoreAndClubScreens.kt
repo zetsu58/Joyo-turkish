@@ -421,6 +421,15 @@ fun RichClubAndLevelsScreen(
                             )
                         }
 
+                        if (LevelCatalog.hasPermanentUsernameChange(economy.wealthXp)) {
+                            Text(
+                                text = "✓ Kalıcı isim değiştirme hakkın açık (R3)",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = Color(0xFFFFD479),
+                                modifier = Modifier.testTag("permanent_username_change_unlocked")
+                            )
+                        }
+
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -489,11 +498,14 @@ fun RichClubAndLevelsScreen(
                                 color = if (unlocked) Color(0xFFFFD479) else Color(0xFFC8BBD3)
                             )
                         }
-                        Text(
-                            text = tier.perksTr,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        tier.unlockFeaturesTr.forEachIndexed { featureIndex, feature ->
+                            Text(
+                                text = "${if (unlocked) "✓" else "🔒"} $feature",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (unlocked) Color(0xFFFFDFA0) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.testTag("rich_club_feature_${tier.level}_$featureIndex")
+                            )
+                        }
                         LinearProgressIndicator(
                             progress = { progress },
                             modifier = Modifier
