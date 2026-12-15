@@ -42,6 +42,25 @@ async function requireVerifiedUser(req: any, reply: any): Promise<string | null>
   }
 }
 
+async function hasBlockedRoomPeer(userId: string, roomId: string): Promise<boolean> {
+  const members = await prisma.voiceRoomMember.findMany({
+    where: { roomId, userId: { not: userId } },
+    select: { userId: true }
+  });
+  const peerIds = members.map(member => member.userId);
+  if (peerIds.length === 0) return false;
+  const block = await prisma.userBlock.findFirst({
+    where: {
+      OR: [
+        { blockerId: userId, blockedId: { in: peerIds } },
+        { blockerId: { in: peerIds }, blockedId: userId }
+      ]
+    },
+    select: { id: true }
+  });
+  return block !== null;
+}
+
 function liveKitReady() {
   return Boolean(config.LIVEKIT_URL && config.LIVEKIT_API_KEY && config.LIVEKIT_API_SECRET);
 }
@@ -142,9 +161,18 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
       where: { isActive: true },
       orderBy: { createdAt: "desc" },
       take: 50,
-      include: { _count: { select: { members: true } } }
+      include: {
+        _count: { select: { members: true } },
+        members: { select: { userId: true } }
+      }
     });
-    return { rooms: rooms.map(room => toRoomDto(room, room._count.members)) };
+    const blockRows = await prisma.userBlock.findMany({
+      where: { OR: [{ blockerId: userId }, { blockedId: userId }] },
+      select: { blockerId: true, blockedId: true }
+    });
+    const blockedPeerIds = new Set(blockRows.map(row => row.blockerId === userId ? row.blockedId : row.blockerId));
+    const visibleRooms = rooms.filter(room => !room.members.some(member => blockedPeerIds.has(member.userId)));
+    return { rooms: visibleRooms.map(room => toRoomDto(room, room._count.members)) };
   });
 
   app.post("/api/v1/rooms", { config: { rateLimit: { max: 5, timeWindow: "1 hour" } } }, async (req, reply) => {
@@ -183,6 +211,9 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
     if (!params.success || !body.success) return reply.code(400).send({ error: "INVALID_INPUT" });
     const room = await prisma.voiceRoom.findUnique({ where: { id: params.data.roomId } });
     if (!room || !room.isActive) return reply.code(404).send({ error: "ROOM_NOT_FOUND" });
+    if (await hasBlockedRoomPeer(userId, room.id)) {
+      return reply.code(403).send({ error: "BLOCKED_ROOM_MEMBER" });
+    }
     if (room.pinHash && (!body.data.pin || !(await argon2.verify(room.pinHash, body.data.pin)))) {
       return reply.code(403).send({ error: "ROOM_PIN_INVALID" });
     }
@@ -262,9 +293,13 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
       where: { roomId_userId: { roomId: room.id, userId } }
     });
     if (!member) return reply.code(403).send({ error: "ROOM_MEMBERSHIP_REQUIRED" });
+    if (await hasBlockedRoomPeer(userId, room.id)) {
+      return reply.code(403).send({ error: "BLOCKED_ROOM_MEMBER" });
+    }
     const profile = await prisma.profile.findUnique({ where: { userId }, select: { username: true, hiddenRoomIdentity: true } });
     const canPublishAudio = member.role === "HOST" || member.seatIndex !== null;
-    const token = await createLiveKitToken(userId, room.id, profile?.username ?? "Joyo user", canPublishAudio);
+    const displayName = profile?.hiddenRoomIdentity ? "Gizli Kişi" : profile?.username ?? "Joyo user";
+    const token = await createLiveKitToken(userId, room.id, displayName, canPublishAudio);
     return {
       roomId: room.id,
       serverUrl: token.url,
