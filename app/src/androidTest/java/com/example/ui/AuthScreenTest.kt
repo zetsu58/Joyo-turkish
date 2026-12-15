@@ -28,13 +28,13 @@ class AuthScreenTest {
                     onBackToWelcome = {},
                     onRegister = { _, _, _, _ -> },
                     onLogin = { _, _ -> },
-                    onRequestPasswordReset = {},
+                    onRequestPasswordReset = { _ -> },
                     onConfirmPasswordReset = { _, _, _ -> },
                     onClearPasswordReset = {},
-                    onGoogleAccountReceived = {},
+                    onGoogleAccountReceived = { _ -> },
                     onCompleteGoogleRegistration = { _, _ -> },
                     onDismissPendingGoogle = {},
-                    onAuthError = {}
+                    onAuthError = { _ -> }
                 )
             }
         }
@@ -56,13 +56,13 @@ class AuthScreenTest {
                     onBackToWelcome = {},
                     onRegister = { _, _, _, _ -> },
                     onLogin = { _, _ -> loginCalled = true },
-                    onRequestPasswordReset = {},
+                    onRequestPasswordReset = { _ -> },
                     onConfirmPasswordReset = { _, _, _ -> },
                     onClearPasswordReset = {},
-                    onGoogleAccountReceived = {},
+                    onGoogleAccountReceived = { _ -> },
                     onCompleteGoogleRegistration = { _, _ -> },
                     onDismissPendingGoogle = {},
-                    onAuthError = {}
+                    onAuthError = { _ -> }
                 )
             }
         }
