@@ -64,6 +64,10 @@ import com.example.domain.model.UserProfile
 import com.example.ui.state.AccountUiState
 import com.example.ui.state.JoyoViewModel
 import com.example.ui.state.MatchFlowStage
+import com.example.ui.theme.JoyoNavigationBackground
+import com.example.ui.theme.JoyoNavigationContent
+import com.example.ui.theme.JoyoNavigationIndicator
+import com.example.ui.theme.JoyoNavigationSelected
 
 private enum class MainTab(val label: String) {
     MATCH("Eşleş"),
@@ -654,8 +658,8 @@ fun MainShellScreen(
         if (useRail) {
             Row(modifier = Modifier.fillMaxSize()) {
                 NavigationRail(
-                    containerColor = Color(0xFF171222),
-                    contentColor = Color(0xFFF5ECFF),
+                    containerColor = JoyoNavigationBackground,
+                    contentColor = JoyoNavigationContent,
                     modifier = Modifier.fillMaxHeight()
                 ) {
                     MainTab.entries.forEach { tab ->
@@ -672,9 +676,9 @@ fun MainShellScreen(
                             },
                             label = { Text(tab.label) },
                             colors = NavigationRailItemDefaults.colors(
-                                selectedIconColor = Color(0xFFFFE0A3),
-                                selectedTextColor = Color(0xFFFFE0A3),
-                                indicatorColor = Color(0xFF493263),
+                                selectedIconColor = JoyoNavigationSelected,
+                                selectedTextColor = JoyoNavigationSelected,
+                                indicatorColor = JoyoNavigationIndicator,
                                 unselectedIconColor = Color(0xFFB9AEC8),
                                 unselectedTextColor = Color(0xFFB9AEC8)
                             ),
@@ -692,8 +696,8 @@ fun MainShellScreen(
                 contentWindowInsets = WindowInsets(0, 0, 0, 0),
                 bottomBar = {
                     NavigationBar(
-                        containerColor = Color(0xFF171222),
-                        contentColor = Color(0xFFF5ECFF)
+                        containerColor = JoyoNavigationBackground,
+                        contentColor = JoyoNavigationContent
                     ) {
                         MainTab.entries.forEach { tab ->
                             NavigationBarItem(
@@ -716,9 +720,9 @@ fun MainShellScreen(
                                     )
                                 },
                                 colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = Color(0xFFFFE0A3),
-                                    selectedTextColor = Color(0xFFFFE0A3),
-                                    indicatorColor = Color(0xFF493263),
+                                    selectedIconColor = JoyoNavigationSelected,
+                                    selectedTextColor = JoyoNavigationSelected,
+                                    indicatorColor = JoyoNavigationIndicator,
                                     unselectedIconColor = Color(0xFFB9AEC8),
                                     unselectedTextColor = Color(0xFFB9AEC8)
                                 ),
