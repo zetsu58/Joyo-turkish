@@ -2,6 +2,8 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -75,7 +77,7 @@ fun WelcomeScreen(
                                 imageVector = Icons.Outlined.Forum,
                                 contentDescription = stringResource(R.string.welcome_logo_description),
                                 tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(25.dp)
                             )
                         }
                     }
@@ -86,15 +88,43 @@ fun WelcomeScreen(
                     )
                 }
 
-                Image(
-                    painter = painterResource(id = R.drawable.img_welcome_cafe_1797175310980),
-                    contentDescription = stringResource(R.string.welcome_hero_description),
-                    contentScale = ContentScale.Crop,
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(4f / 3f)
-                        .clip(RoundedCornerShape(20.dp))
-                )
+                        .clip(RoundedCornerShape(24.dp)),
+                    contentAlignment = Alignment.BottomStart
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.img_welcome_cafe_1797175310980),
+                        contentDescription = stringResource(R.string.welcome_hero_description),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(Color.Transparent, Color(0xE6100D18))
+                                )
+                            )
+                            .padding(20.dp)
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text(
+                                text = "JOYO • CANLI TOPLULUK",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = Color(0xFFFFE0A3)
+                            )
+                            Text(
+                                text = "Sohbetin en güzel hali, birlikte.",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = Color.White
+                            )
+                        }
+                    }
+                }
 
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
