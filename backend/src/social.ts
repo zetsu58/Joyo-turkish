@@ -92,7 +92,7 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     const userId = await requireVerifiedUser(req, reply); if (!userId) return;
     const blockedPeerIds = await getBlockedPeerIds(userId);
     const posts = await prisma.momentPost.findMany({
-      where: { authorId: { notIn: [userId, ...blockedPeerIds] } },
+      where: { authorId: { notIn: blockedPeerIds } },
       orderBy: { createdAt: "desc" }, take: 50,
       include: {
         author: { include: { profile: true } },
