@@ -390,6 +390,9 @@ fun WalletAndVipScreen(
     val receivedGiftDiamonds = remember(giftHistory, wallet.userId) {
         giftHistory.filter { it.recipientId == wallet.userId }.sumOf { it.diamondReward }
     }
+    val recentGiftHistory = remember(giftHistory) {
+        giftHistory.sortedByDescending { it.createdAtMillis }.take(8)
+    }
     val vipPlayPlans = remember { PlayBillingCatalog.products.filter { it.isVipSubscription } }
 
     Scaffold(
@@ -462,37 +465,91 @@ fun WalletAndVipScreen(
             // Hediye Gelir / Harcama Özeti
             item {
                 Surface(
-                    color = MaterialTheme.colorScheme.surface,
-                    shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    modifier = Modifier.fillMaxWidth()
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+                    modifier = Modifier.fillMaxWidth().testTag("wallet_gift_summary")
                 ) {
-                    Row(
-                        modifier = Modifier.padding(14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(Icons.Outlined.CardGiftcard, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                            Column {
-                                Text("Hediye Özeti", style = MaterialTheme.typography.titleSmall)
+                            Text("Hediye özeti", style = MaterialTheme.typography.titleMedium)
+                            Spacer(modifier = Modifier.weight(1f))
+                            Text("${giftHistory.size} hareket", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Column(
+                                modifier = Modifier.weight(1f).padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text("GÖNDERİLEN", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("$sentGiftCoins Jeton", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.error)
+                            }
+                            Column(
+                                modifier = Modifier.weight(1f).padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text("KAZANILAN", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("+$receivedGiftDiamonds Elmas", style = MaterialTheme.typography.titleSmall, color = KarsimaSuccess)
+                            }
+                        }
+                    }
+                }
+            }
+
+            item {
+                Text("Son hediye hareketleri", style = MaterialTheme.typography.titleMedium)
+            }
+            if (recentGiftHistory.isEmpty()) {
+                item {
+                    KarsimaInfoCallout(
+                        title = "Henüz hediye hareketi yok",
+                        body = "Gönderdiğin veya aldığın hediyeler burada listelenecek."
+                    )
+                }
+            } else {
+                items(recentGiftHistory, key = { "wallet_gift_${it.id}" }) { gift ->
+                    val sentByMe = gift.senderId == wallet.userId
+                    val counterpart = if (sentByMe) gift.recipientUsername else gift.senderUsername
+                    val directionLabel = if (sentByMe) "GÖNDERİLDİ" else "ALINDI"
+                    val directionColor = if (sentByMe) MaterialTheme.colorScheme.error else KarsimaSuccess
+                    Surface(
+                        color = MaterialTheme.colorScheme.surface,
+                        shape = RoundedCornerShape(14.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+                        modifier = Modifier.fillMaxWidth().testTag("wallet_gift_${gift.id}")
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text(gift.giftType.emoji, style = MaterialTheme.typography.headlineSmall)
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text(
-                                    text = "${giftHistory.size} hediye hareketi",
+                                    text = if (sentByMe) "Hediye gönderdin" else "Hediye aldın",
+                                    style = MaterialTheme.typography.titleSmall
+                                )
+                                Text(
+                                    text = "@$counterpart • ${dateFmt.format(Date(gift.createdAtMillis))}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                                Text(directionLabel, style = MaterialTheme.typography.labelSmall, color = directionColor)
                             }
-                        }
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text("Harcanan: $sentGiftCoins Jeton", style = MaterialTheme.typography.labelMedium)
-                            Text(
-                                text = "Kazanılan: +$receivedGiftDiamonds Elmas",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = KarsimaSuccess
-                            )
+                            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                if (sentByMe) {
+                                    Text("-${gift.coinCost} Jeton", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error)
+                                } else {
+                                    Text("+${gift.diamondReward} Elmas", style = MaterialTheme.typography.labelLarge, color = KarsimaSuccess)
+                                }
+                            }
                         }
                     }
                 }
