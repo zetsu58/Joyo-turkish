@@ -449,4 +449,104 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
   });
 
 
+  // Agency family room: persistent REST chat visible only to active members of that agency.
+  app.get("/api/v1/agency/family/messages", async (req, reply) => {
+    const userId = await requireVerifiedUser(req, reply); if (!userId) return;
+    const membership = await prisma.agencyMember.findFirst({
+      where: { userId, status: "ACTIVE", agency: { status: "ACTIVE" } },
+      select: { agencyId: true }
+    });
+    if (!membership) return reply.code(403).send({ error: "ACTIVE_AGENCY_MEMBERSHIP_REQUIRED" });
+    const query = z.object({ before: z.string().datetime().optional(), limit: z.coerce.number().int().min(1).max(100).default(50) }).safeParse(req.query);
+    if (!query.success) return reply.code(400).send({ error: "INVALID_CHAT_QUERY" });
+    const rows = await prisma.agencyMessage.findMany({
+      where: { agencyId: membership.agencyId, ...(query.data.before ? { createdAt: { lt: new Date(query.data.before) } } : {}) },
+      orderBy: { createdAt: "desc" }, take: query.data.limit,
+      include: { author: { select: { id: true, profile: { select: { username: true, avatarUrl: true } } } }
+    });
+    return rows.reverse().map(row => ({ id: row.id, authorId: row.authorId, username: row.author.profile?.username ?? "Kullanıcı", avatarUrl: row.author.profile?.avatarUrl ?? null, body: row.body, createdAt: row.createdAt.toISOString() }));
+  });
+
+  app.post("/api/v1/agency/family/messages", { config: { rateLimit: { max: 20, timeWindow: "1 minute" } } }, async (req, reply) => {
+    const userId = await requireVerifiedUser(req, reply); if (!userId) return;
+    const body = z.object({ body: z.string().trim().min(1).max(1000) }).safeParse(req.body);
+    if (!body.success) return reply.code(400).send({ error: "INVALID_MESSAGE" });
+    const membership = await prisma.agencyMember.findFirst({ where: { userId, status: "ACTIVE", agency: { status: "ACTIVE" } }, select: { agencyId: true } });
+    if (!membership) return reply.code(403).send({ error: "ACTIVE_AGENCY_MEMBERSHIP_REQUIRED" });
+    const clean = body.data.body.replace(/[\u0000-\u001F\u007F<>]/g, " ").replace(/\s+/g, " ").trim();
+    if (!clean) return reply.code(400).send({ error: "EMPTY_MESSAGE" });
+    const row = await prisma.agencyMessage.create({ data: { agencyId: membership.agencyId, authorId: userId, body: clean } });
+    return reply.code(201).send({ id: row.id, body: row.body, createdAt: row.createdAt.toISOString() });
+  });
+
+  // Coin Bank is available only to agencies explicitly assigned star level A.
+  // Package price is in kuruş. Buyer submits proof; allowlisted platform admin
+  // verifies payment before coins are credited to the server wallet.
+  app.get("/api/v1/agency/coin-bank/packages", async (req, reply) => {
+    const userId = await requireVerifiedUser(req, reply); if (!userId) return;
+    const membership = await prisma.agencyMember.findFirst({ where: { userId, status: "ACTIVE", agency: { status: "ACTIVE", starLevel: "A" } }, select: { agencyId: true } });
+    if (!membership) return reply.code(403).send({ error: "A_STAR_AGENCY_REQUIRED" });
+    const rows = await prisma.agencyCoinBankPackage.findMany({ where: { agencyId: membership.agencyId, isActive: true, requiredStarLevel: "A" }, orderBy: { coinAmount: "asc" } });
+    return rows.map(row => ({ id: row.id, coinAmount: row.coinAmount.toString(), priceMinor: row.priceMinor.toString(), currency: row.currency }));
+  });
+
+  app.post("/api/v1/agency/coin-bank/orders", async (req, reply) => {
+    const buyerId = await requireVerifiedUser(req, reply); if (!buyerId) return;
+    const body = z.object({ packageId: z.string().uuid(), evidenceAssetId: z.string().uuid() }).safeParse(req.body);
+    if (!body.success) return reply.code(400).send({ error: "PAYMENT_PROOF_REQUIRED" });
+    const membership = await prisma.agencyMember.findFirst({ where: { userId: buyerId, status: "ACTIVE", agency: { status: "ACTIVE", starLevel: "A" } }, select: { agencyId: true } });
+    if (!membership) return reply.code(403).send({ error: "A_STAR_AGENCY_REQUIRED" });
+    const pack = await prisma.agencyCoinBankPackage.findFirst({ where: { id: body.data.packageId, agencyId: membership.agencyId, isActive: true, requiredStarLevel: "A" } });
+    if (!pack) return reply.code(404).send({ error: "COIN_BANK_PACKAGE_NOT_FOUND" });
+    const asset = await prisma.mediaAsset.findFirst({ where: { id: body.data.evidenceAssetId, userId: buyerId, status: "READY", mimeType: { in: ["image/jpeg", "image/png", "image/webp", "application/pdf"] } }, select: { id: true } });
+    if (!asset) return reply.code(400).send({ error: "OWNED_READY_PAYMENT_PROOF_REQUIRED" });
+    const order = await prisma.coinBankOrder.create({ data: {
+      agencyId: membership.agencyId, packageId: pack.id, buyerId, evidenceAssetId: asset.id,
+      coinAmount: pack.coinAmount, priceMinor: pack.priceMinor, currency: pack.currency, status: "PROOF_SUBMITTED"
+    }});
+    return reply.code(201).send({ orderId: order.id, status: order.status, coinAmount: order.coinAmount.toString(), priceMinor: order.priceMinor.toString(), currency: order.currency });
+  });
+
+  const coinBankAdmins = new Set((process.env.WALLET_RECONCILIATION_ADMIN_USER_IDS ?? "").split(",").map(value => value.trim()).filter(Boolean));
+  app.get("/api/v1/admin/agency/coin-bank/orders", async (req, reply) => {
+    const adminId = await requireVerifiedUser(req, reply); if (!adminId) return;
+    if (!coinBankAdmins.has(adminId)) return reply.code(403).send({ error: "ADMIN_ACCESS_REQUIRED" });
+    const rows = await prisma.coinBankOrder.findMany({ where: { status: "PROOF_SUBMITTED" }, orderBy: { createdAt: "asc" }, take: 100 });
+    return rows.map(row => ({ id: row.id, agencyId: row.agencyId, buyerId: row.buyerId, evidenceAssetId: row.evidenceAssetId, coinAmount: row.coinAmount.toString(), priceMinor: row.priceMinor.toString(), currency: row.currency, createdAt: row.createdAt.toISOString() }));
+  });
+
+  app.post("/api/v1/admin/agency/coin-bank/orders/:orderId/review", async (req, reply) => {
+    const adminId = await requireVerifiedUser(req, reply); if (!adminId) return;
+    if (!coinBankAdmins.has(adminId)) return reply.code(403).send({ error: "ADMIN_ACCESS_REQUIRED" });
+    const params = z.object({ orderId: z.string().uuid() }).safeParse(req.params);
+    const body = z.object({ action: z.enum(["APPROVE", "REJECT"]), note: z.string().trim().max(500).default("") }).safeParse(req.body);
+    if (!params.success || !body.success) return reply.code(400).send({ error: "INVALID_COIN_BANK_REVIEW" });
+    try {
+      await prisma.$transaction(async tx => {
+        const order = await tx.coinBankOrder.findUnique({ where: { id: params.data.orderId } });
+        if (!order || order.status !== "PROOF_SUBMITTED") throw new Error("ORDER_NOT_REVIEWABLE");
+        if (body.data.action === "APPROVE") {
+          const wallet = await tx.walletAccount.upsert({ where: { userId: order.buyerId }, create: { userId: order.buyerId }, update: {} });
+          const updated = await tx.walletAccount.update({ where: { userId: order.buyerId }, data: { coinBalance: { increment: order.coinAmount } } });
+          await tx.walletLedgerEntry.create({ data: {
+            userId: order.buyerId, type: "AGENCY_COIN_BANK_CREDIT", category: "PURCHASE", status: "COMPLETED",
+            amountCoins: order.coinAmount, amountDiamonds: 0n, coinBalanceAfter: updated.coinBalance,
+            diamondBalanceAfter: updated.diamondBalance, description: "Ajans Coin Bank satışı", referenceCode: order.id
+          }});
+        }
+        await tx.coinBankOrder.update({ where: { id: order.id }, data: {
+          status: body.data.action === "APPROVE" ? "APPROVED" : "REJECTED",
+          reviewedByUserId: adminId, reviewedAt: new Date(), reviewNote: body.data.note
+        }});
+      }, { isolationLevel: "Serializable" });
+      return { accepted: true, status: body.data.action === "APPROVE" ? "APPROVED" : "REJECTED" };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (message === "ORDER_NOT_REVIEWABLE") return reply.code(409).send({ error: message });
+      req.log.error({ err: error }, "coin bank review failed");
+      return reply.code(409).send({ error: "COIN_BANK_REVIEW_CONFLICT" });
+    }
+  });
+
+
 }
