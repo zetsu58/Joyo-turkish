@@ -94,11 +94,19 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
     const weekday = weekStartsAt.getUTCDay();
     weekStartsAt.setUTCDate(weekStartsAt.getUTCDate() - ((weekday + 6) % 7));
     const weekEndsAt = new Date(weekStartsAt.getTime() + 7 * 24 * 60 * 60 * 1000);
-    const bonus = await prisma.publisherWeeklyBonus.findUnique({
-      where: { userId_weekStartsAt_weekEndsAt: { userId, weekStartsAt, weekEndsAt } }
-    });
-    const currentWeekDiamondsBigInt = bonus?.eligibleDiamonds ?? 0n;
+    const [bonus, liveGiftAggregate] = await Promise.all([
+      prisma.publisherWeeklyBonus.findUnique({
+        where: { userId_weekStartsAt_weekEndsAt: { userId, weekStartsAt, weekEndsAt } }
+      }),
+      prisma.roomGift.aggregate({
+        where: { recipientId: userId, createdAt: { gte: weekStartsAt, lt: weekEndsAt } },
+        _sum: { diamondReward: true }
+      })
+    ]);
+    // Show live settled gift income; an approved bonus remains separately claimable.
+    const currentWeekDiamondsBigInt = liveGiftAggregate._sum.diamondReward ?? bonus?.eligibleDiamonds ?? 0n;
     const currentWeekDiamonds = Number(currentWeekDiamondsBigInt);
+    const liveCalculation = calculatePublisherWeeklyBonus(currentWeekDiamondsBigInt, true);
     const claimableBonusDiamonds = bonus?.status === "APPROVED" ? Number(bonus.bonusDiamonds) : 0;
     return {
       periodId: weekStartsAt.toISOString().slice(0, 10),
@@ -106,10 +114,12 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
       currentWeekDiamonds,
       maxBonusPercent: 80,
       claimableBonusDiamonds,
+      estimatedBonusDiamonds: liveCalculation.bonusDiamonds.toString(),
       thresholds: PUBLISHER_WEEKLY_BONUS_THRESHOLDS.map((threshold, index) => ({
         stepIndex: index + 1,
         requiredDiamonds: Number(threshold),
-        rewardLabel: `%80 bonus — ${threshold.toString()} elmas eşiği`,
+        rewardDiamonds: (threshold * 80n / 100n).toString(),
+        rewardLabel: `+${(threshold * 80n / 100n).toString()} elmas`,
         isReached: currentWeekDiamondsBigInt >= threshold
       }))
     };
