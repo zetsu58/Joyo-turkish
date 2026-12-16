@@ -52,7 +52,7 @@ export async function registerProgressionRoutes(app: FastifyInstance, authentica
       // remains intact; the new LiveKit identity is used on the next token
       // connection/reconnection.
       const activeMicSeats = await prisma.voiceRoomMember.count({
-        where: { userId, seatIndex: { not: null }, role: { not: "HOST" } }
+        where: { userId, seatIndex: { not: null } }
       });
       if (activeMicSeats > 0) {
         return reply.code(409).send({ error: "STEP_DOWN_FROM_MIC_BEFORE_CHANGING_HIDDEN_IDENTITY" });
