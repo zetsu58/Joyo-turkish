@@ -272,4 +272,188 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
     }
   });
 
+  // Publisher transfer quote: performance is a 90-day snapshot from server-settled gifts.
+  // It is not a TRY fee; the monetary amount remains unset until a published fee policy exists.
+  app.get("/api/v1/agency/transfers/quote", async (req, reply) => {
+    const publisherId = await requireVerifiedUser(req, reply); if (!publisherId) return;
+    const membership = await prisma.agencyMember.findFirst({
+      where: { userId: publisherId, status: "ACTIVE", role: "PUBLISHER", agency: { status: "ACTIVE" } },
+      select: { agencyId: true, joinedAt: true }
+    });
+    if (!membership) return reply.code(409).send({ error: "ACTIVE_PUBLISHER_MEMBERSHIP_REQUIRED" });
+    const endsAt = new Date();
+    const startsAt = new Date(endsAt.getTime() - 90 * 24 * 60 * 60 * 1000);
+    const aggregate = await prisma.roomGift.aggregate({
+      where: { recipientId: publisherId, createdAt: { gte: startsAt, lte: endsAt } },
+      _sum: { diamondReward: true }, _count: { _all: true }
+    });
+    const diamonds90d = aggregate._sum.diamondReward ?? 0n;
+    return {
+      agencyId: membership.agencyId,
+      windowStartsAt: startsAt.toISOString(), windowEndsAt: endsAt.toISOString(),
+      eligibleDiamonds90d: diamonds90d.toString(),
+      averageMonthlyDiamonds: (diamonds90d / 3n).toString(),
+      giftCount: aggregate._count._all,
+      feeAmountMinor: null, currency: "TRY", feePolicyVersion: "UNSET",
+      note: "Bu performans özeti sunucu kayıtlı hediye elmaslarına dayanır. TRY transfer bedeli, tarafların göreceği yayımlanmış ücret politikası tanımlanmadan hesaplanmaz."
+    };
+  });
+
+  // Publisher consent is mandatory. Membership is not changed until both agencies'
+  // evidence is submitted and an allowlisted platform admin approves the transfer.
+  app.post("/api/v1/agency/transfers", { config: { rateLimit: { max: 3, timeWindow: "1 hour" } } }, async (req, reply) => {
+    const publisherId = await requireVerifiedUser(req, reply); if (!publisherId) return;
+    const body = z.object({ targetAgencyId: z.string().uuid(), consent: z.literal(true) }).safeParse(req.body);
+    if (!body.success) return reply.code(400).send({ error: "PUBLISHER_CONSENT_REQUIRED" });
+    const current = await prisma.agencyMember.findFirst({
+      where: { userId: publisherId, status: "ACTIVE", role: "PUBLISHER", agency: { status: "ACTIVE" } },
+      select: { agencyId: true }
+    });
+    if (!current) return reply.code(409).send({ error: "ACTIVE_PUBLISHER_MEMBERSHIP_REQUIRED" });
+    if (current.agencyId === body.data.targetAgencyId) return reply.code(400).send({ error: "SAME_AGENCY" });
+    const target = await prisma.agency.findFirst({ where: { id: body.data.targetAgencyId, status: "ACTIVE" }, select: { id: true } });
+    if (!target) return reply.code(404).send({ error: "TARGET_AGENCY_NOT_FOUND" });
+    const pending = await prisma.agencyTransfer.findFirst({
+      where: { publisherId, status: { in: ["REQUESTED", "OLD_AGENCY_CONFIRMED", "PROOF_SUBMITTED", "UNDER_REVIEW"] } }
+    });
+    if (pending) return reply.code(409).send({ error: "TRANSFER_ALREADY_PENDING", transferId: pending.id });
+    const endsAt = new Date();
+    const startsAt = new Date(endsAt.getTime() - 90 * 24 * 60 * 60 * 1000);
+    const aggregate = await prisma.roomGift.aggregate({
+      where: { recipientId: publisherId, createdAt: { gte: startsAt, lte: endsAt } },
+      _sum: { diamondReward: true }
+    });
+    const diamonds90d = aggregate._sum.diamondReward ?? 0n;
+    const transfer = await prisma.agencyTransfer.create({
+      data: {
+        publisherId, fromAgencyId: current.agencyId, toAgencyId: target.id,
+        metricsWindowStartsAt: startsAt, metricsWindowEndsAt: endsAt,
+        eligibleDiamonds90d: diamonds90d, averageMonthlyDiamonds: diamonds90d / 3n,
+        publisherConsentAt: new Date(), status: "REQUESTED"
+      }
+    });
+    return reply.code(201).send({
+      transferId: transfer.id, status: transfer.status,
+      eligibleDiamonds90d: transfer.eligibleDiamonds90d.toString(),
+      averageMonthlyDiamonds: transfer.averageMonthlyDiamonds.toString(),
+      feeAmountMinor: null, currency: transfer.currency, feePolicyVersion: transfer.feePolicyVersion
+    });
+  });
+
+  const requireAgencyTransferManager = async (userId: string, agencyId: string) =>
+    prisma.agencyMember.findFirst({
+      where: { userId, agencyId, status: "ACTIVE", role: { in: ["OWNER", "ADMIN"] }, agency: { status: "ACTIVE" } },
+      select: { id: true }
+    });
+
+  app.post("/api/v1/agency/transfers/:transferId/old-agency-confirm", async (req, reply) => {
+    const actorId = await requireVerifiedUser(req, reply); if (!actorId) return;
+    const params = z.object({ transferId: z.string().uuid() }).safeParse(req.params);
+    const body = z.object({ evidenceAssetId: z.string().uuid(), note: z.string().trim().max(500).default("") }).safeParse(req.body);
+    if (!params.success || !body.success) return reply.code(400).send({ error: "INVALID_TRANSFER_EVIDENCE" });
+    const transfer = await prisma.agencyTransfer.findUnique({ where: { id: params.data.transferId } });
+    if (!transfer || transfer.status !== "REQUESTED") return reply.code(404).send({ error: "TRANSFER_NOT_FOUND_OR_INVALID_STATE" });
+    if (!await requireAgencyTransferManager(actorId, transfer.fromAgencyId)) return reply.code(403).send({ error: "AGENCY_PERMISSION_DENIED" });
+    const asset = await prisma.mediaAsset.findFirst({
+      where: { id: body.data.evidenceAssetId, userId: actorId, status: "READY", mimeType: { in: ["image/jpeg", "image/png", "image/webp"] } },
+      select: { id: true }
+    });
+    if (!asset) return reply.code(400).send({ error: "OWNED_READY_IMAGE_EVIDENCE_REQUIRED" });
+    await prisma.$transaction(async tx => {
+      await tx.agencyTransferEvidence.create({
+        data: { transferId: transfer.id, submittedByUserId: actorId, mediaAssetId: asset.id, evidenceType: "OLD_AGENCY_RECEIPT", note: body.data.note }
+      });
+      await tx.agencyTransfer.update({ where: { id: transfer.id }, data: { status: "OLD_AGENCY_CONFIRMED", oldAgencyConfirmedAt: new Date() } });
+    });
+    return { accepted: true, status: "OLD_AGENCY_CONFIRMED" };
+  });
+
+  app.post("/api/v1/agency/transfers/:transferId/new-agency-payment-proof", async (req, reply) => {
+    const actorId = await requireVerifiedUser(req, reply); if (!actorId) return;
+    const params = z.object({ transferId: z.string().uuid() }).safeParse(req.params);
+    const body = z.object({ evidenceAssetId: z.string().uuid(), note: z.string().trim().max(500).default("") }).safeParse(req.body);
+    if (!params.success || !body.success) return reply.code(400).send({ error: "INVALID_TRANSFER_EVIDENCE" });
+    const transfer = await prisma.agencyTransfer.findUnique({ where: { id: params.data.transferId } });
+    if (!transfer || transfer.status !== "OLD_AGENCY_CONFIRMED") return reply.code(409).send({ error: "OLD_AGENCY_CONFIRMATION_REQUIRED" });
+    if (!await requireAgencyTransferManager(actorId, transfer.toAgencyId)) return reply.code(403).send({ error: "AGENCY_PERMISSION_DENIED" });
+    const asset = await prisma.mediaAsset.findFirst({
+      where: { id: body.data.evidenceAssetId, userId: actorId, status: "READY", mimeType: { in: ["image/jpeg", "image/png", "image/webp"] } },
+      select: { id: true }
+    });
+    if (!asset) return reply.code(400).send({ error: "OWNED_READY_IMAGE_EVIDENCE_REQUIRED" });
+    await prisma.$transaction(async tx => {
+      await tx.agencyTransferEvidence.create({
+        data: { transferId: transfer.id, submittedByUserId: actorId, mediaAssetId: asset.id, evidenceType: "NEW_AGENCY_PAYMENT", note: body.data.note }
+      });
+      await tx.agencyTransfer.update({ where: { id: transfer.id }, data: { status: "PROOF_SUBMITTED", newAgencyPaymentSubmittedAt: new Date() } });
+    });
+    return { accepted: true, status: "PROOF_SUBMITTED", pendingPlatformReview: true };
+  });
+
+  const transferAdmins = new Set((process.env.WALLET_RECONCILIATION_ADMIN_USER_IDS ?? "").split(",").map(value => value.trim()).filter(Boolean));
+  app.get("/api/v1/admin/agency/transfers", async (req, reply) => {
+    const adminId = await requireVerifiedUser(req, reply); if (!adminId) return;
+    if (!transferAdmins.has(adminId)) return reply.code(403).send({ error: "ADMIN_ACCESS_REQUIRED" });
+    const rows = await prisma.agencyTransfer.findMany({
+      where: { status: "PROOF_SUBMITTED" }, orderBy: { createdAt: "asc" }, take: 100,
+      include: { evidence: { select: { id: true, evidenceType: true, note: true, mediaAssetId: true, createdAt: true } } }
+    });
+    return rows.map(row => ({
+      id: row.id, publisherId: row.publisherId, fromAgencyId: row.fromAgencyId, toAgencyId: row.toAgencyId,
+      status: row.status, eligibleDiamonds90d: row.eligibleDiamonds90d.toString(),
+      averageMonthlyDiamonds: row.averageMonthlyDiamonds.toString(),
+      feeAmountMinor: row.proposedFeeMinor?.toString() ?? null, currency: row.currency,
+      evidence: row.evidence.map(item => ({ ...item, createdAt: item.createdAt.toISOString() })),
+      createdAt: row.createdAt.toISOString()
+    }));
+  });
+
+  app.post("/api/v1/admin/agency/transfers/:transferId/review", async (req, reply) => {
+    const adminId = await requireVerifiedUser(req, reply); if (!adminId) return;
+    if (!transferAdmins.has(adminId)) return reply.code(403).send({ error: "ADMIN_ACCESS_REQUIRED" });
+    const params = z.object({ transferId: z.string().uuid() }).safeParse(req.params);
+    const body = z.object({
+      action: z.enum(["APPROVE", "REJECT"]),
+      feeAmountMinor: z.string().regex(/^\\d{1,14}$/).optional(),
+      note: z.string().trim().max(500).default("")
+    }).safeParse(req.body);
+    if (!params.success || !body.success) return reply.code(400).send({ error: "INVALID_TRANSFER_REVIEW" });
+    const transfer = await prisma.agencyTransfer.findUnique({ where: { id: params.data.transferId } });
+    if (!transfer || transfer.status !== "PROOF_SUBMITTED") return reply.code(409).send({ error: "TRANSFER_NOT_REVIEWABLE" });
+    if (body.data.action === "APPROVE" && !body.data.feeAmountMinor) return reply.code(400).send({ error: "APPROVED_FEE_AMOUNT_REQUIRED" });
+    try {
+      await prisma.$transaction(async tx => {
+        const evidence = await tx.agencyTransferEvidence.findMany({ where: { transferId: transfer.id }, select: { evidenceType: true } });
+        if (body.data.action === "APPROVE" && (!evidence.some(e => e.evidenceType === "OLD_AGENCY_RECEIPT") || !evidence.some(e => e.evidenceType === "NEW_AGENCY_PAYMENT"))) {
+          throw new Error("BOTH_AGENCY_PROOFS_REQUIRED");
+        }
+        if (body.data.action === "APPROVE") {
+          const current = await tx.agencyMember.findFirst({ where: { userId: transfer.publisherId, agencyId: transfer.fromAgencyId, status: "ACTIVE", role: "PUBLISHER" } });
+          const targetMembership = await tx.agencyMember.findFirst({ where: { userId: transfer.publisherId, status: "ACTIVE", agency: { status: "ACTIVE" } } });
+          if (!current || targetMembership) throw new Error("PUBLISHER_MEMBERSHIP_CHANGED");
+          await tx.agencyMember.update({ where: { id: current.id }, data: { status: "TRANSFERRED" } });
+          await tx.agencyMember.upsert({
+            where: { agencyId_userId: { agencyId: transfer.toAgencyId, userId: transfer.publisherId } },
+            create: { agencyId: transfer.toAgencyId, userId: transfer.publisherId, role: "PUBLISHER", status: "ACTIVE" },
+            update: { role: "PUBLISHER", status: "ACTIVE", joinedAt: new Date() }
+          });
+        }
+        await tx.agencyTransfer.update({
+          where: { id: transfer.id },
+          data: {
+            status: body.data.action === "APPROVE" ? "APPROVED" : "REJECTED",
+            proposedFeeMinor: body.data.action === "APPROVE" ? BigInt(body.data.feeAmountMinor!) : null,
+            feePolicyVersion: "ADMIN_REVIEW_V1", reviewedByUserId: adminId, reviewedAt: new Date(), reviewNote: body.data.note
+          }
+        });
+      }, { isolationLevel: "Serializable" });
+      return { accepted: true, status: body.data.action === "APPROVE" ? "APPROVED" : "REJECTED" };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (["BOTH_AGENCY_PROOFS_REQUIRED", "PUBLISHER_MEMBERSHIP_CHANGED"].includes(message)) return reply.code(409).send({ error: message });
+      req.log.error({ err: error, transferId: params.data.transferId }, "agency transfer review failed");
+      return reply.code(409).send({ error: "TRANSFER_REVIEW_CONFLICT" });
+    }
+  });
+
 }
