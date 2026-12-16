@@ -133,6 +133,24 @@ export async function registerMediaRoutes(app: FastifyInstance, authenticate: Au
         if (adminIds.has(userId)) canRead = true;
       }
     }
+    if (!canRead) {
+      const bankOrder = await prisma.coinBankOrder.findFirst({
+        where: { evidenceAssetId: asset.id },
+        select: { buyerId: true, agencyId: true }
+      });
+      if (bankOrder) {
+        canRead = bankOrder.buyerId === userId;
+        if (!canRead) {
+          const manager = await prisma.agencyMember.findFirst({
+            where: { userId, agencyId: bankOrder.agencyId, status: "ACTIVE", role: { in: ["OWNER", "ADMIN"] } },
+            select: { id: true }
+          });
+          canRead = Boolean(manager);
+        }
+        const admins = new Set((process.env.WALLET_RECONCILIATION_ADMIN_USER_IDS ?? "").split(",").map(value => value.trim()).filter(Boolean));
+        if (admins.has(userId)) canRead = true;
+      }
+    }
     if (!canRead) return reply.code(404).send({ error: "MEDIA_NOT_FOUND" });
     const url = await getSignedUrl(storage.client, new GetObjectCommand({
       Bucket: storage.bucket, Key: asset.objectKey
