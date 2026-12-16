@@ -47,9 +47,15 @@ export async function registerProgressionRoutes(app: FastifyInstance, authentica
     }
 
     if (progress.hiddenIdentityEnabled !== body.enabled) {
-      const activeMemberships = await prisma.voiceRoomMember.count({ where: { userId } });
-      if (activeMemberships > 0) {
-        return reply.code(409).send({ error: "LEAVE_ROOMS_BEFORE_CHANGING_HIDDEN_IDENTITY" });
+      // A user may change the privacy preference without leaving the room,
+      // but must first step down from every microphone seat. Room membership
+      // remains intact; the new LiveKit identity is used on the next token
+      // connection/reconnection.
+      const activeMicSeats = await prisma.voiceRoomMember.count({
+        where: { userId, seatIndex: { not: null }, role: { not: "HOST" } }
+      });
+      if (activeMicSeats > 0) {
+        return reply.code(409).send({ error: "STEP_DOWN_FROM_MIC_BEFORE_CHANGING_HIDDEN_IDENTITY" });
       }
     }
 
