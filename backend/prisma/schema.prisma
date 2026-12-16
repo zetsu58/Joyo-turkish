@@ -61,6 +61,8 @@ model User {
   dealerAccounts AgencyDealerAccount[] @relation("AgencyDealer")
   coinBankDeliveriesSent AgencyCoinBankDelivery[] @relation("AgencyCoinDeliverySender")
   coinBankDeliveriesReceived AgencyCoinBankDelivery[] @relation("AgencyCoinDeliveryRecipient")
+  hierarchyRequestsCreated AgencyHierarchyRequest[] @relation("HierarchyRequestCreator")
+  hierarchyRequestsReviewed AgencyHierarchyRequest[] @relation("HierarchyRequestReviewer")
   dealerAccountsCreated AgencyDealerAccount[] @relation("DealerAccountCreator")
   dealerTransfersSent AgencyDealerCoinTransfer[] @relation("DealerCoinSender")
   dealerTransfersReceived AgencyDealerCoinTransfer[] @relation("DealerCoinRecipient")
@@ -268,6 +270,8 @@ model Agency {
   outgoingNetworkCommissions AgencyNetworkCommission[] @relation("NetworkCommissionSource")
   incomingNetworkCommissions AgencyNetworkCommission[] @relation("NetworkCommissionBeneficiary")
   coinBankDeliveries AgencyCoinBankDelivery[]
+  hierarchyRequestsAsParent AgencyHierarchyRequest[] @relation("HierarchyRequestParent")
+  hierarchyRequestsAsChild AgencyHierarchyRequest[] @relation("HierarchyRequestChild")
   members AgencyMember[]
   periods AgencyPeriod[]
   publisherBonuses PublisherWeeklyBonus[]
@@ -672,4 +676,22 @@ model AgencyCoinBankDelivery {
   recipient User @relation("AgencyCoinDeliveryRecipient", fields: [recipientUserId], references: [id], onDelete: Restrict)
   @@index([agencyId, createdAt])
   @@index([recipientUserId, createdAt])
+}
+
+model AgencyHierarchyRequest {
+  id String @id @default(uuid()) @db.Uuid
+  parentAgencyId String @db.Uuid
+  childAgencyId String @db.Uuid
+  requestedByUserId String @db.Uuid
+  reviewedByUserId String? @db.Uuid
+  status String @default("PENDING") @db.VarChar(16)
+  requestedRole String @db.VarChar(16)
+  createdAt DateTime @default(now())
+  reviewedAt DateTime?
+  parentAgency Agency @relation("HierarchyRequestParent", fields: [parentAgencyId], references: [id], onDelete: Restrict)
+  childAgency Agency @relation("HierarchyRequestChild", fields: [childAgencyId], references: [id], onDelete: Restrict)
+  requester User @relation("HierarchyRequestCreator", fields: [requestedByUserId], references: [id], onDelete: Restrict)
+  reviewer User? @relation("HierarchyRequestReviewer", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+  @@index([childAgencyId, status, createdAt])
+  @@index([parentAgencyId, status, createdAt])
 }
