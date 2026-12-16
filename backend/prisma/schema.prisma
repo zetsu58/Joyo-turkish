@@ -283,6 +283,7 @@ model Agency {
   dealerTransfers AgencyDealerCoinTransfer[]
   @@index([ownerId, status])
   @@index([status, createdAt])
+  @@index([parentAgencyId, hierarchyRole, status])
 }
 
 model AgencyMember {
