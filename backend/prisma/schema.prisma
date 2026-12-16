@@ -413,3 +413,13 @@ model RoomGift {
   @@index([recipientId, createdAt])
   @@index([senderId, createdAt])
 }
+
+
+model DeviceBan {
+  id String @id @default(uuid()) @db.Uuid
+  deviceIdHash String @unique @db.VarChar(128)
+  reason String @db.VarChar(300)
+  createdAt DateTime @default(now())
+  expiresAt DateTime?
+  @@index([expiresAt])
+}
