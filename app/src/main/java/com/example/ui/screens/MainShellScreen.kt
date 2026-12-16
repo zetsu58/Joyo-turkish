@@ -594,6 +594,7 @@ fun MainShellScreen(
                         onEditProfile = onEditProfile,
                         onOpenEmailVerification = onOpenEmailVerification,
                         onUpdateSettings = joyoViewModel::updateSettings,
+                        onToggleHiddenIdentity = joyoViewModel::toggleInvisibleRoomEntry,
                         onOpenBiometricCenter = { activeSubScreen = ShellSubScreen.BIOMETRIC },
                         onOpenAgencyHub = { activeSubScreen = ShellSubScreen.AGENCY },
                         onOpenVoiceRooms = { activeTab = MainTab.ROOMS },
