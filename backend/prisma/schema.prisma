@@ -56,10 +56,12 @@ model User {
   transferEvidenceSubmitted AgencyTransferEvidence[]
   agencyMessages AgencyMessage[]
   coinBankOrders CoinBankOrder[]
-  coinStockRequests AgencyCoinStockRequest[]
-  coinInventory AgencyCoinInventory?
-  dealerAccounts AgencyDealerAccount[]
-  dealerTransfers AgencyDealerCoinTransfer[]
+  coinStockRequestsRequested AgencyCoinStockRequest[] @relation("CoinStockRequester")
+  coinStockRequestsReviewed AgencyCoinStockRequest[] @relation("CoinStockReviewer")
+  dealerAccounts AgencyDealerAccount[] @relation("AgencyDealer")
+  dealerAccountsCreated AgencyDealerAccount[] @relation("DealerAccountCreator")
+  dealerTransfersSent AgencyDealerCoinTransfer[] @relation("DealerCoinSender")
+  dealerTransfersReceived AgencyDealerCoinTransfer[] @relation("DealerCoinRecipient")
 }
 model Profile {
   userId String @id @db.Uuid
@@ -260,6 +262,10 @@ model Agency {
   messages AgencyMessage[]
   coinBankPackages AgencyCoinBankPackage[]
   coinBankOrders CoinBankOrder[]
+  coinStockRequests AgencyCoinStockRequest[]
+  coinInventory AgencyCoinInventory?
+  dealerAccounts AgencyDealerAccount[]
+  dealerTransfers AgencyDealerCoinTransfer[]
   @@index([ownerId, status])
   @@index([status, createdAt])
 }
