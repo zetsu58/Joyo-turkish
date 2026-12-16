@@ -161,3 +161,19 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 - AI text/audio moderation is NOT enabled: no model/provider, moderation queue, confidence calibration, appeal flow or production moderator console is configured. Do not auto-permanently-ban users from a single keyword match or an unverified AI score.
 - Production design: normalize Turkish/Unicode text, detect obfuscation and repeated spam, classify threats/harassment/sexual exploitation/underage solicitation/self-harm encouragement, preserve minimal evidence with retention limits, apply rate limits and graduated actions (warn → temporary mute/restriction → human review → time-limited/permanent ban), with appeals and audit logs. Urgent child-safety threats should be escalated to trained human review.
 - No build, Prisma validation, migration, API test or physical-device verification was run for this change.
+
+## Publisher identity and agency transfer workflow (2026-12-16)
+
+### Identity binding
+- Added an IdentityVerification record that stores only a provider-scoped, one-way subject hash, verification state and timestamps. No selfie, face template, biometric vector, IMEI, serial number or hardware identifier is stored.
+- userId becomes NULL if an account is deleted while the unique provider subject hash remains, so deleting/recreating an account cannot silently free the same verified identity for a second account. retentionUntil exists for a defined retention/erasure policy; configure and enforce that policy before production.
+- This is a database foundation only. No face-verification provider is selected or integrated, no signed provider webhook/assertion is verified, and no endpoint currently creates a trusted IdentityVerification. Do not claim face matching or duplicate-person bans are active.
+
+### Agency transfers
+- Added a transfer record that snapshots the publisher's last 90 days of server-settled received gift diamonds and the three-month average. The figure is gross gift-diamond performance across the account; it is not yet agency-attributed quota, cash value, net payout or a transfer price.
+- A publisher must explicitly consent and request a move to another active agency. The current agency remains active while the transfer is pending.
+- The old agency owner/admin must submit an image or PDF receipt proving it received the agreed compensation. The new agency owner/admin must submit its payment proof. Evidence assets are private to the publisher, both agencies' active managers and allowlisted platform admins.
+- Only an allowlisted platform admin can approve/reject. Approval requires both proofs and atomically marks the old membership TRANSFERRED and activates the new membership. This avoids simultaneous active agency membership.
+- The approved TRY fee is recorded in kuruş (proposedFeeMinor); the backend does not invent a fee from diamonds. A published fee formula, quota definition, agency-attribution rules, dispute/chargeback policy and legal review are still required before setting amounts. The current quote endpoint intentionally returns no TRY fee (feeAmountMinor: null, policy UNSET).
+- The existing S3-compatible media service must be configured for evidence upload. Evidence accepts JPEG/PNG/WebP/PDF up to 10 MiB. The storage provider does not verify bank authenticity; the admin must review the receipt independently.
+- Apply migration 202612160002_identity_agency_transfers before using these endpoints. No Prisma validation, backend build, migration, API test or multi-agency integration test has been run.
