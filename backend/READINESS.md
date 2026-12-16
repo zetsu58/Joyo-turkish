@@ -64,6 +64,9 @@ Withdrawal operations now have allowlisted admin review endpoints. Admins can in
 
 
 ## Latest repository work (2026-12-15)
+- Hidden room identity now uses a room-scoped HMAC-derived LiveKit participant identity instead of the account UUID, while the visible participant name is `Gizli Kişi`. Existing room permission synchronization resolves the same opaque identity, so host seat promotion/demotion continues to target the correct LiveKit participant. The setting cannot be changed while the user is a member of any active room; the user must leave and rejoin for the new identity to take effect.
+- Limitation: this masks the LiveKit participant identity and name; it does not guarantee anonymity against platform operators, backend administrators, payment records, or information a user voluntarily reveals. The room listing DTO still contains the room host account ID and needs a separate client-compatibility review before safely redacting host identity.
+
 
 - Added authenticated progression endpoints. Server wealth XP is currently derived from successfully settled room gifts sent by the user (sum of server-stored coin costs); charm XP is derived from received room gifts. The hidden-identity toggle is persisted in `Profile.hiddenRoomIdentity` and the server rejects enabling it below 40,000 server-derived wealth XP. This intentionally does not trust Android's local XP value.
 - Android's hidden-identity toggle now reads the server progression and persists the setting remotely whenever the API client is configured; without a configured API it retains the local demo/offline behavior. A full remote progression refresh on every app/session start and server-side XP coverage for non-room-gift progression sources remain follow-up work.
