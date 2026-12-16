@@ -59,6 +59,8 @@ model User {
   coinStockRequestsRequested AgencyCoinStockRequest[] @relation("CoinStockRequester")
   coinStockRequestsReviewed AgencyCoinStockRequest[] @relation("CoinStockReviewer")
   dealerAccounts AgencyDealerAccount[] @relation("AgencyDealer")
+  coinBankDeliveriesSent AgencyCoinBankDelivery[] @relation("AgencyCoinDeliverySender")
+  coinBankDeliveriesReceived AgencyCoinBankDelivery[] @relation("AgencyCoinDeliveryRecipient")
   dealerAccountsCreated AgencyDealerAccount[] @relation("DealerAccountCreator")
   dealerTransfersSent AgencyDealerCoinTransfer[] @relation("DealerCoinSender")
   dealerTransfersReceived AgencyDealerCoinTransfer[] @relation("DealerCoinRecipient")
@@ -120,6 +122,7 @@ model MediaAsset {
   coinStockRequestEvidence AgencyCoinStockRequest? @relation("CoinStockRequestEvidence")
   @@index([userId, createdAt])
   @@index([status, createdAt])
+  @@index([parentAgencyId, hierarchyRole, status])
 }
 
 model VoiceRoom {
@@ -254,6 +257,17 @@ model Agency {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   owner User @relation("AgencyOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  parentAgencyId String? @db.Uuid
+  hierarchyRole String @default("INDEPENDENT") @db.VarChar(16)
+  parentAgency Agency? @relation("AgencyHierarchy", fields: [parentAgencyId], references: [id], onDelete: Restrict)
+  childAgencies Agency[] @relation("AgencyHierarchy")
+  managementCommissionBps Int @default(650)
+  upperAgencyCommissionBps Int @default(150)
+  promotionMonthlyDiamondQuota BigInt @default(0)
+  promotionMinActivePublishers Int @default(0)
+  hierarchyEffectiveAt DateTime?
+  networkCommissions AgencyNetworkCommission[]
+  coinBankDeliveries AgencyCoinBankDelivery[]
   members AgencyMember[]
   periods AgencyPeriod[]
   publisherBonuses PublisherWeeklyBonus[]
@@ -562,6 +576,7 @@ model AgencyCoinInventory {
   id String @id @default(uuid()) @db.Uuid
   agencyId String @unique @db.Uuid
   balance BigInt @default(0)
+  diamondConversionBps Int @default(8000)
   updatedAt DateTime @updatedAt
   agency Agency @relation(fields: [agencyId], references: [id], onDelete: Cascade)
 }
@@ -619,4 +634,41 @@ model AgencyDealerCoinTransfer {
   customer User @relation("DealerCoinRecipient", fields: [customerUserId], references: [id], onDelete: Restrict)
   @@index([agencyId, createdAt])
   @@index([customerUserId, createdAt])
+}
+
+
+model AgencyNetworkCommission {
+  id String @id @default(uuid()) @db.Uuid
+  periodKey String @db.VarChar(16)
+  sourceAgencyId String @db.Uuid
+  beneficiaryAgencyId String @db.Uuid
+  commissionKind String @db.VarChar(16)
+  eligibleDiamonds BigInt
+  rateBps Int
+  commissionDiamonds BigInt
+  status String @default("ACCRUED") @db.VarChar(16)
+  createdAt DateTime @default(now())
+  sourceAgency Agency @relation(fields: [sourceAgencyId], references: [id], onDelete: Restrict)
+  beneficiaryAgency Agency @relation(fields: [beneficiaryAgencyId], references: [id], onDelete: Restrict)
+  @@unique([periodKey, sourceAgencyId, beneficiaryAgencyId, commissionKind])
+  @@index([beneficiaryAgencyId, periodKey])
+}
+
+model AgencyCoinBankDelivery {
+  id String @id @default(uuid()) @db.Uuid
+  agencyId String @db.Uuid
+  senderUserId String @db.Uuid
+  recipientUserId String @db.Uuid
+  deliveryType String @db.VarChar(12)
+  sourceCoins BigInt
+  creditedCoins BigInt @default(0)
+  creditedDiamonds BigInt @default(0)
+  conversionRateBps Int @default(0)
+  idempotencyKey String @unique @db.VarChar(128)
+  createdAt DateTime @default(now())
+  agency Agency @relation(fields: [agencyId], references: [id], onDelete: Restrict)
+  sender User @relation("AgencyCoinDeliverySender", fields: [senderUserId], references: [id], onDelete: Restrict)
+  recipient User @relation("AgencyCoinDeliveryRecipient", fields: [recipientUserId], references: [id], onDelete: Restrict)
+  @@index([agencyId, createdAt])
+  @@index([recipientUserId, createdAt])
 }
