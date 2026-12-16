@@ -141,3 +141,23 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 - The new room-scoped LiveKit identity is applied when the voice transport obtains a fresh token and reconnects. The current LiveKit participant identity cannot be renamed in-place; automatic in-room reconnect orchestration and device-level validation are still pending.
 - Host accounts are not blocked by the non-host mic-seat guard. Hosts should not assume this changes their already-connected LiveKit identity immediately.
 - No Android/backend build, automated test, or live two-device verification has been run for this change.
+
+
+## Device enforcement, biometric privacy and content moderation (2026-12-16)
+
+### Device ban foundation
+- Added a server-side `DeviceBan` registry. It stores only a keyed SHA-256 fingerprint of the app-generated installation `deviceId`, not IMEI, serial number, Android ID, phone number, biometric template, voiceprint or selfie.
+- Registration, password login, Google login, refresh-token rotation and authenticated requests check the device-ban registry. A banned account's current app installation is fingerprinted when the account next attempts password/Google login.
+- Existing `RefreshSession.deviceId` already records the app installation identifier. Reinstalling the app may create a new installation ID; this is not hardware-proof device identification. Play Integrity attestation is not integrated yet.
+- A server-side moderator workflow to issue/revoke DeviceBan records is still required. The Android moderation repository currently has local/demo moderation actions and must not be treated as a production server ban console.
+- The Prisma migration `202612160001_device_bans` is committed but has NOT been applied to a database.
+
+### Biometric data boundary
+- Do not upload or persist Android biometric templates, fingerprint/face scans, IMEI, serial number or phone hardware identifiers. Android's local BiometricPrompt result is only an authentication signal; it does not expose biometric data to the app.
+- A future trusted biometric identity-verification provider must return a signed server-verifiable result. Store provider reference, verification status and timestamp only, with explicit purpose/retention notice.
+
+### Content moderation
+- Existing report endpoints and client-side safety UI do not constitute AI moderation or an automatic server ban system.
+- AI text/audio moderation is NOT enabled: no model/provider, moderation queue, confidence calibration, appeal flow or production moderator console is configured. Do not auto-permanently-ban users from a single keyword match or an unverified AI score.
+- Production design: normalize Turkish/Unicode text, detect obfuscation and repeated spam, classify threats/harassment/sexual exploitation/underage solicitation/self-harm encouragement, preserve minimal evidence with retention limits, apply rate limits and graduated actions (warn → temporary mute/restriction → human review → time-limited/permanent ban), with appeals and audit logs. Urgent child-safety threats should be escalated to trained human review.
+- No build, Prisma validation, migration, API test or physical-device verification was run for this change.
