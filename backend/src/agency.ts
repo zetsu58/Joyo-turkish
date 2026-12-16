@@ -510,23 +510,8 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
     return rows.map(row => ({ id: row.id, coinAmount: row.coinAmount.toString(), priceMinor: row.priceMinor.toString(), currency: row.currency }));
   });
 
-  app.post("/api/v1/agency/coin-bank/orders", async (req, reply) => {
-    const buyerId = await requireVerifiedUser(req, reply); if (!buyerId) return;
-    const body = z.object({ agencyId: z.string().uuid(), packageId: z.string().uuid(), evidenceAssetId: z.string().uuid() }).safeParse(req.body);
-    if (!body.success) return reply.code(400).send({ error: "PAYMENT_PROOF_REQUIRED" });
-    const agency = await prisma.agency.findFirst({ where: { id: body.data.agencyId, status: "ACTIVE", starLevel: { in: ["A", "S"] } }, select: { id: true, starLevel: true } });
-    if (!agency) return reply.code(403).send({ error: "A_STAR_AGENCY_REQUIRED" });
-    const membership = await prisma.agencyMember.findFirst({ where: { userId: buyerId, agencyId: agency.id, status: "ACTIVE" }, select: { id: true } });
-    if (!membership) return reply.code(403).send({ error: "ACTIVE_AGENCY_MEMBERSHIP_REQUIRED" });
-    const pack = await prisma.agencyCoinBankPackage.findFirst({ where: { id: body.data.packageId, agencyId: agency.id, isActive: true, requiredStarLevel: agency.starLevel } });
-    if (!pack) return reply.code(404).send({ error: "COIN_BANK_PACKAGE_NOT_FOUND" });
-    const asset = await prisma.mediaAsset.findFirst({ where: { id: body.data.evidenceAssetId, userId: buyerId, status: "READY", mimeType: { in: ["image/jpeg", "image/png", "image/webp", "application/pdf"] } }, select: { id: true } });
-    if (!asset) return reply.code(400).send({ error: "OWNED_READY_PAYMENT_PROOF_REQUIRED" });
-    const order = await prisma.coinBankOrder.create({ data: {
-      agencyId: agency.id, packageId: pack.id, buyerId, evidenceAssetId: asset.id,
-      coinAmount: pack.coinAmount, priceMinor: pack.priceMinor, currency: pack.currency, status: "PROOF_SUBMITTED"
-    }});
-    return reply.code(201).send({ orderId: order.id, status: order.status, coinAmount: order.coinAmount.toString(), priceMinor: order.priceMinor.toString(), currency: order.currency });
+  app.post("/api/v1/agency/coin-bank/orders", async (_req, reply) => {
+    return reply.code(410).send({ error: "CUSTOMER_RECEIPTS_NOT_REQUIRED", use: "/api/v1/agency/coin-bank/stock-requests" });
   });
 
   const coinBankAdmins = new Set((process.env.WALLET_RECONCILIATION_ADMIN_USER_IDS ?? "").split(",").map(value => value.trim()).filter(Boolean));
