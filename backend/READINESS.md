@@ -132,3 +132,12 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 - Join and LiveKit token refresh routes reject a room when any current member has a block relationship with the requester, preventing blocked pairs from continuing into a room through the API.
 - LiveKit token display names now honor the server-side hidden identity flag consistently with the join response.
 - This is server code only; no backend build, database migration, or two-account voice-room integration test has been run. Existing active LiveKit participants are not forcibly disconnected at the instant a block is created; the new checks apply to subsequent joins/token requests.
+
+
+## Hidden identity preference controls (2026-12-16)
+
+- The user's **Gizli Kişi Ayarları** switch is available in the Parıltı & İhtişam Center and is persisted through the authenticated progression API.
+- A user no longer has to leave the voice-room membership to change the preference. The API rejects a change only while the user still occupies a non-host microphone seat; after stepping down to listener status, the user may toggle the setting while remaining in the room.
+- The new room-scoped LiveKit identity is applied when the voice transport obtains a fresh token and reconnects. The current LiveKit participant identity cannot be renamed in-place; automatic in-room reconnect orchestration and device-level validation are still pending.
+- Host accounts are not blocked by the non-host mic-seat guard. Hosts should not assume this changes their already-connected LiveKit identity immediately.
+- No Android/backend build, automated test, or live two-device verification has been run for this change.
