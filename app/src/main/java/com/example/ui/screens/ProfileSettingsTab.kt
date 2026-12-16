@@ -115,6 +115,7 @@ fun ProfileAndSettingsTab(
     onEditProfile: () -> Unit,
     onOpenEmailVerification: () -> Unit,
     onUpdateSettings: (UserSettingsPreferences) -> Unit,
+    onToggleHiddenIdentity: () -> Unit,
     onOpenBiometricCenter: () -> Unit,
     onOpenAgencyHub: () -> Unit,
     onOpenVoiceRooms: () -> Unit,
@@ -574,6 +575,17 @@ fun ProfileAndSettingsTab(
                     checked = settings.hideOnlineStatus,
                     onCheckedChange = { onUpdateSettings(settings.copy(hideOnlineStatus = it)) },
                     testTag = "switch_hide_online"
+                )
+                SettingSwitchRow(
+                    title = "Gizli Kişi modu",
+                    subtitle = if (economy.wealthXp >= 40_000L) {
+                        "Açıkken odada Gizli Kişi görünürsün. Odadan çıkmadan değiştirebilirsin; önce mikrofon koltuğundan in. Yeni kimlik ses bağlantısı yenilenince uygulanır."
+                    } else {
+                        "İhtişam 1 için 40.000 Zenginlik XP gerekir. Açıldığında odadaki diğer üyelere Gizli Kişi görünürsün."
+                    },
+                    checked = economy.invisibleRoomEntry,
+                    onCheckedChange = { onToggleHiddenIdentity() },
+                    testTag = "switch_hidden_identity"
                 )
                 SettingSwitchRow(
                     title = "Görüşmede ekran görüntüsü koruması",
