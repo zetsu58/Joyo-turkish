@@ -291,8 +291,8 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
     return {
       agencyId: membership.agencyId,
       windowStartsAt: startsAt.toISOString(), windowEndsAt: endsAt.toISOString(),
-      eligibleDiamonds90d: diamonds90d.toString(),
-      averageMonthlyDiamonds: (diamonds90d / 3n).toString(),
+      grossGiftDiamonds90d: diamonds90d.toString(),
+      averageGrossMonthlyDiamonds: (diamonds90d / 3n).toString(),
       giftCount: aggregate._count._all,
       feeAmountMinor: null, currency: "TRY", feePolicyVersion: "UNSET",
       note: "Bu performans özeti sunucu kayıtlı hediye elmaslarına dayanır. TRY transfer bedeli, tarafların göreceği yayımlanmış ücret politikası tanımlanmadan hesaplanmaz."
