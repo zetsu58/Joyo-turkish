@@ -923,8 +923,16 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
     const agencies = await prisma.agency.findMany({ where: { status: "ACTIVE" }, include: { parentAgency: { include: { parentAgency: true } } } });
     const results: Array<{ sourceAgencyId: string; beneficiaryAgencyId: string; kind: string; diamonds: string }> = [];
     for (const source of agencies) {
-      const aggregate = await prisma.agencyPeriod.aggregate({ where: { agencyId: source.id, startsAt, endsAt, status: { in: ["APPROVED","PAID","COMPLETED"] } }, _sum: { totalDiamonds: true } });
-      const eligible = aggregate._sum.totalDiamonds ?? 0n;
+      const publisherMemberships = await prisma.agencyMember.findMany({
+        where: { agencyId: source.id, role: "PUBLISHER", status: "ACTIVE" },
+        select: { userId: true }
+      });
+      if (publisherMemberships.length === 0) continue;
+      const giftAggregate = await prisma.roomGift.aggregate({
+        where: { recipientId: { in: publisherMemberships.map(member => member.userId) }, createdAt: { gte: startsAt, lt: endsAt } },
+        _sum: { diamondReward: true }
+      });
+      const eligible = giftAggregate._sum.diamondReward ?? 0n;
       if (eligible <= 0n) continue;
       const upper = source.hierarchyRole === "SUB" ? source.parentAgency : null;
       const management = source.hierarchyRole === "SUB" ? source.parentAgency?.parentAgency : source.hierarchyRole === "UPPER" ? source.parentAgency : null;
