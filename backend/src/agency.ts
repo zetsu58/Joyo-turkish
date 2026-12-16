@@ -414,7 +414,7 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
     const params = z.object({ transferId: z.string().uuid() }).safeParse(req.params);
     const body = z.object({
       action: z.enum(["APPROVE", "REJECT"]),
-      feeAmountMinor: z.string().regex(/^\\d{1,14}$/).optional(),
+      feeAmountMinor: z.string().refine(value => /^[0-9]{1,14}$/.test(value)).optional(),
       note: z.string().trim().max(500).default("")
     }).safeParse(req.body);
     if (!params.success || !body.success) return reply.code(400).send({ error: "INVALID_TRANSFER_REVIEW" });
