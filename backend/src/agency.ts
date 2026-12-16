@@ -754,4 +754,184 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
   });
 
 
+
+  // Hierarchy: MANAGEMENT -> UPPER -> SUB. Rates are basis points and
+  // commissions are settled from approved AgencyPeriod diamond totals.
+  app.post("/api/v1/agency/hierarchy/attach", async (req, reply) => {
+    const actorId = await requireVerifiedUser(req, reply); if (!actorId) return;
+    const body = z.object({ parentAgencyId: z.string().uuid(), childAgencyId: z.string().uuid() }).safeParse(req.body);
+    if (!body.success || body.data.parentAgencyId === body.data.childAgencyId) return reply.code(400).send({ error: "INVALID_HIERARCHY_LINK" });
+    if (!await requireAgencyTransferManager(actorId, body.data.parentAgencyId)) return reply.code(403).send({ error: "PARENT_AGENCY_MANAGER_REQUIRED" });
+    const [parent, child] = await Promise.all([
+      prisma.agency.findFirst({ where: { id: body.data.parentAgencyId, status: "ACTIVE" } }),
+      prisma.agency.findFirst({ where: { id: body.data.childAgencyId, status: "ACTIVE" } })
+    ]);
+    if (!parent || !child) return reply.code(404).send({ error: "AGENCY_NOT_FOUND" });
+    if (parent.hierarchyRole !== "MANAGEMENT" && parent.hierarchyRole !== "UPPER") return reply.code(409).send({ error: "PARENT_MUST_BE_MANAGEMENT_OR_UPPER" });
+    if (child.parentAgencyId || child.hierarchyRole !== "INDEPENDENT") return reply.code(409).send({ error: "CHILD_ALREADY_IN_NETWORK" });
+    if (await prisma.agency.count({ where: { parentAgencyId: child.id, status: "ACTIVE" } })) return reply.code(409).send({ error: "CHILD_HAS_SUB_AGENCIES" });
+    const childRole = parent.hierarchyRole === "MANAGEMENT" ? "UPPER" : "SUB";
+    const updated = await prisma.agency.update({
+      where: { id: child.id },
+      data: { parentAgencyId: parent.id, hierarchyRole: childRole, hierarchyEffectiveAt: new Date() }
+    });
+    return { linked: true, parentAgencyId: parent.id, childAgencyId: updated.id, hierarchyRole: updated.hierarchyRole };
+  });
+
+  app.get("/api/v1/agency/hierarchy", async (req, reply) => {
+    const actorId = await requireVerifiedUser(req, reply); if (!actorId) return;
+    const query = z.object({ agencyId: z.string().uuid() }).safeParse(req.query);
+    if (!query.success) return reply.code(400).send({ error: "AGENCY_ID_REQUIRED" });
+    const allowed = await requireAgencyTransferManager(actorId, query.data.agencyId);
+    const membership = await prisma.agencyMember.findFirst({ where: { agencyId: query.data.agencyId, userId: actorId, status: "ACTIVE" }, select: { id: true } });
+    if (!allowed && !membership) return reply.code(403).send({ error: "AGENCY_ACCESS_REQUIRED" });
+    const root = await prisma.agency.findUnique({ where: { id: query.data.agencyId }, include: { parentAgency: true, childAgencies: { where: { status: "ACTIVE" }, orderBy: { name: "asc" } } } });
+    if (!root) return reply.code(404).send({ error: "AGENCY_NOT_FOUND" });
+    return {
+      agency: { id: root.id, name: root.name, role: root.hierarchyRole, parentAgencyId: root.parentAgencyId },
+      parent: root.parentAgency ? { id: root.parentAgency.id, name: root.parentAgency.name, role: root.parentAgency.hierarchyRole } : null,
+      children: root.childAgencies.map(row => ({ id: row.id, name: row.name, role: row.hierarchyRole, starLevel: row.starLevel }))
+    };
+  });
+
+  app.post("/api/v1/agency/coin-bank/deliver", { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } }, async (req, reply) => {
+    const actorId = await requireVerifiedUser(req, reply); if (!actorId) return;
+    const body = z.object({
+      agencyId: z.string().uuid(), deliveryType: z.enum(["COIN", "DIAMOND"]),
+      recipientMode: z.enum(["SELF", "OTHER"]), recipientJoyoId: z.string().trim().min(3).max(64).optional(),
+      sourceCoins: z.string().regex(/^[1-9][0-9]{0,14}$/), idempotencyKey: z.string().min(8).max(128)
+    }).safeParse(req.body);
+    if (!body.success || (body.data.recipientMode === "OTHER" && !body.data.recipientJoyoId) || (body.data.recipientMode === "SELF" && body.data.recipientJoyoId)) return reply.code(400).send({ error: "INVALID_COIN_BANK_DELIVERY" });
+    const manager = await requireAgencyTransferManager(actorId, body.data.agencyId);
+    const dealer = manager ? null : await prisma.agencyDealerAccount.findFirst({ where: { agencyId: body.data.agencyId, dealerUserId: actorId, status: "ACTIVE", agency: { status: "ACTIVE", starLevel: { in: ["A", "S"] } } } });
+    if (!manager && !dealer) return reply.code(403).send({ error: "AGENCY_MANAGER_OR_ACTIVE_DEALER_REQUIRED" });
+    const recipient = body.data.recipientMode === "SELF"
+      ? { id: actorId }
+      : await prisma.user.findFirst({ where: { status: "ACTIVE", profile: { is: { username: body.data.recipientJoyoId } } }, select: { id: true } });
+    if (!recipient) return reply.code(404).send({ error: "RECIPIENT_JOYO_ID_NOT_FOUND" });
+    if (body.data.recipientMode === "OTHER") {
+      const publisher = await prisma.agencyMember.findFirst({ where: { agencyId: body.data.agencyId, userId: recipient.id, role: "PUBLISHER", status: "ACTIVE" }, select: { id: true } });
+      if (!publisher) return reply.code(403).send({ error: "RECIPIENT_MUST_BE_ACTIVE_AGENCY_PUBLISHER" });
+    }
+    const sourceCoins = BigInt(body.data.sourceCoins);
+    try {
+      const result = await prisma.$transaction(async tx => {
+        const duplicate = await tx.agencyCoinBankDelivery.findUnique({ where: { idempotencyKey: body.data.idempotencyKey } });
+        if (duplicate) {
+          if (duplicate.agencyId !== body.data.agencyId || duplicate.senderUserId !== actorId || duplicate.recipientUserId !== recipient.id || duplicate.sourceCoins !== sourceCoins || duplicate.deliveryType !== body.data.deliveryType) throw new Error("IDEMPOTENCY_KEY_REUSED");
+          return { duplicate: true, deliveryId: duplicate.id, creditedCoins: duplicate.creditedCoins.toString(), creditedDiamonds: duplicate.creditedDiamonds.toString() };
+        }
+        const inventory = await tx.agencyCoinInventory.findUnique({ where: { agencyId: body.data.agencyId } });
+        if (!inventory || inventory.balance < sourceCoins) throw new Error("INSUFFICIENT_AGENCY_COIN_STOCK");
+        const creditedCoins = body.data.deliveryType === "COIN" ? sourceCoins : 0n;
+        const conversionRateBps = body.data.deliveryType === "DIAMOND" ? inventory.diamondConversionBps : 0;
+        const creditedDiamonds = body.data.deliveryType === "DIAMOND" ? sourceCoins * BigInt(conversionRateBps) / 10000n : 0n;
+        if (body.data.deliveryType === "DIAMOND" && (conversionRateBps < 1 || conversionRateBps > 10000 || creditedDiamonds < 1n)) throw new Error("INVALID_DIAMOND_CONVERSION_POLICY");
+        await tx.agencyCoinInventory.update({ where: { agencyId: body.data.agencyId }, data: { balance: { decrement: sourceCoins } } });
+        const wallet = await tx.walletAccount.upsert({ where: { userId: recipient.id }, create: { userId: recipient.id }, update: {} });
+        const updated = await tx.walletAccount.update({ where: { userId: recipient.id }, data: body.data.deliveryType === "COIN" ? { coinBalance: { increment: creditedCoins } } : { diamondBalance: { increment: creditedDiamonds } } });
+        const delivery = await tx.agencyCoinBankDelivery.create({ data: {
+          agencyId: body.data.agencyId, senderUserId: actorId, recipientUserId: recipient.id,
+          deliveryType: body.data.deliveryType, sourceCoins, creditedCoins, creditedDiamonds, conversionRateBps,
+          idempotencyKey: body.data.idempotencyKey
+        }});
+        await tx.walletLedgerEntry.create({ data: {
+          userId: recipient.id, type: body.data.deliveryType === "COIN" ? "AGENCY_BANK_COIN" : "AGENCY_BANK_DIAMOND",
+          category: "PURCHASE", status: "COMPLETED", amountCoins: creditedCoins, amountDiamonds: creditedDiamonds,
+          coinBalanceAfter: updated.coinBalance, diamondBalanceAfter: updated.diamondBalance,
+          description: body.data.deliveryType === "COIN" ? "Ajans Coin Bank coin gönderimi" : "Ajans Coin Bank elmas bozumu",
+          referenceCode: delivery.id
+        }});
+        return { duplicate: false, deliveryId: delivery.id, recipientUserId: recipient.id, sourceCoins: sourceCoins.toString(), creditedCoins: creditedCoins.toString(), creditedDiamonds: creditedDiamonds.toString(), conversionRateBps };
+      }, { isolationLevel: "Serializable" });
+      return result;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (["IDEMPOTENCY_KEY_REUSED","INSUFFICIENT_AGENCY_COIN_STOCK","INVALID_DIAMOND_CONVERSION_POLICY"].includes(message)) return reply.code(409).send({ error: message });
+      req.log.error({ err: error }, "agency coin bank delivery failed");
+      return reply.code(409).send({ error: "COIN_BANK_DELIVERY_CONFLICT" });
+    }
+  });
+
+  const hierarchyAdmins = new Set((process.env.WALLET_RECONCILIATION_ADMIN_USER_IDS ?? "").split(",").map(value => value.trim()).filter(Boolean));
+  app.post("/api/v1/admin/agency/hierarchy/policy", async (req, reply) => {
+    const adminId = await requireVerifiedUser(req, reply); if (!adminId) return;
+    if (!hierarchyAdmins.has(adminId)) return reply.code(403).send({ error: "ADMIN_ACCESS_REQUIRED" });
+    const body = z.object({
+      agencyId: z.string().uuid(), hierarchyRole: z.enum(["MANAGEMENT","UPPER","INDEPENDENT"]),
+      managementCommissionBps: z.number().int().min(600).max(700),
+      upperAgencyCommissionBps: z.number().int().min(100).max(200),
+      promotionMonthlyDiamondQuota: z.string().regex(/^(0|[1-9][0-9]{0,14})$/),
+      promotionMinActivePublishers: z.number().int().min(0).max(10000),
+      diamondConversionBps: z.number().int().min(1).max(10000)
+    }).safeParse(req.body);
+    if (!body.success) return reply.code(400).send({ error: "INVALID_HIERARCHY_POLICY" });
+    const agency = await prisma.agency.findUnique({ where: { id: body.data.agencyId } });
+    if (!agency) return reply.code(404).send({ error: "AGENCY_NOT_FOUND" });
+    const [updated] = await prisma.$transaction([
+      prisma.agency.update({ where: { id: agency.id }, data: {
+        hierarchyRole: body.data.hierarchyRole, managementCommissionBps: body.data.managementCommissionBps,
+        upperAgencyCommissionBps: body.data.upperAgencyCommissionBps,
+        promotionMonthlyDiamondQuota: BigInt(body.data.promotionMonthlyDiamondQuota),
+        promotionMinActivePublishers: body.data.promotionMinActivePublishers
+      }}),
+      prisma.agencyCoinInventory.upsert({ where: { agencyId: agency.id }, create: { agencyId: agency.id, diamondConversionBps: body.data.diamondConversionBps }, update: { diamondConversionBps: body.data.diamondConversionBps } })
+    ]);
+    return { updated: true, agencyId: updated.id, hierarchyRole: updated.hierarchyRole, managementCommissionBps: updated.managementCommissionBps, upperAgencyCommissionBps: updated.upperAgencyCommissionBps, diamondConversionBps: body.data.diamondConversionBps };
+  });
+
+  app.post("/api/v1/admin/agency/hierarchy/settle-period", async (req, reply) => {
+    const adminId = await requireVerifiedUser(req, reply); if (!adminId) return;
+    if (!hierarchyAdmins.has(adminId)) return reply.code(403).send({ error: "ADMIN_ACCESS_REQUIRED" });
+    const body = z.object({ periodKey: z.string().regex(/^20[0-9]{2}-(0[1-9]|1[0-2])$/) }).safeParse(req.body);
+    if (!body.success) return reply.code(400).send({ error: "INVALID_PERIOD_KEY" });
+    const [year, month] = body.data.periodKey.split("-").map(Number);
+    const startsAt = new Date(Date.UTC(year, month - 1, 1));
+    const endsAt = new Date(Date.UTC(year, month, 1));
+    if (endsAt.getTime() > Date.now()) return reply.code(400).send({ error: "PERIOD_NOT_CLOSED" });
+    const agencies = await prisma.agency.findMany({ where: { status: "ACTIVE" }, include: { parentAgency: { include: { parentAgency: true } } } });
+    const results: Array<{ sourceAgencyId: string; beneficiaryAgencyId: string; kind: string; diamonds: string }> = [];
+    for (const source of agencies) {
+      const aggregate = await prisma.agencyPeriod.aggregate({ where: { agencyId: source.id, startsAt: { gte: startsAt }, endsAt: { lte: endsAt }, status: { in: ["APPROVED","PAID","COMPLETED"] } }, _sum: { totalDiamonds: true } });
+      const eligible = aggregate._sum.totalDiamonds ?? 0n;
+      if (eligible <= 0n) continue;
+      const upper = source.hierarchyRole === "SUB" ? source.parentAgency : null;
+      const management = source.hierarchyRole === "SUB" ? source.parentAgency?.parentAgency : source.hierarchyRole === "UPPER" ? source.parentAgency : null;
+      const payouts = [
+        ...(upper ? [{ beneficiary: upper, kind: "UPPER", rate: upper.upperAgencyCommissionBps }] : []),
+        ...(management ? [{ beneficiary: management, kind: "MANAGEMENT", rate: management.managementCommissionBps }] : [])
+      ];
+      for (const payout of payouts) {
+        if (!payout.beneficiary || payout.beneficiary.status !== "ACTIVE") continue;
+        const commissionDiamonds = eligible * BigInt(payout.rate) / 10000n;
+        if (commissionDiamonds <= 0n) continue;
+        const created = await prisma.$transaction(async tx => {
+          const existing = await tx.agencyNetworkCommission.findUnique({ where: { periodKey_sourceAgencyId_beneficiaryAgencyId_commissionKind: { periodKey: body.data.periodKey, sourceAgencyId: source.id, beneficiaryAgencyId: payout.beneficiary.id, commissionKind: payout.kind } } });
+          if (existing) return false;
+          const commission = await tx.agencyNetworkCommission.create({ data: {
+            periodKey: body.data.periodKey, sourceAgencyId: source.id, beneficiaryAgencyId: payout.beneficiary.id,
+            commissionKind: payout.kind, eligibleDiamonds: eligible, rateBps: payout.rate, commissionDiamonds
+          }});
+          const wallet = await tx.walletAccount.upsert({ where: { userId: payout.beneficiary.ownerId }, create: { userId: payout.beneficiary.ownerId }, update: {} });
+          const updated = await tx.walletAccount.update({ where: { userId: payout.beneficiary.ownerId }, data: { diamondBalance: { increment: commissionDiamonds } } });
+          await tx.walletLedgerEntry.create({ data: {
+            userId: payout.beneficiary.ownerId, type: "AGENCY_NETWORK_COMMISSION", category: "BONUS", status: "COMPLETED",
+            amountCoins: 0n, amountDiamonds: commissionDiamonds, coinBalanceAfter: updated.coinBalance,
+            diamondBalanceAfter: updated.diamondBalance, description: payout.kind === "MANAGEMENT" ? "Yönetim ajansı komisyonu" : "Üst ajans komisyonu",
+            referenceCode: commission.id
+          }});
+          return true;
+        }, { isolationLevel: "Serializable" });
+        if (created) results.push({ sourceAgencyId: source.id, beneficiaryAgencyId: payout.beneficiary.id, kind: payout.kind, diamonds: commissionDiamonds.toString() });
+      }
+      if (source.hierarchyRole === "SUB" && source.parentAgency) {
+        const publisherCount = await prisma.agencyMember.count({ where: { agencyId: source.id, role: "PUBLISHER", status: "ACTIVE" } });
+        if (source.promotionMonthlyDiamondQuota > 0n && eligible >= source.promotionMonthlyDiamondQuota && publisherCount >= source.promotionMinActivePublishers) {
+          await prisma.agency.update({ where: { id: source.id }, data: { parentAgencyId: null, hierarchyRole: "UPPER", hierarchyEffectiveAt: endsAt } });
+        }
+      }
+    }
+    return { periodKey: body.data.periodKey, processed: results.length, commissions: results, note: "Komisyonlar onaylı AgencyPeriod kayıtlarından bir kez hesaplandı. Terfi bir sonraki dönemden itibaren bağımsız üst ajans olarak uygulanır." };
+  });
+
 }
