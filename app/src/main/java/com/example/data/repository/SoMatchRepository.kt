@@ -624,7 +624,7 @@ class SoMatchRepository(
             if (!updateResponse.isSuccessful) {
                 val message = when (updateResponse.code()) {
                     403 -> "Gizli Kimlik Modu için İhtişam 1 (40.000 Zenginlik XP) gerekiyor."
-                    409 -> "Gizli Kimlik ayarını değiştirmek için önce tüm sesli odalardan ayrıl."
+                    409 -> "Gizli Kimlik ayarını değiştirmek için önce mikrofon koltuğundan in. Odada kalabilirsin."
                     else -> "Gizli Kimlik ayarı kaydedilemedi (${updateResponse.code()})."
                 }
                 throw IllegalStateException(message)
