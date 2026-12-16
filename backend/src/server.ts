@@ -137,6 +137,7 @@ app.post("/api/v1/auth/google",async(req,reply)=>{
 app.post("/api/v1/auth/refresh",async(req,reply)=>{
   const p=z.object({refreshToken:z.string().min(40),deviceId:device}).safeParse(req.body);
   if(!p.success) return reply.code(400).send({error:"INVALID_INPUT"});
+  if (await isDeviceBanned(p.data.deviceId)) return reply.code(403).send({ error: "DEVICE_BANNED" });
   const old=await prisma.refreshSession.findUnique({where:{tokenHash:hash(p.data.refreshToken)}});
   if(!old || old.deviceId!==p.data.deviceId || old.revokedAt || old.expiresAt<=new Date()) return reply.code(401).send({error:"INVALID_REFRESH_TOKEN"});
   const user=await prisma.user.findUnique({where:{id:old.userId}});
