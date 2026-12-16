@@ -599,4 +599,174 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
   });
 
 
+  // Agency wholesale coin stock: agency manager requests inventory and attaches
+  // proof of payment. Customers do not upload receipts for dealer transfers.
+  app.get("/api/v1/agency/coin-bank/inventory", async (req, reply) => {
+    const userId = await requireVerifiedUser(req, reply); if (!userId) return;
+    const query = z.object({ agencyId: z.string().uuid() }).safeParse(req.query);
+    if (!query.success) return reply.code(400).send({ error: "AGENCY_ID_REQUIRED" });
+    const manager = await requireAgencyTransferManager(userId, query.data.agencyId);
+    if (!manager) return reply.code(403).send({ error: "AGENCY_MANAGER_REQUIRED" });
+    const inventory = await prisma.agencyCoinInventory.findUnique({ where: { agencyId: query.data.agencyId } });
+    return { agencyId: query.data.agencyId, availableCoins: (inventory?.balance ?? 0n).toString() };
+  });
+
+  app.post("/api/v1/agency/coin-bank/stock-requests", async (req, reply) => {
+    const userId = await requireVerifiedUser(req, reply); if (!userId) return;
+    const body = z.object({
+      agencyId: z.string().uuid(), coinAmount: z.string().regex(/^[1-9][0-9]{0,14}$/),
+      priceMinor: z.string().regex(/^[1-9][0-9]{0,14}$/), evidenceAssetId: z.string().uuid()
+    }).safeParse(req.body);
+    if (!body.success) return reply.code(400).send({ error: "INVALID_STOCK_REQUEST" });
+    if (!await requireAgencyTransferManager(userId, body.data.agencyId)) return reply.code(403).send({ error: "AGENCY_MANAGER_REQUIRED" });
+    const agency = await prisma.agency.findFirst({ where: { id: body.data.agencyId, status: "ACTIVE", starLevel: { in: ["A", "S"] } }, select: { id: true } });
+    if (!agency) return reply.code(403).send({ error: "A_OR_S_STAR_REQUIRED" });
+    const asset = await prisma.mediaAsset.findFirst({ where: { id: body.data.evidenceAssetId, userId, status: "READY", mimeType: { in: ["image/jpeg", "image/png", "image/webp", "application/pdf"] } }, select: { id: true } });
+    if (!asset) return reply.code(400).send({ error: "OWNED_READY_PAYMENT_PROOF_REQUIRED" });
+    const request = await prisma.agencyCoinStockRequest.create({ data: {
+      agencyId: agency.id, requestedByUserId: userId, evidenceAssetId: asset.id,
+      coinAmount: BigInt(body.data.coinAmount), priceMinor: BigInt(body.data.priceMinor), status: "PROOF_SUBMITTED"
+    }});
+    return reply.code(201).send({ requestId: request.id, status: request.status, coinAmount: request.coinAmount.toString(), priceMinor: request.priceMinor.toString() });
+  });
+
+  app.post("/api/v1/agency/dealers", async (req, reply) => {
+    const actorId = await requireVerifiedUser(req, reply); if (!actorId) return;
+    const body = z.object({ agencyId: z.string().uuid(), dealerUserId: z.string().uuid(), dailyLimit: z.string().regex(/^[1-9][0-9]{0,14}$/).default("1000000") }).safeParse(req.body);
+    if (!body.success) return reply.code(400).send({ error: "INVALID_DEALER_ACCOUNT" });
+    if (!await requireAgencyTransferManager(actorId, body.data.agencyId)) return reply.code(403).send({ error: "AGENCY_MANAGER_REQUIRED" });
+    const member = await prisma.agencyMember.findFirst({ where: { agencyId: body.data.agencyId, userId: body.data.dealerUserId, status: "ACTIVE" }, select: { id: true } });
+    if (!member) return reply.code(400).send({ error: "DEALER_MUST_BE_ACTIVE_AGENCY_MEMBER" });
+    const account = await prisma.agencyDealerAccount.upsert({
+      where: { agencyId_dealerUserId: { agencyId: body.data.agencyId, dealerUserId: body.data.dealerUserId } },
+      create: { agencyId: body.data.agencyId, dealerUserId: body.data.dealerUserId, createdByUserId: actorId, dailyLimit: BigInt(body.data.dailyLimit) },
+      update: { status: "ACTIVE", dailyLimit: BigInt(body.data.dailyLimit) }
+    });
+    return { dealerAccountId: account.id, dealerUserId: account.dealerUserId, status: account.status, dailyLimit: account.dailyLimit.toString() };
+  });
+
+  app.get("/api/v1/agency/dealers", async (req, reply) => {
+    const actorId = await requireVerifiedUser(req, reply); if (!actorId) return;
+    const query = z.object({ agencyId: z.string().uuid() }).safeParse(req.query);
+    if (!query.success) return reply.code(400).send({ error: "AGENCY_ID_REQUIRED" });
+    if (!await requireAgencyTransferManager(actorId, query.data.agencyId)) return reply.code(403).send({ error: "AGENCY_MANAGER_REQUIRED" });
+    const rows = await prisma.agencyDealerAccount.findMany({
+      where: { agencyId: query.data.agencyId }, orderBy: { createdAt: "desc" },
+      include: { dealer: { select: { id: true, profile: { select: { username: true } } } } }
+    });
+    return rows.map(row => ({ id: row.id, dealerUserId: row.dealerUserId, joyoId: row.dealer.profile?.username ?? row.dealerUserId, status: row.status, dailyLimit: row.dailyLimit.toString() }));
+  });
+
+  app.post("/api/v1/agency/dealers/:dealerAccountId/status", async (req, reply) => {
+    const actorId = await requireVerifiedUser(req, reply); if (!actorId) return;
+    const params = z.object({ dealerAccountId: z.string().uuid() }).safeParse(req.params);
+    const body = z.object({ active: z.boolean() }).safeParse(req.body);
+    if (!params.success || !body.success) return reply.code(400).send({ error: "INVALID_DEALER_STATUS" });
+    const account = await prisma.agencyDealerAccount.findUnique({ where: { id: params.data.dealerAccountId } });
+    if (!account) return reply.code(404).send({ error: "DEALER_NOT_FOUND" });
+    if (!await requireAgencyTransferManager(actorId, account.agencyId)) return reply.code(403).send({ error: "AGENCY_MANAGER_REQUIRED" });
+    await prisma.agencyDealerAccount.update({ where: { id: account.id }, data: { status: body.data.active ? "ACTIVE" : "SUSPENDED" } });
+    return { updated: true, active: body.data.active };
+  });
+
+  app.post("/api/v1/agency/dealers/:dealerAccountId/transfers", { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } }, async (req, reply) => {
+    const dealerUserId = await requireVerifiedUser(req, reply); if (!dealerUserId) return;
+    const params = z.object({ dealerAccountId: z.string().uuid() }).safeParse(req.params);
+    const body = z.object({
+      customerId: z.string().trim().min(3).max(64),
+      coinAmount: z.string().regex(/^[1-9][0-9]{0,14}$/),
+      idempotencyKey: z.string().min(8).max(128)
+    }).safeParse(req.body);
+    if (!params.success || !body.success) return reply.code(400).send({ error: "INVALID_DEALER_TRANSFER" });
+    const account = await prisma.agencyDealerAccount.findFirst({
+      where: { id: params.data.dealerAccountId, dealerUserId, status: "ACTIVE", agency: { status: "ACTIVE", starLevel: { in: ["A", "S"] } } }
+    });
+    if (!account) return reply.code(403).send({ error: "ACTIVE_DEALER_ACCOUNT_REQUIRED" });
+    const customer = await prisma.user.findFirst({
+      where: { status: "ACTIVE", OR: [
+        { id: body.data.customerId },
+        { profile: { is: { username: body.data.customerId } } }
+      ] }, select: { id: true }
+    });
+    if (!customer) return reply.code(404).send({ error: "CUSTOMER_JOYO_ID_NOT_FOUND" });
+    if (customer.id === dealerUserId) return reply.code(400).send({ error: "SELF_TRANSFER_NOT_ALLOWED" });
+    const amount = BigInt(body.data.coinAmount);
+    try {
+      const result = await prisma.$transaction(async tx => {
+        const duplicate = await tx.agencyDealerCoinTransfer.findUnique({ where: { idempotencyKey: body.data.idempotencyKey } });
+        if (duplicate) {
+          if (duplicate.dealerUserId !== dealerUserId || duplicate.customerUserId !== customer.id || duplicate.coinAmount !== amount) throw new Error("IDEMPOTENCY_KEY_REUSED");
+          return { duplicate: true, transferId: duplicate.id };
+        }
+        const dayStart = new Date(); dayStart.setHours(0,0,0,0);
+        const daily = await tx.agencyDealerCoinTransfer.aggregate({
+          where: { dealerAccountId: account.id, createdAt: { gte: dayStart } }, _sum: { coinAmount: true }
+        });
+        if ((daily._sum.coinAmount ?? 0n) + amount > account.dailyLimit) throw new Error("DEALER_DAILY_LIMIT_EXCEEDED");
+        const inventory = await tx.agencyCoinInventory.findUnique({ where: { agencyId: account.agencyId } });
+        if (!inventory || inventory.balance < amount) throw new Error("INSUFFICIENT_AGENCY_COIN_STOCK");
+        await tx.agencyCoinInventory.update({ where: { agencyId: account.agencyId }, data: { balance: { decrement: amount } } });
+        const wallet = await tx.walletAccount.upsert({ where: { userId: customer.id }, create: { userId: customer.id }, update: {} });
+        const updated = await tx.walletAccount.update({ where: { userId: customer.id }, data: { coinBalance: { increment: amount } } });
+        const transfer = await tx.agencyDealerCoinTransfer.create({ data: {
+          agencyId: account.agencyId, dealerAccountId: account.id, dealerUserId,
+          customerUserId: customer.id, coinAmount: amount, idempotencyKey: body.data.idempotencyKey
+        }});
+        await tx.walletLedgerEntry.create({ data: {
+          userId: customer.id, type: "AGENCY_DEALER_COIN_CREDIT", category: "PURCHASE", status: "COMPLETED",
+          amountCoins: amount, amountDiamonds: 0n, coinBalanceAfter: updated.coinBalance,
+          diamondBalanceAfter: updated.diamondBalance, description: "Yetkili ajans bayisinden coin transferi",
+          referenceCode: transfer.id
+        }});
+        return { duplicate: false, transferId: transfer.id, coinBalance: updated.coinBalance.toString() };
+      }, { isolationLevel: "Serializable" });
+      return reply.code(200).send(result);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (message === "IDEMPOTENCY_KEY_REUSED" || message === "DEALER_DAILY_LIMIT_EXCEEDED" || message === "INSUFFICIENT_AGENCY_COIN_STOCK") return reply.code(409).send({ error: message });
+      req.log.error({ err: error }, "agency dealer coin transfer failed");
+      return reply.code(409).send({ error: "DEALER_TRANSFER_CONFLICT" });
+    }
+  });
+
+  const stockAdmins = new Set((process.env.WALLET_RECONCILIATION_ADMIN_USER_IDS ?? "").split(",").map(value => value.trim()).filter(Boolean));
+  app.get("/api/v1/admin/agency/coin-bank/stock-requests", async (req, reply) => {
+    const adminId = await requireVerifiedUser(req, reply); if (!adminId) return;
+    if (!stockAdmins.has(adminId)) return reply.code(403).send({ error: "ADMIN_ACCESS_REQUIRED" });
+    const rows = await prisma.agencyCoinStockRequest.findMany({ where: { status: "PROOF_SUBMITTED" }, orderBy: { createdAt: "asc" }, take: 100 });
+    return rows.map(row => ({ id: row.id, agencyId: row.agencyId, requestedByUserId: row.requestedByUserId, evidenceAssetId: row.evidenceAssetId, coinAmount: row.coinAmount.toString(), priceMinor: row.priceMinor.toString(), currency: row.currency, createdAt: row.createdAt.toISOString() }));
+  });
+
+  app.post("/api/v1/admin/agency/coin-bank/stock-requests/:requestId/review", async (req, reply) => {
+    const adminId = await requireVerifiedUser(req, reply); if (!adminId) return;
+    if (!stockAdmins.has(adminId)) return reply.code(403).send({ error: "ADMIN_ACCESS_REQUIRED" });
+    const params = z.object({ requestId: z.string().uuid() }).safeParse(req.params);
+    const body = z.object({ action: z.enum(["APPROVE", "REJECT"]), note: z.string().trim().max(500).default("") }).safeParse(req.body);
+    if (!params.success || !body.success) return reply.code(400).send({ error: "INVALID_STOCK_REVIEW" });
+    try {
+      await prisma.$transaction(async tx => {
+        const request = await tx.agencyCoinStockRequest.findUnique({ where: { id: params.data.requestId } });
+        if (!request || request.status !== "PROOF_SUBMITTED") throw new Error("STOCK_REQUEST_NOT_REVIEWABLE");
+        if (body.data.action === "APPROVE") {
+          await tx.agencyCoinInventory.upsert({
+            where: { agencyId: request.agencyId },
+            create: { agencyId: request.agencyId, balance: request.coinAmount },
+            update: { balance: { increment: request.coinAmount } }
+          });
+        }
+        await tx.agencyCoinStockRequest.update({ where: { id: request.id }, data: {
+          status: body.data.action === "APPROVE" ? "APPROVED" : "REJECTED",
+          reviewedByUserId: adminId, reviewedAt: new Date(), reviewNote: body.data.note
+        }});
+      }, { isolationLevel: "Serializable" });
+      return { reviewed: true, status: body.data.action === "APPROVE" ? "APPROVED" : "REJECTED" };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (message === "STOCK_REQUEST_NOT_REVIEWABLE") return reply.code(409).send({ error: message });
+      req.log.error({ err: error }, "agency coin stock review failed");
+      return reply.code(409).send({ error: "STOCK_REVIEW_CONFLICT" });
+    }
+  });
+
+
 }
