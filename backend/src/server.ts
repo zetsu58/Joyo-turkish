@@ -26,6 +26,18 @@ const app = Fastify({
 });
 const accessKey = new TextEncoder().encode(config.JWT_ACCESS_SECRET);
 const hash = (v: string) => createHash("sha256").update(v).digest("hex");
+const deviceFingerprint = (deviceId: string) => hash(config.JWT_ACCESS_SECRET + ":joyo-device:" + deviceId);
+async function isDeviceBanned(deviceId: string) {
+  const record = await prisma.deviceBan.findUnique({ where: { deviceIdHash: deviceFingerprint(deviceId) } });
+  return Boolean(record && (!record.expiresAt || record.expiresAt > new Date()));
+}
+async function recordBannedDevice(deviceId: string, reason: string) {
+  await prisma.deviceBan.upsert({
+    where: { deviceIdHash: deviceFingerprint(deviceId) },
+    create: { deviceIdHash: deviceFingerprint(deviceId), reason: reason.slice(0, 300) },
+    update: { reason: reason.slice(0, 300), expiresAt: null }
+  });
+}
 const code = () => String(randomBytes(4).readUInt32BE(0) % 1_000_000).padStart(6,"0");
 const adult = (date: Date) => { const d = new Date(); d.setFullYear(d.getFullYear()-18); return date <= d; };
 async function accessToken(userId: string, sessionId: string) {
@@ -64,6 +76,7 @@ app.post("/api/v1/auth/register", { config: { rateLimit: { max: 5, timeWindow: "
   const parsed=register.safeParse(req.body);
   if(!parsed.success) return reply.code(400).send({error:"INVALID_INPUT",details:parsed.error.flatten()});
   const b=parsed.data, birth=new Date(`${b.birthDateIso}T00:00:00.000Z`), email=b.email.toLowerCase();
+  if (await isDeviceBanned(b.deviceId)) return reply.code(403).send({ error: "DEVICE_BANNED" });
   if(!adult(birth)) return reply.code(403).send({error:"AGE_RESTRICTED",message:"Joyo yalnızca 18 yaş ve üzeri kullanıcılar içindir."});
   try {
     const user=await prisma.user.create({data:{email,passwordHash:await argon2.hash(b.password,{type:argon2.argon2id}),birthDate:birth,kvkkAcceptedAt:new Date(),profile:{create:{country:"TR"}}}});
@@ -80,9 +93,14 @@ app.post("/api/v1/auth/register", { config: { rateLimit: { max: 5, timeWindow: "
 
 app.post("/api/v1/auth/login", { config: { rateLimit: { max: 10, timeWindow: "15 minutes" } } }, async(req,reply)=>{
   const p=login.safeParse(req.body); if(!p.success) return reply.code(400).send({error:"INVALID_INPUT"});
-  let u=await prisma.user.findUnique({where:{email:p.data.email.toLowerCase()}}); const b=p.data;
+  const b=p.data;
+  if (await isDeviceBanned(b.deviceId)) return reply.code(403).send({ error: "DEVICE_BANNED" });
+  let u=await prisma.user.findUnique({where:{email:p.data.email.toLowerCase()}});
   if(!u?.passwordHash || !(await argon2.verify(u.passwordHash,b.password))) return reply.code(401).send({error:"INVALID_CREDENTIALS"});
-  if(u.status==="BANNED") return reply.code(403).send({error:"ACCOUNT_UNAVAILABLE"});
+  if(u.status==="BANNED") {
+    await recordBannedDevice(b.deviceId, "Cihazla ilişkili hesap kalıcı olarak yasaklandı");
+    return reply.code(403).send({error:"ACCOUNT_UNAVAILABLE"});
+  }
   const deletionExpired = u.status==="PENDING_DELETION" && (!u.deletionRequestedAt || u.deletionRequestedAt.getTime() <= Date.now() - 30*24*60*60*1000);
   if(deletionExpired) return reply.code(403).send({error:"ACCOUNT_UNAVAILABLE"});
   if(u.status==="FROZEN" || u.status==="PENDING_DELETION") u=await prisma.user.update({where:{id:u.id},data:{status:"ACTIVE",deletionRequestedAt:null,lastSeenAt:new Date()}});
@@ -93,6 +111,7 @@ app.post("/api/v1/auth/login", { config: { rateLimit: { max: 10, timeWindow: "15
 app.post("/api/v1/auth/google",async(req,reply)=>{
   const p=z.object({idToken:z.string().min(20),birthDateIso:z.string().date().optional(),kvkkAccepted:z.boolean().default(false),deviceId:device}).safeParse(req.body);
   if(!p.success) return reply.code(400).send({error:"INVALID_INPUT"});
+  if (await isDeviceBanned(p.data.deviceId)) return reply.code(403).send({ error: "DEVICE_BANNED" });
   if(!config.GOOGLE_WEB_CLIENT_ID) return reply.code(503).send({error:"GOOGLE_SIGN_IN_NOT_CONFIGURED"});
   let claims;
   try { const ticket=await new OAuth2Client(config.GOOGLE_WEB_CLIENT_ID).verifyIdToken({idToken:p.data.idToken,audience:config.GOOGLE_WEB_CLIENT_ID}); claims=ticket.getPayload(); }
@@ -105,7 +124,10 @@ app.post("/api/v1/auth/google",async(req,reply)=>{
     if(!adult(birth)) return reply.code(403).send({error:"AGE_RESTRICTED"});
     user=await prisma.user.create({data:{email:claims.email.toLowerCase(),googleSubject:claims.sub,birthDate:birth,kvkkAcceptedAt:new Date(),emailVerifiedAt:new Date(),profile:{create:{country:"TR"}}}});
   } else if(!user.googleSubject) user=await prisma.user.update({where:{id:user.id},data:{googleSubject:claims.sub,emailVerifiedAt:user.emailVerifiedAt??new Date()}});
-  if(user.status==="BANNED") return reply.code(403).send({error:"ACCOUNT_UNAVAILABLE"});
+  if(user.status==="BANNED") {
+    await recordBannedDevice(p.data.deviceId, "Cihazla ilişkili hesap kalıcı olarak yasaklandı");
+    return reply.code(403).send({error:"ACCOUNT_UNAVAILABLE"});
+  }
   const deletionExpired = user.status==="PENDING_DELETION" && (!user.deletionRequestedAt || user.deletionRequestedAt.getTime() <= Date.now() - 30*24*60*60*1000);
   if(deletionExpired) return reply.code(403).send({error:"ACCOUNT_UNAVAILABLE"});
   if(user.status==="FROZEN" || user.status==="PENDING_DELETION") user=await prisma.user.update({where:{id:user.id},data:{status:"ACTIVE",deletionRequestedAt:null,lastSeenAt:new Date()}});
@@ -187,6 +209,10 @@ async function authenticatedUser(req: any, reply: any, allowUnverified = false):
     ]);
     if(!user || !activeSession || user.status!=="ACTIVE") {
       reply.code(403).send({error:"ACCOUNT_UNAVAILABLE"});
+      return null;
+    }
+    if (await isDeviceBanned(activeSession.deviceId)) {
+      reply.code(403).send({ error: "DEVICE_BANNED" });
       return null;
     }
     if (!allowUnverified && !user.emailVerifiedAt) {
