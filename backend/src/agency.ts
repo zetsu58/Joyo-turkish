@@ -755,6 +755,29 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
 
 
 
+  app.get("/api/v1/agency/commissions", async (req, reply) => {
+    const actorId = await requireVerifiedUser(req, reply); if (!actorId) return;
+    const query = z.object({ agencyId: z.string().uuid(), periodKey: z.string().regex(/^20[0-9]{2}-(0[1-9]|1[0-2])$/).optional() }).safeParse(req.query);
+    if (!query.success) return reply.code(400).send({ error: "INVALID_COMMISSION_QUERY" });
+    const manager = await requireAgencyTransferManager(actorId, query.data.agencyId);
+    const member = await prisma.agencyMember.findFirst({ where: { agencyId: query.data.agencyId, userId: actorId, status: "ACTIVE" }, select: { id: true } });
+    if (!manager && !member) return reply.code(403).send({ error: "AGENCY_ACCESS_REQUIRED" });
+    const where = { periodKey: query.data.periodKey, OR: [{ beneficiaryAgencyId: query.data.agencyId }, { sourceAgencyId: query.data.agencyId }] };
+    const rows = await prisma.agencyNetworkCommission.findMany({ where, include: { sourceAgency: { select: { id: true, name: true, hierarchyRole: true } }, beneficiaryAgency: { select: { id: true, name: true, hierarchyRole: true } } }, orderBy: [{ periodKey: "desc" }, { createdAt: "desc" }], take: 100 });
+    return { agencyId: query.data.agencyId, periodKey: query.data.periodKey ?? null, commissions: rows.map(row => ({ id: row.id, periodKey: row.periodKey, kind: row.commissionKind, sourceAgency: row.sourceAgency, beneficiaryAgency: row.beneficiaryAgency, eligibleDiamonds: row.eligibleDiamonds.toString(), rateBps: row.rateBps, commissionDiamonds: row.commissionDiamonds.toString(), status: row.status, createdAt: row.createdAt.toISOString() })) };
+  });
+
+  app.get("/api/v1/agency/coin-bank/balance", async (req, reply) => {
+    const actorId = await requireVerifiedUser(req, reply); if (!actorId) return;
+    const query = z.object({ agencyId: z.string().uuid() }).safeParse(req.query);
+    if (!query.success) return reply.code(400).send({ error: "AGENCY_ID_REQUIRED" });
+    const manager = await requireAgencyTransferManager(actorId, query.data.agencyId);
+    const dealer = manager ? null : await prisma.agencyDealerAccount.findFirst({ where: { agencyId: query.data.agencyId, dealerUserId: actorId, status: "ACTIVE" }, select: { id: true, dailyLimit: true } });
+    const member = manager || dealer ? true : Boolean(await prisma.agencyMember.findFirst({ where: { agencyId: query.data.agencyId, userId: actorId, status: "ACTIVE" }, select: { id: true } }));
+    if (!member) return reply.code(403).send({ error: "AGENCY_ACCESS_REQUIRED" });
+    const inventory = await prisma.agencyCoinInventory.findUnique({ where: { agencyId: query.data.agencyId } });
+    return { agencyId: query.data.agencyId, coinBalance: (inventory?.balance ?? 0n).toString(), diamondConversionBps: inventory?.diamondConversionBps ?? null, dealerDailyLimit: dealer?.dailyLimit.toString() ?? null };
+  });
   // Hierarchy: MANAGEMENT -> UPPER -> SUB. Rates are basis points and
   // commissions are settled from approved AgencyPeriod diamond totals.
   app.post("/api/v1/agency/hierarchy/attach", async (req, reply) => {
