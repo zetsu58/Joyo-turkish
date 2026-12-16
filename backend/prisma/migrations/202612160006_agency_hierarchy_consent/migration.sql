@@ -1,0 +1,7 @@
+CREATE TABLE "AgencyHierarchyRequest" ("id" UUID NOT NULL, "parentAgencyId" UUID NOT NULL, "childAgencyId" UUID NOT NULL, "requestedByUserId" UUID NOT NULL, "reviewedByUserId" UUID, "status" VARCHAR(16) NOT NULL DEFAULT 'PENDING', "requestedRole" VARCHAR(16) NOT NULL, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "reviewedAt" TIMESTAMP(3), CONSTRAINT "AgencyHierarchyRequest_pkey" PRIMARY KEY ("id"));
+CREATE INDEX "AgencyHierarchyRequest_childAgencyId_status_createdAt_idx" ON "AgencyHierarchyRequest"("childAgencyId","status","createdAt");
+CREATE INDEX "AgencyHierarchyRequest_parentAgencyId_status_createdAt_idx" ON "AgencyHierarchyRequest"("parentAgencyId","status","createdAt");
+ALTER TABLE "AgencyHierarchyRequest" ADD CONSTRAINT "AgencyHierarchyRequest_parentAgencyId_fkey" FOREIGN KEY ("parentAgencyId") REFERENCES "Agency"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "AgencyHierarchyRequest" ADD CONSTRAINT "AgencyHierarchyRequest_childAgencyId_fkey" FOREIGN KEY ("childAgencyId") REFERENCES "Agency"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "AgencyHierarchyRequest" ADD CONSTRAINT "AgencyHierarchyRequest_requestedByUserId_fkey" FOREIGN KEY ("requestedByUserId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "AgencyHierarchyRequest" ADD CONSTRAINT "AgencyHierarchyRequest_reviewedByUserId_fkey" FOREIGN KEY ("reviewedByUserId") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
