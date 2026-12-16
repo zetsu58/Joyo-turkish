@@ -353,7 +353,7 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
     const body = z.object({ evidenceAssetId: z.string().uuid(), note: z.string().trim().max(500).default("") }).safeParse(req.body);
     if (!params.success || !body.success) return reply.code(400).send({ error: "INVALID_TRANSFER_EVIDENCE" });
     const transfer = await prisma.agencyTransfer.findUnique({ where: { id: params.data.transferId } });
-    if (!transfer || transfer.status !== "REQUESTED") return reply.code(404).send({ error: "TRANSFER_NOT_FOUND_OR_INVALID_STATE" });
+    if (!transfer || transfer.status !== "PROOF_SUBMITTED") return reply.code(404).send({ error: "TRANSFER_NOT_FOUND_OR_INVALID_STATE" });
     if (!await requireAgencyTransferManager(actorId, transfer.fromAgencyId)) return reply.code(403).send({ error: "AGENCY_PERMISSION_DENIED" });
     const asset = await prisma.mediaAsset.findFirst({
       where: { id: body.data.evidenceAssetId, userId: actorId, status: "READY", mimeType: { in: ["image/jpeg", "image/png", "image/webp", "application/pdf"] } },
@@ -375,7 +375,7 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
     const body = z.object({ evidenceAssetId: z.string().uuid(), note: z.string().trim().max(500).default("") }).safeParse(req.body);
     if (!params.success || !body.success) return reply.code(400).send({ error: "INVALID_TRANSFER_EVIDENCE" });
     const transfer = await prisma.agencyTransfer.findUnique({ where: { id: params.data.transferId } });
-    if (!transfer || transfer.status !== "OLD_AGENCY_CONFIRMED") return reply.code(409).send({ error: "OLD_AGENCY_CONFIRMATION_REQUIRED" });
+    if (!transfer || transfer.status !== "REQUESTED") return reply.code(409).send({ error: "TRANSFER_NOT_AWAITING_NEW_AGENCY_PAYMENT" });
     if (!await requireAgencyTransferManager(actorId, transfer.toAgencyId)) return reply.code(403).send({ error: "AGENCY_PERMISSION_DENIED" });
     const asset = await prisma.mediaAsset.findFirst({
       where: { id: body.data.evidenceAssetId, userId: actorId, status: "READY", mimeType: { in: ["image/jpeg", "image/png", "image/webp", "application/pdf"] } },
@@ -396,7 +396,7 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
     const adminId = await requireVerifiedUser(req, reply); if (!adminId) return;
     if (!transferAdmins.has(adminId)) return reply.code(403).send({ error: "ADMIN_ACCESS_REQUIRED" });
     const rows = await prisma.agencyTransfer.findMany({
-      where: { status: "PROOF_SUBMITTED" }, orderBy: { createdAt: "asc" }, take: 100,
+      where: { status: "OLD_AGENCY_CONFIRMED" }, orderBy: { createdAt: "asc" }, take: 100,
       include: { evidence: { select: { id: true, evidenceType: true, note: true, mediaAssetId: true, createdAt: true } } }
     });
     return rows.map(row => ({
@@ -421,7 +421,7 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
     }).safeParse(req.body);
     if (!params.success || !body.success) return reply.code(400).send({ error: "INVALID_TRANSFER_REVIEW" });
     const transfer = await prisma.agencyTransfer.findUnique({ where: { id: params.data.transferId } });
-    if (!transfer || transfer.status !== "PROOF_SUBMITTED") return reply.code(409).send({ error: "TRANSFER_NOT_REVIEWABLE" });
+    if (!transfer || transfer.status !== "OLD_AGENCY_CONFIRMED") return reply.code(409).send({ error: "TRANSFER_NOT_REVIEWABLE" });
     if (body.data.action === "APPROVE" && !body.data.feeAmountMinor) return reply.code(400).send({ error: "APPROVED_FEE_AMOUNT_REQUIRED" });
     try {
       await prisma.$transaction(async tx => {
