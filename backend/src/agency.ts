@@ -106,13 +106,19 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
     // Show live settled gift income; an approved bonus remains separately claimable.
     const currentWeekDiamondsBigInt = liveGiftAggregate._sum.diamondReward ?? bonus?.eligibleDiamonds ?? 0n;
     const currentWeekDiamonds = Number(currentWeekDiamondsBigInt);
-    const liveCalculation = calculatePublisherWeeklyBonus(currentWeekDiamondsBigInt, true);
+    const activePublisherMembership = await prisma.agencyMember.findFirst({
+      where: { userId, status: "ACTIVE", role: "PUBLISHER", agency: { status: "ACTIVE" } },
+      select: { id: true }
+    });
+    const isActivePublisher = Boolean(activePublisherMembership);
+    const liveCalculation = calculatePublisherWeeklyBonus(currentWeekDiamondsBigInt, isActivePublisher);
     const claimableBonusDiamonds = bonus?.status === "APPROVED" ? Number(bonus.bonusDiamonds) : 0;
     return {
       periodId: weekStartsAt.toISOString().slice(0, 10),
       periodLabel: `${weekStartsAt.toISOString().slice(0, 10)} – ${weekEndsAt.toISOString().slice(0, 10)}`,
       currentWeekDiamonds,
-      maxBonusPercent: 80,
+      maxBonusPercent: isActivePublisher ? 80 : 0,
+      isActivePublisher,
       claimableBonusDiamonds,
       estimatedBonusDiamonds: liveCalculation.bonusDiamonds.toString(),
       thresholds: PUBLISHER_WEEKLY_BONUS_THRESHOLDS.map((threshold, index) => ({
@@ -496,9 +502,11 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
     const userId = await requireVerifiedUser(req, reply); if (!userId) return;
     const query = z.object({ agencyId: z.string().uuid() }).safeParse(req.query);
     if (!query.success) return reply.code(400).send({ error: "AGENCY_ID_REQUIRED" });
-    const agency = await prisma.agency.findFirst({ where: { id: query.data.agencyId, status: "ACTIVE", starLevel: "A" }, select: { id: true } });
+    const agency = await prisma.agency.findFirst({ where: { id: query.data.agencyId, status: "ACTIVE", starLevel: { in: ["A", "S"] } }, select: { id: true, starLevel: true } });
     if (!agency) return reply.code(403).send({ error: "A_STAR_AGENCY_REQUIRED" });
-    const rows = await prisma.agencyCoinBankPackage.findMany({ where: { agencyId: agency.id, isActive: true, requiredStarLevel: "A" }, orderBy: { coinAmount: "asc" } });
+    const membership = await prisma.agencyMember.findFirst({ where: { userId, agencyId: agency.id, status: "ACTIVE" }, select: { id: true } });
+    if (!membership) return reply.code(403).send({ error: "ACTIVE_AGENCY_MEMBERSHIP_REQUIRED" });
+    const rows = await prisma.agencyCoinBankPackage.findMany({ where: { agencyId: agency.id, isActive: true, requiredStarLevel: agency.starLevel }, orderBy: { coinAmount: "asc" } });
     return rows.map(row => ({ id: row.id, coinAmount: row.coinAmount.toString(), priceMinor: row.priceMinor.toString(), currency: row.currency }));
   });
 
@@ -506,9 +514,11 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
     const buyerId = await requireVerifiedUser(req, reply); if (!buyerId) return;
     const body = z.object({ agencyId: z.string().uuid(), packageId: z.string().uuid(), evidenceAssetId: z.string().uuid() }).safeParse(req.body);
     if (!body.success) return reply.code(400).send({ error: "PAYMENT_PROOF_REQUIRED" });
-    const agency = await prisma.agency.findFirst({ where: { id: body.data.agencyId, status: "ACTIVE", starLevel: "A" }, select: { id: true } });
+    const agency = await prisma.agency.findFirst({ where: { id: body.data.agencyId, status: "ACTIVE", starLevel: { in: ["A", "S"] } }, select: { id: true, starLevel: true } });
     if (!agency) return reply.code(403).send({ error: "A_STAR_AGENCY_REQUIRED" });
-    const pack = await prisma.agencyCoinBankPackage.findFirst({ where: { id: body.data.packageId, agencyId: agency.id, isActive: true, requiredStarLevel: "A" } });
+    const membership = await prisma.agencyMember.findFirst({ where: { userId: buyerId, agencyId: agency.id, status: "ACTIVE" }, select: { id: true } });
+    if (!membership) return reply.code(403).send({ error: "ACTIVE_AGENCY_MEMBERSHIP_REQUIRED" });
+    const pack = await prisma.agencyCoinBankPackage.findFirst({ where: { id: body.data.packageId, agencyId: agency.id, isActive: true, requiredStarLevel: agency.starLevel } });
     if (!pack) return reply.code(404).send({ error: "COIN_BANK_PACKAGE_NOT_FOUND" });
     const asset = await prisma.mediaAsset.findFirst({ where: { id: body.data.evidenceAssetId, userId: buyerId, status: "READY", mimeType: { in: ["image/jpeg", "image/png", "image/webp", "application/pdf"] } }, select: { id: true } });
     if (!asset) return reply.code(400).send({ error: "OWNED_READY_PAYMENT_PROOF_REQUIRED" });
@@ -578,11 +588,11 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
     const params = z.object({ agencyId: z.string().uuid() }).safeParse(req.params);
     const body = z.object({ coinAmount: z.string().refine(value => /^[1-9][0-9]{0,14}$/.test(value)), priceMinor: z.string().refine(value => /^[1-9][0-9]{0,14}$/.test(value)), active: z.boolean().default(true) }).safeParse(req.body);
     if (!params.success || !body.success) return reply.code(400).send({ error: "INVALID_COIN_BANK_PACKAGE" });
-    const agency = await prisma.agency.findFirst({ where: { id: params.data.agencyId, status: "ACTIVE", starLevel: "A" }, select: { id: true } });
+    const agency = await prisma.agency.findFirst({ where: { id: params.data.agencyId, status: "ACTIVE", starLevel: { in: ["A", "S"] } }, select: { id: true, starLevel: true } });
     if (!agency) return reply.code(403).send({ error: "A_STAR_AGENCY_REQUIRED" });
     const pack = await prisma.agencyCoinBankPackage.upsert({
       where: { agencyId_coinAmount: { agencyId: agency.id, coinAmount: BigInt(body.data.coinAmount) } },
-      create: { agencyId: agency.id, requiredStarLevel: "A", coinAmount: BigInt(body.data.coinAmount), priceMinor: BigInt(body.data.priceMinor), isActive: body.data.active },
+      create: { agencyId: agency.id, requiredStarLevel: agency.starLevel, coinAmount: BigInt(body.data.coinAmount), priceMinor: BigInt(body.data.priceMinor), isActive: body.data.active },
       update: { priceMinor: BigInt(body.data.priceMinor), isActive: body.data.active }
     });
     return { id: pack.id, coinAmount: pack.coinAmount.toString(), priceMinor: pack.priceMinor.toString(), currency: pack.currency, isActive: pack.isActive };
