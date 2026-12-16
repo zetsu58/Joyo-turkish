@@ -266,7 +266,8 @@ model Agency {
   promotionMonthlyDiamondQuota BigInt @default(0)
   promotionMinActivePublishers Int @default(0)
   hierarchyEffectiveAt DateTime?
-  networkCommissions AgencyNetworkCommission[]
+  outgoingNetworkCommissions AgencyNetworkCommission[] @relation("NetworkCommissionSource")
+  incomingNetworkCommissions AgencyNetworkCommission[] @relation("NetworkCommissionBeneficiary")
   coinBankDeliveries AgencyCoinBankDelivery[]
   members AgencyMember[]
   periods AgencyPeriod[]
@@ -648,8 +649,8 @@ model AgencyNetworkCommission {
   commissionDiamonds BigInt
   status String @default("ACCRUED") @db.VarChar(16)
   createdAt DateTime @default(now())
-  sourceAgency Agency @relation(fields: [sourceAgencyId], references: [id], onDelete: Restrict)
-  beneficiaryAgency Agency @relation(fields: [beneficiaryAgencyId], references: [id], onDelete: Restrict)
+  sourceAgency Agency @relation("NetworkCommissionSource", fields: [sourceAgencyId], references: [id], onDelete: Restrict)
+  beneficiaryAgency Agency @relation("NetworkCommissionBeneficiary", fields: [beneficiaryAgencyId], references: [id], onDelete: Restrict)
   @@unique([periodKey, sourceAgencyId, beneficiaryAgencyId, commissionKind])
   @@index([beneficiaryAgencyId, periodKey])
 }
