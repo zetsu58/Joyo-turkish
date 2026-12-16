@@ -10,6 +10,7 @@ const allowedTypes = {
   "image/jpeg": { extension: "jpg", maxBytes: 10 * 1024 * 1024 },
   "image/png": { extension: "png", maxBytes: 10 * 1024 * 1024 },
   "image/webp": { extension: "webp", maxBytes: 10 * 1024 * 1024 },
+  "application/pdf": { extension: "pdf", maxBytes: 10 * 1024 * 1024 },
   "video/mp4": { extension: "mp4", maxBytes: 50 * 1024 * 1024 }
 } as const;
 
@@ -37,7 +38,7 @@ export async function registerMediaRoutes(app: FastifyInstance, authenticate: Au
     const storage = getStorage();
     if (!storage) return reply.code(503).send({ error: "MEDIA_STORAGE_NOT_CONFIGURED" });
     const parsed = z.object({
-      mimeType: z.enum(["image/jpeg", "image/png", "image/webp", "video/mp4"]),
+      mimeType: z.enum(["image/jpeg", "image/png", "image/webp", "application/pdf", "video/mp4"]),
       sizeBytes: z.number().int().positive()
     }).safeParse(req.body);
     if (!parsed.success) return reply.code(400).send({ error: "INVALID_MEDIA_INPUT" });
@@ -102,18 +103,37 @@ export async function registerMediaRoutes(app: FastifyInstance, authenticate: Au
     if (!storage) return reply.code(503).send({ error: "MEDIA_STORAGE_NOT_CONFIGURED" });
     const params = z.object({ assetId: z.string().uuid() }).safeParse(req.params);
     if (!params.success) return reply.code(400).send({ error: "INVALID_MEDIA_ID" });
-    const asset = await prisma.mediaAsset.findFirst({
-      where: {
-        id: params.data.assetId,
-        status: "READY",
-        OR: [
-          { userId },
-          { profileAvatar: { isNot: null } },
-          { momentPost: { isNot: null } }
-        ]
-      }
-    });
+    const asset = await prisma.mediaAsset.findFirst({ where: { id: params.data.assetId, status: "READY" } });
     if (!asset) return reply.code(404).send({ error: "MEDIA_NOT_FOUND" });
+    let canRead = asset.userId === userId;
+    if (!canRead) {
+      const publicAttachment = await prisma.mediaAsset.findFirst({
+        where: { id: asset.id, OR: [{ profileAvatar: { isNot: null } }, { momentPost: { isNot: null } }] },
+        select: { id: true }
+      });
+      canRead = Boolean(publicAttachment);
+    }
+    if (!canRead) {
+      const evidence = await prisma.agencyTransferEvidence.findUnique({
+        where: { mediaAssetId: asset.id },
+        include: { transfer: { select: { publisherId: true, fromAgencyId: true, toAgencyId: true } } }
+      });
+      if (evidence) {
+        canRead = evidence.transfer.publisherId === userId;
+        if (!canRead) {
+          const manager = await prisma.agencyMember.findFirst({
+            where: {
+              userId, status: "ACTIVE", role: { in: ["OWNER", "ADMIN"] },
+              agencyId: { in: [evidence.transfer.fromAgencyId, evidence.transfer.toAgencyId] }
+            }, select: { id: true }
+          });
+          canRead = Boolean(manager);
+        }
+        const adminIds = new Set((process.env.WALLET_RECONCILIATION_ADMIN_USER_IDS ?? "").split(",").map(value => value.trim()).filter(Boolean));
+        if (adminIds.has(userId)) canRead = true;
+      }
+    }
+    if (!canRead) return reply.code(404).send({ error: "MEDIA_NOT_FOUND" });
     const url = await getSignedUrl(storage.client, new GetObjectCommand({
       Bucket: storage.bucket, Key: asset.objectKey
     }), { expiresIn: 300 });
