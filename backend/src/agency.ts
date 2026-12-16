@@ -927,7 +927,7 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
       if (source.hierarchyRole === "SUB" && source.parentAgency) {
         const publisherCount = await prisma.agencyMember.count({ where: { agencyId: source.id, role: "PUBLISHER", status: "ACTIVE" } });
         if (source.promotionMonthlyDiamondQuota > 0n && eligible >= source.promotionMonthlyDiamondQuota && publisherCount >= source.promotionMinActivePublishers) {
-          await prisma.agency.update({ where: { id: source.id }, data: { parentAgencyId: null, hierarchyRole: "UPPER", hierarchyEffectiveAt: endsAt } });
+          await prisma.agency.update({ where: { id: source.id }, data: { parentAgencyId: source.parentAgency.parentAgency?.id ?? null, hierarchyRole: "UPPER", hierarchyEffectiveAt: endsAt } });
         }
       }
     }
