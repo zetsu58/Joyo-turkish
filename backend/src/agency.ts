@@ -272,71 +272,62 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
     }
   });
 
-  // Publisher transfer quote: performance is a 90-day snapshot from server-settled gifts.
-  // It is not a TRY fee; the monetary amount remains unset until a published fee policy exists.
-  app.get("/api/v1/agency/transfers/quote", async (req, reply) => {
-    const publisherId = await requireVerifiedUser(req, reply); if (!publisherId) return;
-    const membership = await prisma.agencyMember.findFirst({
-      where: { userId: publisherId, status: "ACTIVE", role: "PUBLISHER", agency: { status: "ACTIVE" } },
-      select: { agencyId: true, joinedAt: true }
-    });
-    if (!membership) return reply.code(409).send({ error: "ACTIVE_PUBLISHER_MEMBERSHIP_REQUIRED" });
-    const endsAt = new Date();
-    const startsAt = new Date(endsAt.getTime() - 90 * 24 * 60 * 60 * 1000);
-    const aggregate = await prisma.roomGift.aggregate({
-      where: { recipientId: publisherId, createdAt: { gte: startsAt, lte: endsAt } },
-      _sum: { diamondReward: true }, _count: { _all: true }
-    });
-    const diamonds90d = aggregate._sum.diamondReward ?? 0n;
-    return {
-      agencyId: membership.agencyId,
-      windowStartsAt: startsAt.toISOString(), windowEndsAt: endsAt.toISOString(),
-      grossGiftDiamonds90d: diamonds90d.toString(),
-      averageGrossMonthlyDiamonds: (diamonds90d / 3n).toString(),
-      giftCount: aggregate._count._all,
-      feeAmountMinor: null, currency: "TRY", feePolicyVersion: "UNSET",
-      note: "Bu performans özeti sunucu kayıtlı hediye elmaslarına dayanır. TRY transfer bedeli, tarafların göreceği yayımlanmış ücret politikası tanımlanmadan hesaplanmaz."
-    };
-  });
 
-  // Publisher consent is mandatory. Membership is not changed until both agencies'
-  // evidence is submitted and an allowlisted platform admin approves the transfer.
-  app.post("/api/v1/agency/transfers", { config: { rateLimit: { max: 3, timeWindow: "1 hour" } } }, async (req, reply) => {
-    const publisherId = await requireVerifiedUser(req, reply); if (!publisherId) return;
-    const body = z.object({ targetAgencyId: z.string().uuid(), consent: z.literal(true) }).safeParse(req.body);
-    if (!body.success) return reply.code(400).send({ error: "PUBLISHER_CONSENT_REQUIRED" });
+  // Transfers may be opened only by the current agency owner/admin on days 15, 30 or 31.
+  // All date decisions use Europe/Istanbul, not the server's local timezone.
+  const istanbulDay = () => {
+    const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul", day: "2-digit" }).formatToParts(new Date());
+    return Number(parts.find(part => part.type === "day")?.value ?? "0");
+  };
+  const transferWindowOpen = () => [15, 30, 31].includes(istanbulDay());
+
+  app.post("/api/v1/agency/transfers", { config: { rateLimit: { max: 5, timeWindow: "1 hour" } } }, async (req, reply) => {
+    const actorId = await requireVerifiedUser(req, reply); if (!actorId) return;
+    if (!transferWindowOpen()) return reply.code(403).send({ error: "TRANSFER_WINDOW_CLOSED", allowedDays: [15, 30, 31], timezone: "Europe/Istanbul" });
+    const body = z.object({ publisherId: z.string().uuid(), targetAgencyId: z.string().uuid() }).safeParse(req.body);
+    if (!body.success) return reply.code(400).send({ error: "INVALID_TRANSFER_REQUEST" });
     const current = await prisma.agencyMember.findFirst({
-      where: { userId: publisherId, status: "ACTIVE", role: "PUBLISHER", agency: { status: "ACTIVE" } },
-      select: { agencyId: true }
+      where: { userId: body.data.publisherId, status: "ACTIVE", role: "PUBLISHER", agency: { status: "ACTIVE" } },
+      select: { id: true, agencyId: true, joinedAt: true }
     });
     if (!current) return reply.code(409).send({ error: "ACTIVE_PUBLISHER_MEMBERSHIP_REQUIRED" });
+    if (!await requireAgencyTransferManager(actorId, current.agencyId)) return reply.code(403).send({ error: "CURRENT_AGENCY_MANAGER_REQUIRED" });
     if (current.agencyId === body.data.targetAgencyId) return reply.code(400).send({ error: "SAME_AGENCY" });
     const target = await prisma.agency.findFirst({ where: { id: body.data.targetAgencyId, status: "ACTIVE" }, select: { id: true } });
     if (!target) return reply.code(404).send({ error: "TARGET_AGENCY_NOT_FOUND" });
     const pending = await prisma.agencyTransfer.findFirst({
-      where: { publisherId, status: { in: ["REQUESTED", "OLD_AGENCY_CONFIRMED", "PROOF_SUBMITTED", "UNDER_REVIEW"] } }
+      where: { publisherId: body.data.publisherId, status: { in: ["REQUESTED", "OLD_AGENCY_CONFIRMED", "PROOF_SUBMITTED", "UNDER_REVIEW"] } }
     });
     if (pending) return reply.code(409).send({ error: "TRANSFER_ALREADY_PENDING", transferId: pending.id });
     const endsAt = new Date();
-    const startsAt = new Date(endsAt.getTime() - 90 * 24 * 60 * 60 * 1000);
+    const rollingStart = new Date(endsAt.getTime() - 90 * 24 * 60 * 60 * 1000);
+    const startsAt = current.joinedAt > rollingStart ? current.joinedAt : rollingStart;
     const aggregate = await prisma.roomGift.aggregate({
-      where: { recipientId: publisherId, createdAt: { gte: startsAt, lte: endsAt } },
-      _sum: { diamondReward: true }
+      where: { recipientId: body.data.publisherId, createdAt: { gte: startsAt, lte: endsAt } },
+      _sum: { diamondReward: true }, _count: { _all: true }
     });
     const diamonds90d = aggregate._sum.diamondReward ?? 0n;
+    const monthlyAverage = diamonds90d / 3n;
+    // 1.5x is applied to the monthly average; amount is in diamonds until a
+    // published diamond-to-TRY settlement rate exists. Never fabricate a TRY price.
+    const transferMultiplierBps = 15000n;
+    const calculatedTransferDiamonds = monthlyAverage * transferMultiplierBps / 10000n;
     const transfer = await prisma.agencyTransfer.create({
       data: {
-        publisherId, fromAgencyId: current.agencyId, toAgencyId: target.id,
+        publisherId: body.data.publisherId, fromAgencyId: current.agencyId, toAgencyId: target.id,
         metricsWindowStartsAt: startsAt, metricsWindowEndsAt: endsAt,
-        eligibleDiamonds90d: diamonds90d, averageMonthlyDiamonds: diamonds90d / 3n,
+        grossGiftDiamonds90d: diamonds90d, averageGrossMonthlyDiamonds: monthlyAverage,
+        proposedFeeMinor: null, feePolicyVersion: "DIAMOND_AVG_1_5X_V1",
         publisherConsentAt: new Date(), status: "REQUESTED"
       }
     });
     return reply.code(201).send({
       transferId: transfer.id, status: transfer.status,
-      eligibleDiamonds90d: transfer.eligibleDiamonds90d.toString(),
-      averageMonthlyDiamonds: transfer.averageMonthlyDiamonds.toString(),
-      feeAmountMinor: null, currency: transfer.currency, feePolicyVersion: transfer.feePolicyVersion
+      grossGiftDiamonds90d: diamonds90d.toString(),
+      averageGrossMonthlyDiamonds: monthlyAverage.toString(),
+      calculatedTransferDiamonds: calculatedTransferDiamonds.toString(),
+      transferMultiplier: 1.5, feeAmountMinor: null, currency: "TRY",
+      note: "Talebi mevcut ajans sahibi/yöneticisi açtı. 1,5 katsayısı aylık ortalama elmas kotasına uygulandı. TL bedeli, resmî net elmas/TRY kuru belirlenince hesaplanır."
     });
   });
 
@@ -355,10 +346,10 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
     if (!transfer || transfer.status !== "REQUESTED") return reply.code(404).send({ error: "TRANSFER_NOT_FOUND_OR_INVALID_STATE" });
     if (!await requireAgencyTransferManager(actorId, transfer.fromAgencyId)) return reply.code(403).send({ error: "AGENCY_PERMISSION_DENIED" });
     const asset = await prisma.mediaAsset.findFirst({
-      where: { id: body.data.evidenceAssetId, userId: actorId, status: "READY", mimeType: { in: ["image/jpeg", "image/png", "image/webp"] } },
+      where: { id: body.data.evidenceAssetId, userId: actorId, status: "READY", mimeType: { in: ["image/jpeg", "image/png", "image/webp", "application/pdf"] } },
       select: { id: true }
     });
-    if (!asset) return reply.code(400).send({ error: "OWNED_READY_IMAGE_EVIDENCE_REQUIRED" });
+    if (!asset) return reply.code(400).send({ error: "OWNED_READY_RECEIPT_REQUIRED" });
     await prisma.$transaction(async tx => {
       await tx.agencyTransferEvidence.create({
         data: { transferId: transfer.id, submittedByUserId: actorId, mediaAssetId: asset.id, evidenceType: "OLD_AGENCY_RECEIPT", note: body.data.note }
@@ -377,10 +368,10 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
     if (!transfer || transfer.status !== "OLD_AGENCY_CONFIRMED") return reply.code(409).send({ error: "OLD_AGENCY_CONFIRMATION_REQUIRED" });
     if (!await requireAgencyTransferManager(actorId, transfer.toAgencyId)) return reply.code(403).send({ error: "AGENCY_PERMISSION_DENIED" });
     const asset = await prisma.mediaAsset.findFirst({
-      where: { id: body.data.evidenceAssetId, userId: actorId, status: "READY", mimeType: { in: ["image/jpeg", "image/png", "image/webp"] } },
+      where: { id: body.data.evidenceAssetId, userId: actorId, status: "READY", mimeType: { in: ["image/jpeg", "image/png", "image/webp", "application/pdf"] } },
       select: { id: true }
     });
-    if (!asset) return reply.code(400).send({ error: "OWNED_READY_IMAGE_EVIDENCE_REQUIRED" });
+    if (!asset) return reply.code(400).send({ error: "OWNED_READY_RECEIPT_REQUIRED" });
     await prisma.$transaction(async tx => {
       await tx.agencyTransferEvidence.create({
         data: { transferId: transfer.id, submittedByUserId: actorId, mediaAssetId: asset.id, evidenceType: "NEW_AGENCY_PAYMENT", note: body.data.note }
@@ -400,8 +391,9 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
     });
     return rows.map(row => ({
       id: row.id, publisherId: row.publisherId, fromAgencyId: row.fromAgencyId, toAgencyId: row.toAgencyId,
-      status: row.status, eligibleDiamonds90d: row.eligibleDiamonds90d.toString(),
-      averageMonthlyDiamonds: row.averageMonthlyDiamonds.toString(),
+      status: row.status, grossGiftDiamonds90d: row.grossGiftDiamonds90d.toString(),
+      averageGrossMonthlyDiamonds: row.averageGrossMonthlyDiamonds.toString(),
+      calculatedTransferDiamonds: (row.averageGrossMonthlyDiamonds * 15000n / 10000n).toString(),
       feeAmountMinor: row.proposedFeeMinor?.toString() ?? null, currency: row.currency,
       evidence: row.evidence.map(item => ({ ...item, createdAt: item.createdAt.toISOString() })),
       createdAt: row.createdAt.toISOString()
@@ -455,5 +447,6 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
       return reply.code(409).send({ error: "TRANSFER_REVIEW_CONFLICT" });
     }
   });
+
 
 }
