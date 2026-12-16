@@ -484,24 +484,26 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
   // verifies payment before coins are credited to the server wallet.
   app.get("/api/v1/agency/coin-bank/packages", async (req, reply) => {
     const userId = await requireVerifiedUser(req, reply); if (!userId) return;
-    const membership = await prisma.agencyMember.findFirst({ where: { userId, status: "ACTIVE", agency: { status: "ACTIVE", starLevel: "A" } }, select: { agencyId: true } });
-    if (!membership) return reply.code(403).send({ error: "A_STAR_AGENCY_REQUIRED" });
-    const rows = await prisma.agencyCoinBankPackage.findMany({ where: { agencyId: membership.agencyId, isActive: true, requiredStarLevel: "A" }, orderBy: { coinAmount: "asc" } });
+    const query = z.object({ agencyId: z.string().uuid() }).safeParse(req.query);
+    if (!query.success) return reply.code(400).send({ error: "AGENCY_ID_REQUIRED" });
+    const agency = await prisma.agency.findFirst({ where: { id: query.data.agencyId, status: "ACTIVE", starLevel: "A" }, select: { id: true } });
+    if (!agency) return reply.code(403).send({ error: "A_STAR_AGENCY_REQUIRED" });
+    const rows = await prisma.agencyCoinBankPackage.findMany({ where: { agencyId: agency.id, isActive: true, requiredStarLevel: "A" }, orderBy: { coinAmount: "asc" } });
     return rows.map(row => ({ id: row.id, coinAmount: row.coinAmount.toString(), priceMinor: row.priceMinor.toString(), currency: row.currency }));
   });
 
   app.post("/api/v1/agency/coin-bank/orders", async (req, reply) => {
     const buyerId = await requireVerifiedUser(req, reply); if (!buyerId) return;
-    const body = z.object({ packageId: z.string().uuid(), evidenceAssetId: z.string().uuid() }).safeParse(req.body);
+    const body = z.object({ agencyId: z.string().uuid(), packageId: z.string().uuid(), evidenceAssetId: z.string().uuid() }).safeParse(req.body);
     if (!body.success) return reply.code(400).send({ error: "PAYMENT_PROOF_REQUIRED" });
-    const membership = await prisma.agencyMember.findFirst({ where: { userId: buyerId, status: "ACTIVE", agency: { status: "ACTIVE", starLevel: "A" } }, select: { agencyId: true } });
-    if (!membership) return reply.code(403).send({ error: "A_STAR_AGENCY_REQUIRED" });
-    const pack = await prisma.agencyCoinBankPackage.findFirst({ where: { id: body.data.packageId, agencyId: membership.agencyId, isActive: true, requiredStarLevel: "A" } });
+    const agency = await prisma.agency.findFirst({ where: { id: body.data.agencyId, status: "ACTIVE", starLevel: "A" }, select: { id: true } });
+    if (!agency) return reply.code(403).send({ error: "A_STAR_AGENCY_REQUIRED" });
+    const pack = await prisma.agencyCoinBankPackage.findFirst({ where: { id: body.data.packageId, agencyId: agency.id, isActive: true, requiredStarLevel: "A" } });
     if (!pack) return reply.code(404).send({ error: "COIN_BANK_PACKAGE_NOT_FOUND" });
     const asset = await prisma.mediaAsset.findFirst({ where: { id: body.data.evidenceAssetId, userId: buyerId, status: "READY", mimeType: { in: ["image/jpeg", "image/png", "image/webp", "application/pdf"] } }, select: { id: true } });
     if (!asset) return reply.code(400).send({ error: "OWNED_READY_PAYMENT_PROOF_REQUIRED" });
     const order = await prisma.coinBankOrder.create({ data: {
-      agencyId: membership.agencyId, packageId: pack.id, buyerId, evidenceAssetId: asset.id,
+      agencyId: agency.id, packageId: pack.id, buyerId, evidenceAssetId: asset.id,
       coinAmount: pack.coinAmount, priceMinor: pack.priceMinor, currency: pack.currency, status: "PROOF_SUBMITTED"
     }});
     return reply.code(201).send({ orderId: order.id, status: order.status, coinAmount: order.coinAmount.toString(), priceMinor: order.priceMinor.toString(), currency: order.currency });
@@ -526,7 +528,7 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
         const order = await tx.coinBankOrder.findUnique({ where: { id: params.data.orderId } });
         if (!order || order.status !== "PROOF_SUBMITTED") throw new Error("ORDER_NOT_REVIEWABLE");
         if (body.data.action === "APPROVE") {
-          const wallet = await tx.walletAccount.upsert({ where: { userId: order.buyerId }, create: { userId: order.buyerId }, update: {} });
+          await tx.walletAccount.upsert({ where: { userId: order.buyerId }, create: { userId: order.buyerId }, update: {} });
           const updated = await tx.walletAccount.update({ where: { userId: order.buyerId }, data: { coinBalance: { increment: order.coinAmount } } });
           await tx.walletLedgerEntry.create({ data: {
             userId: order.buyerId, type: "AGENCY_COIN_BANK_CREDIT", category: "PURCHASE", status: "COMPLETED",
@@ -546,6 +548,34 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
       req.log.error({ err: error }, "coin bank review failed");
       return reply.code(409).send({ error: "COIN_BANK_REVIEW_CONFLICT" });
     }
+  });
+
+
+  app.post("/api/v1/admin/agency/:agencyId/star-level", async (req, reply) => {
+    const adminId = await requireVerifiedUser(req, reply); if (!adminId) return;
+    if (!coinBankAdmins.has(adminId)) return reply.code(403).send({ error: "ADMIN_ACCESS_REQUIRED" });
+    const params = z.object({ agencyId: z.string().uuid() }).safeParse(req.params);
+    const body = z.object({ starLevel: z.enum(["N", "S", "A", "B", "C", "D"]) }).safeParse(req.body);
+    if (!params.success || !body.success) return reply.code(400).send({ error: "INVALID_AGENCY_STAR_LEVEL" });
+    const agency = await prisma.agency.update({ where: { id: params.data.agencyId }, data: { starLevel: body.data.starLevel }, select: { id: true, starLevel: true } }).catch(() => null);
+    if (!agency) return reply.code(404).send({ error: "AGENCY_NOT_FOUND" });
+    return agency;
+  });
+
+  app.post("/api/v1/admin/agency/:agencyId/coin-bank/packages", async (req, reply) => {
+    const adminId = await requireVerifiedUser(req, reply); if (!adminId) return;
+    if (!coinBankAdmins.has(adminId)) return reply.code(403).send({ error: "ADMIN_ACCESS_REQUIRED" });
+    const params = z.object({ agencyId: z.string().uuid() }).safeParse(req.params);
+    const body = z.object({ coinAmount: z.string().refine(value => /^[1-9][0-9]{0,14}$/.test(value)), priceMinor: z.string().refine(value => /^[1-9][0-9]{0,14}$/.test(value)), active: z.boolean().default(true) }).safeParse(req.body);
+    if (!params.success || !body.success) return reply.code(400).send({ error: "INVALID_COIN_BANK_PACKAGE" });
+    const agency = await prisma.agency.findFirst({ where: { id: params.data.agencyId, status: "ACTIVE", starLevel: "A" }, select: { id: true } });
+    if (!agency) return reply.code(403).send({ error: "A_STAR_AGENCY_REQUIRED" });
+    const pack = await prisma.agencyCoinBankPackage.upsert({
+      where: { agencyId_coinAmount: { agencyId: agency.id, coinAmount: BigInt(body.data.coinAmount) } },
+      create: { agencyId: agency.id, requiredStarLevel: "A", coinAmount: BigInt(body.data.coinAmount), priceMinor: BigInt(body.data.priceMinor), isActive: body.data.active },
+      update: { priceMinor: BigInt(body.data.priceMinor), isActive: body.data.active }
+    });
+    return { id: pack.id, coinAmount: pack.coinAmount.toString(), priceMinor: pack.priceMinor.toString(), currency: pack.currency, isActive: pack.isActive };
   });
 
 
