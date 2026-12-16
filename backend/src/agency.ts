@@ -923,7 +923,7 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
     const agencies = await prisma.agency.findMany({ where: { status: "ACTIVE" }, include: { parentAgency: { include: { parentAgency: true } } } });
     const results: Array<{ sourceAgencyId: string; beneficiaryAgencyId: string; kind: string; diamonds: string }> = [];
     for (const source of agencies) {
-      const aggregate = await prisma.agencyPeriod.aggregate({ where: { agencyId: source.id, startsAt: { gte: startsAt }, endsAt: { lte: endsAt }, status: { in: ["APPROVED","PAID","COMPLETED"] } }, _sum: { totalDiamonds: true } });
+      const aggregate = await prisma.agencyPeriod.aggregate({ where: { agencyId: source.id, startsAt, endsAt, status: { in: ["APPROVED","PAID","COMPLETED"] } }, _sum: { totalDiamonds: true } });
       const eligible = aggregate._sum.totalDiamonds ?? 0n;
       if (eligible <= 0n) continue;
       const upper = source.hierarchyRole === "SUB" ? source.parentAgency : null;
