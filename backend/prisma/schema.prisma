@@ -54,6 +54,8 @@ model User {
   identityVerifications IdentityVerification[]
   publisherTransfers AgencyTransfer[]
   transferEvidenceSubmitted AgencyTransferEvidence[]
+  agencyMessages AgencyMessage[]
+  coinBankOrders CoinBankOrder[]
 }
 model Profile {
   userId String @id @db.Uuid
@@ -108,6 +110,7 @@ model MediaAsset {
   profileAvatar Profile? @relation("ProfileAvatar")
   momentPost MomentPost? @relation("MomentImage")
   agencyTransferEvidence AgencyTransferEvidence?
+  coinBankOrderEvidence CoinBankOrder? @relation("CoinBankOrderEvidence")
   @@index([userId, createdAt])
   @@index([status, createdAt])
 }
@@ -240,6 +243,7 @@ model Agency {
   name String @db.VarChar(80)
   ownerId String @db.Uuid
   status String @default("ACTIVE") @db.VarChar(16)
+  starLevel String @default("N") @db.VarChar(8)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   owner User @relation("AgencyOwner", fields: [ownerId], references: [id], onDelete: Restrict)
@@ -248,6 +252,9 @@ model Agency {
   publisherBonuses PublisherWeeklyBonus[]
   outgoingTransfers AgencyTransfer[] @relation("TransferFromAgency")
   incomingTransfers AgencyTransfer[] @relation("TransferToAgency")
+  messages AgencyMessage[]
+  coinBankPackages AgencyCoinBankPackage[]
+  coinBankOrders CoinBankOrder[]
   @@index([ownerId, status])
   @@index([status, createdAt])
 }
@@ -487,4 +494,54 @@ model AgencyTransferEvidence {
   submittedBy User @relation(fields: [submittedByUserId], references: [id], onDelete: Restrict)
   mediaAsset MediaAsset @relation(fields: [mediaAssetId], references: [id], onDelete: Restrict)
   @@index([transferId, evidenceType, createdAt])
+}
+
+model AgencyMessage {
+  id String @id @default(uuid()) @db.Uuid
+  agencyId String @db.Uuid
+  authorId String @db.Uuid
+  body String @db.VarChar(1000)
+  createdAt DateTime @default(now())
+  agency Agency @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  @@index([agencyId, createdAt])
+}
+
+model AgencyCoinBankPackage {
+  id String @id @default(uuid()) @db.Uuid
+  agencyId String @db.Uuid
+  requiredStarLevel String @default("A") @db.VarChar(8)
+  coinAmount BigInt
+  priceMinor BigInt
+  currency String @default("TRY") @db.VarChar(3)
+  isActive Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  agency Agency @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  orders CoinBankOrder[]
+  @@unique([agencyId, coinAmount])
+  @@index([agencyId, isActive, requiredStarLevel])
+}
+
+model CoinBankOrder {
+  id String @id @default(uuid()) @db.Uuid
+  agencyId String @db.Uuid
+  packageId String @db.Uuid
+  buyerId String @db.Uuid
+  evidenceAssetId String? @unique @db.Uuid
+  status String @default("CREATED") @db.VarChar(20)
+  coinAmount BigInt
+  priceMinor BigInt
+  currency String @default("TRY") @db.VarChar(3)
+  reviewedByUserId String? @db.Uuid
+  reviewedAt DateTime?
+  reviewNote String? @db.VarChar(500)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  agency Agency @relation(fields: [agencyId], references: [id], onDelete: Restrict)
+  package AgencyCoinBankPackage @relation(fields: [packageId], references: [id], onDelete: Restrict)
+  buyer User @relation(fields: [buyerId], references: [id], onDelete: Restrict)
+  evidence MediaAsset? @relation("CoinBankOrderEvidence", fields: [evidenceAssetId], references: [id], onDelete: Restrict)
+  @@index([agencyId, status, createdAt])
+  @@index([buyerId, status, createdAt])
 }
