@@ -821,6 +821,14 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
           if (duplicate.agencyId !== body.data.agencyId || duplicate.senderUserId !== actorId || duplicate.recipientUserId !== recipient.id || duplicate.sourceCoins !== sourceCoins || duplicate.deliveryType !== body.data.deliveryType) throw new Error("IDEMPOTENCY_KEY_REUSED");
           return { duplicate: true, deliveryId: duplicate.id, creditedCoins: duplicate.creditedCoins.toString(), creditedDiamonds: duplicate.creditedDiamonds.toString() };
         }
+        if (dealer) {
+          const dayStart = new Date(); dayStart.setHours(0, 0, 0, 0);
+          const daily = await tx.agencyCoinBankDelivery.aggregate({
+            where: { agencyId: body.data.agencyId, senderUserId: actorId, createdAt: { gte: dayStart } },
+            _sum: { sourceCoins: true }
+          });
+          if ((daily._sum.sourceCoins ?? 0n) + sourceCoins > dealer.dailyLimit) throw new Error("DEALER_DAILY_LIMIT_EXCEEDED");
+        }
         const inventory = await tx.agencyCoinInventory.findUnique({ where: { agencyId: body.data.agencyId } });
         if (!inventory || inventory.balance < sourceCoins) throw new Error("INSUFFICIENT_AGENCY_COIN_STOCK");
         const creditedCoins = body.data.deliveryType === "COIN" ? sourceCoins : 0n;
@@ -847,7 +855,7 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
       return result;
     } catch (error) {
       const message = error instanceof Error ? error.message : "";
-      if (["IDEMPOTENCY_KEY_REUSED","INSUFFICIENT_AGENCY_COIN_STOCK","INVALID_DIAMOND_CONVERSION_POLICY"].includes(message)) return reply.code(409).send({ error: message });
+      if (["IDEMPOTENCY_KEY_REUSED","INSUFFICIENT_AGENCY_COIN_STOCK","INVALID_DIAMOND_CONVERSION_POLICY","DEALER_DAILY_LIMIT_EXCEEDED"].includes(message)) return reply.code(409).send({ error: message });
       req.log.error({ err: error }, "agency coin bank delivery failed");
       return reply.code(409).send({ error: "COIN_BANK_DELIVERY_CONFLICT" });
     }
