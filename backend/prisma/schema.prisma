@@ -122,7 +122,6 @@ model MediaAsset {
   coinStockRequestEvidence AgencyCoinStockRequest? @relation("CoinStockRequestEvidence")
   @@index([userId, createdAt])
   @@index([status, createdAt])
-  @@index([parentAgencyId, hierarchyRole, status])
 }
 
 model VoiceRoom {
