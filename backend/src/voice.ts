@@ -1,4 +1,5 @@
 import argon2 from "argon2";
+import { createHmac } from "node:crypto";
 import { SignJWT, jwtVerify } from "jose";
 import { z } from "zod";
 import type { FastifyInstance } from "fastify";
@@ -61,6 +62,17 @@ async function hasBlockedRoomPeer(userId: string, roomId: string): Promise<boole
   return block !== null;
 }
 
+
+function liveKitIdentity(roomId: string, userId: string, hidden: boolean) {
+  if (!hidden) return userId;
+  // A room-scoped opaque identity prevents hosts/moderators and other
+  // participants from recovering the account ID from LiveKit participant.identity.
+  return "hidden_" + createHmac("sha256", config.JWT_ACCESS_SECRET)
+    .update(roomId + ":" + userId)
+    .digest("hex")
+    .slice(0, 40);
+}
+
 function liveKitReady() {
   return Boolean(config.LIVEKIT_URL && config.LIVEKIT_API_KEY && config.LIVEKIT_API_SECRET);
 }
@@ -86,8 +98,10 @@ async function liveKitAdminToken(roomName: string) {
 // Persisted membership is authoritative for new tokens. This helper also
 // updates an already-connected participant so a demoted listener cannot keep
 // publishing with an older token.
-async function syncLiveKitPublishPermission(roomId: string, participantId: string, canPublish: boolean) {
+async function syncLiveKitPublishPermission(roomId: string, userId: string, canPublish: boolean) {
   if (!liveKitReady()) throw new Error("LIVEKIT_NOT_CONFIGURED");
+  const profile = await prisma.profile.findUnique({ where: { userId }, select: { hiddenRoomIdentity: true } });
+  const participantId = liveKitIdentity(roomId, userId, profile?.hiddenRoomIdentity ?? false);
   const roomName = `joyo_${roomId}`;
   const token = await liveKitAdminToken(roomName);
   const base = liveKitHttpUrl();
@@ -110,7 +124,7 @@ async function syncLiveKitPublishPermission(roomId: string, participantId: strin
   return { connected: true };
 }
 
-async function createLiveKitToken(userId: string, roomId: string, displayName: string, canPublish: boolean) {
+async function createLiveKitToken(userId: string, roomId: string, displayName: string, canPublish: boolean, hiddenIdentity = false) {
   if (!config.LIVEKIT_API_KEY || !config.LIVEKIT_API_SECRET || !config.LIVEKIT_URL) {
     throw new Error("LIVEKIT_NOT_CONFIGURED");
   }
@@ -127,7 +141,7 @@ async function createLiveKitToken(userId: string, roomId: string, displayName: s
   })
     .setProtectedHeader({ alg: "HS256", typ: "JWT" })
     .setIssuer(config.LIVEKIT_API_KEY)
-    .setSubject(userId)
+    .setSubject(liveKitIdentity(roomId, userId, hiddenIdentity))
     .setIssuedAt()
     .setExpirationTime("10m")
     .sign(new TextEncoder().encode(config.LIVEKIT_API_SECRET));
@@ -245,7 +259,7 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
     ]);
     const canPublish = member?.role === "HOST" || member?.seatIndex !== null;
     const liveKit = await createLiveKitToken(
-      userId, room.id, profile?.hiddenRoomIdentity ? "Gizli Kişi" : profile?.username ?? "Joyo user", canPublish
+      userId, room.id, profile?.hiddenRoomIdentity ? "Gizli Kişi" : profile?.username ?? "Joyo user", canPublish, profile?.hiddenRoomIdentity ?? false
     );
     return { room: toRoomDto(room, memberCount), liveKit };
   });
@@ -299,7 +313,7 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
     const profile = await prisma.profile.findUnique({ where: { userId }, select: { username: true, hiddenRoomIdentity: true } });
     const canPublishAudio = member.role === "HOST" || member.seatIndex !== null;
     const displayName = profile?.hiddenRoomIdentity ? "Gizli Kişi" : profile?.username ?? "Joyo user";
-    const token = await createLiveKitToken(userId, room.id, displayName, canPublishAudio);
+    const token = await createLiveKitToken(userId, room.id, displayName, canPublishAudio, profile?.hiddenRoomIdentity ?? false);
     return {
       roomId: room.id,
       serverUrl: token.url,
