@@ -46,6 +46,13 @@ export async function registerProgressionRoutes(app: FastifyInstance, authentica
       });
     }
 
+    if (progress.hiddenIdentityEnabled !== body.enabled) {
+      const activeMemberships = await prisma.voiceRoomMember.count({ where: { userId } });
+      if (activeMemberships > 0) {
+        return reply.code(409).send({ error: "LEAVE_ROOMS_BEFORE_CHANGING_HIDDEN_IDENTITY" });
+      }
+    }
+
     await prisma.profile.upsert({
       where: { userId },
       create: { userId, hiddenRoomIdentity: body.enabled },
