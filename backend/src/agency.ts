@@ -793,14 +793,44 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
     if (parent.hierarchyRole !== "MANAGEMENT" && parent.hierarchyRole !== "UPPER") return reply.code(409).send({ error: "PARENT_MUST_BE_MANAGEMENT_OR_UPPER" });
     if (child.parentAgencyId || child.hierarchyRole !== "INDEPENDENT") return reply.code(409).send({ error: "CHILD_ALREADY_IN_NETWORK" });
     if (await prisma.agency.count({ where: { parentAgencyId: child.id, status: "ACTIVE" } })) return reply.code(409).send({ error: "CHILD_HAS_SUB_AGENCIES" });
-    const childRole = parent.hierarchyRole === "MANAGEMENT" ? "UPPER" : "SUB";
-    const updated = await prisma.agency.update({
-      where: { id: child.id },
-      data: { parentAgencyId: parent.id, hierarchyRole: childRole, hierarchyEffectiveAt: new Date() }
-    });
-    return { linked: true, parentAgencyId: parent.id, childAgencyId: updated.id, hierarchyRole: updated.hierarchyRole };
+    const requestedRole = parent.hierarchyRole === "MANAGEMENT" ? "UPPER" : "SUB";
+    const pending = await prisma.agencyHierarchyRequest.findFirst({ where: { parentAgencyId: parent.id, childAgencyId: child.id, status: "PENDING" } });
+    if (pending) return reply.code(409).send({ error: "HIERARCHY_REQUEST_ALREADY_PENDING", requestId: pending.id });
+    const request = await prisma.agencyHierarchyRequest.create({ data: { parentAgencyId: parent.id, childAgencyId: child.id, requestedByUserId: actorId, requestedRole } });
+    return reply.code(202).send({ requested: true, requestId: request.id, requestedRole, requiresChildAgencyApproval: true });
   });
 
+  app.post("/api/v1/agency/hierarchy/requests/:requestId/accept", async (req, reply) => {
+    const actorId = await requireVerifiedUser(req, reply); if (!actorId) return;
+    const params = z.object({ requestId: z.string().uuid() }).safeParse(req.params);
+    if (!params.success) return reply.code(400).send({ error: "INVALID_REQUEST_ID" });
+    const request = await prisma.agencyHierarchyRequest.findUnique({ where: { id: params.data.requestId }, include: { parentAgency: true, childAgency: true } });
+    if (!request || request.status !== "PENDING") return reply.code(404).send({ error: "PENDING_HIERARCHY_REQUEST_NOT_FOUND" });
+    if (!await requireAgencyTransferManager(actorId, request.childAgencyId)) return reply.code(403).send({ error: "CHILD_AGENCY_MANAGER_APPROVAL_REQUIRED" });
+    if (request.childAgency.parentAgencyId || request.childAgency.hierarchyRole !== "INDEPENDENT" || request.parentAgency.status !== "ACTIVE" || request.childAgency.status !== "ACTIVE") return reply.code(409).send({ error: "HIERARCHY_STATE_CHANGED" });
+    const currentParentRole = request.parentAgency.hierarchyRole;
+    const expectedRole = currentParentRole === "MANAGEMENT" ? "UPPER" : currentParentRole === "UPPER" ? "SUB" : null;
+    if (!expectedRole || expectedRole !== request.requestedRole) return reply.code(409).send({ error: "PARENT_HIERARCHY_CHANGED" });
+    const result = await prisma.$transaction(async tx => {
+      const fresh = await tx.agencyHierarchyRequest.findUnique({ where: { id: request.id } });
+      if (!fresh || fresh.status !== "PENDING") throw new Error("REQUEST_ALREADY_REVIEWED");
+      const updatedChild = await tx.agency.update({ where: { id: request.childAgencyId }, data: { parentAgencyId: request.parentAgencyId, hierarchyRole: expectedRole, hierarchyEffectiveAt: new Date() } });
+      await tx.agencyHierarchyRequest.update({ where: { id: request.id }, data: { status: "ACCEPTED", reviewedByUserId: actorId, reviewedAt: new Date() } });
+      return updatedChild;
+    }, { isolationLevel: "Serializable" });
+    return { accepted: true, childAgencyId: result.id, hierarchyRole: result.hierarchyRole, parentAgencyId: result.parentAgencyId };
+  });
+
+  app.post("/api/v1/agency/hierarchy/requests/:requestId/decline", async (req, reply) => {
+    const actorId = await requireVerifiedUser(req, reply); if (!actorId) return;
+    const params = z.object({ requestId: z.string().uuid() }).safeParse(req.params);
+    if (!params.success) return reply.code(400).send({ error: "INVALID_REQUEST_ID" });
+    const request = await prisma.agencyHierarchyRequest.findUnique({ where: { id: params.data.requestId } });
+    if (!request || request.status !== "PENDING") return reply.code(404).send({ error: "PENDING_HIERARCHY_REQUEST_NOT_FOUND" });
+    if (!await requireAgencyTransferManager(actorId, request.childAgencyId)) return reply.code(403).send({ error: "CHILD_AGENCY_MANAGER_APPROVAL_REQUIRED" });
+    await prisma.agencyHierarchyRequest.update({ where: { id: request.id }, data: { status: "DECLINED", reviewedByUserId: actorId, reviewedAt: new Date() } });
+    return { declined: true };
+  });
   app.get("/api/v1/agency/hierarchy", async (req, reply) => {
     const actorId = await requireVerifiedUser(req, reply); if (!actorId) return;
     const query = z.object({ agencyId: z.string().uuid() }).safeParse(req.query);
