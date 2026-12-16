@@ -433,14 +433,16 @@ model DeviceBan {
 
 model IdentityVerification {
   id String @id @default(uuid()) @db.Uuid
-  userId String @db.Uuid
+  userId String? @db.Uuid
   provider String @db.VarChar(40)
   providerSubjectHash String @unique @db.VarChar(128)
   status String @default("VERIFIED") @db.VarChar(16)
   verifiedAt DateTime @default(now())
   revokedAt DateTime?
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  retentionUntil DateTime?
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
   @@index([userId, status, revokedAt])
+  @@index([retentionUntil])
 }
 
 model AgencyTransfer {
@@ -451,8 +453,8 @@ model AgencyTransfer {
   status String @default("REQUESTED") @db.VarChar(24)
   metricsWindowStartsAt DateTime
   metricsWindowEndsAt DateTime
-  eligibleDiamonds90d BigInt @default(0)
-  averageMonthlyDiamonds BigInt @default(0)
+  grossGiftDiamonds90d BigInt @default(0)
+  averageGrossMonthlyDiamonds BigInt @default(0)
   proposedFeeMinor BigInt?
   currency String @default("TRY") @db.VarChar(3)
   feePolicyVersion String @default("UNSET") @db.VarChar(32)
