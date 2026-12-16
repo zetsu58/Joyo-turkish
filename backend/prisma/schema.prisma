@@ -56,6 +56,10 @@ model User {
   transferEvidenceSubmitted AgencyTransferEvidence[]
   agencyMessages AgencyMessage[]
   coinBankOrders CoinBankOrder[]
+  coinStockRequests AgencyCoinStockRequest[]
+  coinInventory AgencyCoinInventory?
+  dealerAccounts AgencyDealerAccount[]
+  dealerTransfers AgencyDealerCoinTransfer[]
 }
 model Profile {
   userId String @id @db.Uuid
@@ -111,6 +115,7 @@ model MediaAsset {
   momentPost MomentPost? @relation("MomentImage")
   agencyTransferEvidence AgencyTransferEvidence?
   coinBankOrderEvidence CoinBankOrder? @relation("CoinBankOrderEvidence")
+  coinStockRequestEvidence AgencyCoinStockRequest? @relation("CoinStockRequestEvidence")
   @@index([userId, createdAt])
   @@index([status, createdAt])
 }
@@ -544,4 +549,68 @@ model CoinBankOrder {
   evidence MediaAsset? @relation("CoinBankOrderEvidence", fields: [evidenceAssetId], references: [id], onDelete: Restrict)
   @@index([agencyId, status, createdAt])
   @@index([buyerId, status, createdAt])
+}
+
+
+model AgencyCoinInventory {
+  id String @id @default(uuid()) @db.Uuid
+  agencyId String @unique @db.Uuid
+  balance BigInt @default(0)
+  updatedAt DateTime @updatedAt
+  agency Agency @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+}
+
+model AgencyCoinStockRequest {
+  id String @id @default(uuid()) @db.Uuid
+  agencyId String @db.Uuid
+  requestedByUserId String @db.Uuid
+  evidenceAssetId String? @unique @db.Uuid
+  coinAmount BigInt
+  priceMinor BigInt
+  currency String @default("TRY") @db.VarChar(3)
+  status String @default("PROOF_SUBMITTED") @db.VarChar(20)
+  reviewedByUserId String? @db.Uuid
+  reviewedAt DateTime?
+  reviewNote String? @db.VarChar(500)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  agency Agency @relation(fields: [agencyId], references: [id], onDelete: Restrict)
+  requester User @relation("CoinStockRequester", fields: [requestedByUserId], references: [id], onDelete: Restrict)
+  reviewer User? @relation("CoinStockReviewer", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+  evidence MediaAsset? @relation("CoinStockRequestEvidence", fields: [evidenceAssetId], references: [id], onDelete: Restrict)
+  @@index([agencyId, status, createdAt])
+}
+
+model AgencyDealerAccount {
+  id String @id @default(uuid()) @db.Uuid
+  agencyId String @db.Uuid
+  dealerUserId String @db.Uuid
+  createdByUserId String @db.Uuid
+  status String @default("ACTIVE") @db.VarChar(16)
+  dailyLimit BigInt @default(1000000)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  agency Agency @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  dealer User @relation("AgencyDealer", fields: [dealerUserId], references: [id], onDelete: Restrict)
+  createdBy User @relation("DealerAccountCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  transfers AgencyDealerCoinTransfer[]
+  @@unique([agencyId, dealerUserId])
+  @@index([dealerUserId, status])
+}
+
+model AgencyDealerCoinTransfer {
+  id String @id @default(uuid()) @db.Uuid
+  agencyId String @db.Uuid
+  dealerAccountId String @db.Uuid
+  dealerUserId String @db.Uuid
+  customerUserId String @db.Uuid
+  coinAmount BigInt
+  idempotencyKey String @unique @db.VarChar(128)
+  createdAt DateTime @default(now())
+  agency Agency @relation(fields: [agencyId], references: [id], onDelete: Restrict)
+  dealerAccount AgencyDealerAccount @relation(fields: [dealerAccountId], references: [id], onDelete: Restrict)
+  dealer User @relation("DealerCoinSender", fields: [dealerUserId], references: [id], onDelete: Restrict)
+  customer User @relation("DealerCoinRecipient", fields: [customerUserId], references: [id], onDelete: Restrict)
+  @@index([agencyId, createdAt])
+  @@index([customerUserId, createdAt])
 }
