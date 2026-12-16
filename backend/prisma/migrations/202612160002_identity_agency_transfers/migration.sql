@@ -1,16 +1,18 @@
 CREATE TABLE "IdentityVerification" (
   "id" UUID NOT NULL,
-  "userId" UUID NOT NULL,
+  "userId" UUID,
   "provider" VARCHAR(40) NOT NULL,
   "providerSubjectHash" VARCHAR(128) NOT NULL,
   "status" VARCHAR(16) NOT NULL DEFAULT 'VERIFIED',
   "verifiedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   "revokedAt" TIMESTAMP(3),
+  "retentionUntil" TIMESTAMP(3),
   CONSTRAINT "IdentityVerification_pkey" PRIMARY KEY ("id")
 );
 CREATE UNIQUE INDEX "IdentityVerification_providerSubjectHash_key" ON "IdentityVerification"("providerSubjectHash");
 CREATE INDEX "IdentityVerification_userId_status_revokedAt_idx" ON "IdentityVerification"("userId", "status", "revokedAt");
-ALTER TABLE "IdentityVerification" ADD CONSTRAINT "IdentityVerification_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "IdentityVerification" ADD CONSTRAINT "IdentityVerification_userId_fkey" FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+CREATE INDEX "IdentityVerification_retentionUntil_idx" ON "IdentityVerification"("retentionUntil");
 
 CREATE TABLE "AgencyTransfer" (
   "id" UUID NOT NULL,
@@ -20,8 +22,8 @@ CREATE TABLE "AgencyTransfer" (
   "status" VARCHAR(24) NOT NULL DEFAULT 'REQUESTED',
   "metricsWindowStartsAt" TIMESTAMP(3) NOT NULL,
   "metricsWindowEndsAt" TIMESTAMP(3) NOT NULL,
-  "eligibleDiamonds90d" BIGINT NOT NULL DEFAULT 0,
-  "averageMonthlyDiamonds" BIGINT NOT NULL DEFAULT 0,
+  "grossGiftDiamonds90d" BIGINT NOT NULL DEFAULT 0,
+  "averageGrossMonthlyDiamonds" BIGINT NOT NULL DEFAULT 0,
   "proposedFeeMinor" BIGINT,
   "currency" VARCHAR(3) NOT NULL DEFAULT 'TRY',
   "feePolicyVersion" VARCHAR(32) NOT NULL DEFAULT 'UNSET',
