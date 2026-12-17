@@ -15,6 +15,7 @@ class LiveKitVoiceRoomSession(context: Context) {
     private val mutex = Mutex()
     private var room: Room? = null
     private var activeRoomId: String? = null
+    private var microphonePublishAllowed: Boolean = false
 
     suspend fun connect(
         roomId: String,
@@ -28,16 +29,16 @@ class LiveKitVoiceRoomSession(context: Context) {
         room?.disconnect()
         room = null
         activeRoomId = null
+        microphonePublishAllowed = false
 
         val nextRoom = LiveKit.create(appContext)
         try {
             nextRoom.connect(serverUrl, participantToken)
             // Joining never opens the microphone automatically. The user must explicitly unmute.
-            if (!nextRoom.localParticipant.setMicrophoneEnabled(false)) {
-                throw IllegalStateException("Mikrofon başlangıçta sessize alınamadı.")
-            }
+            nextRoom.localParticipant.setMicrophoneEnabled(false)
             room = nextRoom
             activeRoomId = roomId
+            microphonePublishAllowed = canPublishAudio
         } catch (error: Throwable) {
             nextRoom.disconnect()
             throw error
@@ -46,6 +47,7 @@ class LiveKitVoiceRoomSession(context: Context) {
 
     suspend fun setMicrophoneEnabled(enabled: Boolean): Boolean = mutex.withLock {
         val active = room ?: return@withLock false
+        if (enabled && !microphonePublishAllowed) return@withLock false
         active.localParticipant.setMicrophoneEnabled(enabled)
     }
 
@@ -53,6 +55,7 @@ class LiveKitVoiceRoomSession(context: Context) {
         room?.disconnect()
         room = null
         activeRoomId = null
+        microphonePublishAllowed = false
     }
 
     fun isConnectedTo(roomId: String): Boolean = activeRoomId == roomId && room != null
