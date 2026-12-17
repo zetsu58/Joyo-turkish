@@ -47,7 +47,9 @@ class LiveKitVoiceRoomSession(context: Context) {
 
     suspend fun updatePublishPermission(allowed: Boolean) = mutex.withLock {
         microphonePublishAllowed = allowed
-        if (!allowed) room?.localParticipant?.setMicrophoneEnabled(false)
+        if (!allowed) {
+            runCatching { room?.localParticipant?.setMicrophoneEnabled(false) }
+        }
     }
 
     suspend fun setMicrophoneEnabled(enabled: Boolean): Boolean = mutex.withLock {
