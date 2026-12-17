@@ -13,6 +13,8 @@ import com.example.data.billing.PlayBillingCoordinator
 import com.example.data.billing.PlayPurchaseOutcome
 import com.example.data.local.KarsimaDatabase
 import com.example.data.local.SessionDataStore
+import com.example.data.remote.AgencyCommissionListDto
+import com.example.data.remote.CoinBankMovementsResponseDto
 import com.example.data.remote.BackendConnectionStatus
 import com.example.data.remote.MomentCommentDto
 import com.example.data.remote.NetworkClient
@@ -130,6 +132,10 @@ data class JoyoFeatureUiState(
     val moderationStats: ModerationStats? = null,
     val searchedUsers: List<UserProfile> = emptyList(),
     val agencyTiers: List<AgencyTierConfig> = emptyList(),
+    val agencyCommissionReport: AgencyCommissionListDto? = null,
+    val coinBankMovements: CoinBankMovementsResponseDto? = null,
+    val isAgencyReportLoading: Boolean = false,
+    val agencyReportError: String? = null,
     val weeklyHostBonus: WeeklyHostBonusState = WeeklyHostBonusState(),
     val backendStatus: BackendConnectionStatus = NetworkClient.getConnectionStatus(),
     val billingAvailability: BillingAvailability = BillingAvailability.Blocked("Kontrol ediliyor"),
@@ -338,6 +344,31 @@ class JoyoViewModel(
         if (!hasActiveAudio) {
             audioController?.release()
             appContext?.let { VoiceSessionForegroundService.stop(it) }
+        }
+    }
+
+    fun refreshAgencyFinancialReports(agencyId: String, periodKey: String? = null) {
+        if (agencyId.isBlank()) {
+            _uiState.update { it.copy(agencyReportError = "Ajans hesabı seçili değil.", isAgencyReportLoading = false) }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(isAgencyReportLoading = true, agencyReportError = null) }
+            val commissions = voiceAgencyRepository.fetchAgencyCommissions(agencyId, periodKey)
+            val movements = voiceAgencyRepository.fetchAgencyCoinBankMovements(agencyId, 30)
+            _uiState.update { state ->
+                val commissionData = commissions.getOrNull()
+                val movementData = movements.getOrNull()
+                state.copy(
+                    agencyCommissionReport = commissionData ?: state.agencyCommissionReport,
+                    coinBankMovements = movementData ?: state.coinBankMovements,
+                    isAgencyReportLoading = false,
+                    agencyReportError = listOfNotNull(
+                        commissions.exceptionOrNull()?.message,
+                        movements.exceptionOrNull()?.message
+                    ).distinct().joinToString(" • ").ifBlank { null }
+                )
+            }
         }
     }
 
