@@ -236,7 +236,9 @@ data class VoiceRoomJoinLiveKitDto(
 @JsonClass(generateAdapter = true)
 data class VoiceRoomJoinResponseDto(
     val room: VoiceRoomListItemDto,
-    val liveKit: VoiceRoomJoinLiveKitDto
+    val liveKit: VoiceRoomJoinLiveKitDto,
+    val grantedRole: String,
+    val canPublishAudio: Boolean
 )
 
 @JsonClass(generateAdapter = true)
@@ -516,6 +518,9 @@ interface KarsimaApiService {
 
     @POST("api/v1/rooms/{roomId}/leave")
     suspend fun leaveVoiceRoom(@Path("roomId") roomId: String): Response<Unit>
+
+    @DELETE("api/v1/rooms/{roomId}")
+    suspend fun closeVoiceRoom(@Path("roomId") roomId: String): Response<Unit>
 
     @POST("api/v1/rooms/{roomId}/token")
     suspend fun requestRoomToken(
