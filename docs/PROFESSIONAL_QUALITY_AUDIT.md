@@ -1,0 +1,118 @@
+# JOYO — Profesyonel kalite denetimi
+
+Denetim tarihi: 2026-12-17  
+Depo: zetsu58/Joyo-turkish / main  
+Kapsam: kaynak kodu ve mevcut proje belgeleri; bu belge fiziksel cihaz testi veya yayın onayı değildir.
+
+## Yönetici özeti
+
+JOYO'nun ürün kapsamı geniş: Kotlin + Jetpack Compose istemci, Fastify/TypeScript API, Prisma/PostgreSQL, LiveKit ses altyapısı, sosyal akış, cüzdan ve ajans modülleri. Ancak ekran/endpoint varlığı üretim işlevselliğini kanıtlamaz. Mevcut belgeler Android ve backend derlemesinin, Prisma doğrulamasının, canlı API testlerinin ve iki cihazlı ses testlerinin henüz çalıştırılmadığını açıkça belirtiyor.
+
+**Genel karar: üretime hazır değil.** Öncelik yeni özellik eklemek değil; güvenlik, gerçek zamanlı tutarlılık, finansal doğruluk, hata toparlama ve test kanıtlarını tamamlamaktır.
+
+## Görsel kalite ve etkileşim standardı
+
+Google Play / Android kalite ölçütleriyle karşılaştırıldığında aşağıdaki kriterler tüm ana ekranlarda zorunlu kabul edilmelidir:
+
+- 360 dp dar ekran, büyük ekran, farklı ekran yoğunlukları ve sistem font ölçeklerinde taşma olmaması.
+- Dokunma hedefleri en az 48 dp; küçük metinde en az 4.5:1, büyük metin ve grafiklerde en az 3:1 kontrast.
+- İkon-only kontrollerde anlamlı TalkBack açıklaması; dekoratif görsellerin erişilebilirlik ağacını kirletmemesi.
+- Yükleniyor, boş, hata, çevrimdışı, tekrar dene ve işlem başarılı durumlarının her ekranda tasarlanması.
+- Kart, rozet, ikon, tipografi, boşluk, köşe yarıçapı ve animasyonların ortak tasarım token'larıyla yönetilmesi; ekranlar arasında rastgele stil farkı olmaması.
+- Görsel ağırlığı yüksek odalarda katılımcı avatarları, koltuklar, isim/rozet ve moderasyon aksiyonları küçük ekranlarda üst üste binmemeli. Gizli kullanıcı adı, profil bağlantısı veya gerçek hesap kimliği üzerinden açığa çıkmamalı.
+- Coin Bank ve ajans ekranlarında bakiye, stok, bekleyen işlem ve tamamlanan işlem birbirinden görsel olarak ayrılmalı; tutarlar ve işlem geçmişi sunucu cevabına dayanmalı.
+
+Kaynak kodu taraması tek başına uygulamanın gerçek piksel kalitesini, animasyon akıcılığını veya cihazdaki taşmaları doğrulayamaz. Bunun için güncel APK'nın gerçek cihaz ekran kayıtları ve ekran görüntüleri gerekir.
+
+## Kritik bulgular — P0
+
+### 1. Gerçek zamanlı oda katılımcı listesi ve olay akışı eksik
+Mevcut Android LiveKit entegrasyonu kullanıcının kendi koltuk/rol yetkisini periyodik yeniliyor. Bu, diğer katılımcıların katılma/ayrılma, mikrofon durumu, koltuk değişimi ve moderasyon olaylarını bütün cihazlarda anlık ve tutarlı göstermeye yetmez.
+
+Gerekli düzeltme:
+- Oda olayları için doğrulanmış WebSocket/realtime kanal veya LiveKit participant event + sunucu olay kaynağı.
+- Sunucu otoriter roster: opaque participant ID, görünen ad, rol, seatIndex, hidden flag (yalnızca maskelenmiş sunum), mic publish state.
+- Join/leave/promote/demote/mute/kick/host-transfer olayları sürümlü ve idempotent olmalı.
+- Bağlantı kopunca REST snapshot ile state reconciliation; yeniden bağlanınca eski yetkiler kesinlikle geri gelmemeli.
+- Gizli kullanıcı için tüm oda API'lerinde gerçek username/userId sızıntısı test edilmeli.
+
+### 2. Gizli kimlik API seviyesinde uçtan uca kanıtlanmamış
+LiveKit token'ında room-scoped opaque identity kullanımı mevcut. Buna rağmen roadmap, tüm room-facing API yanıtlarında gizli kullanıcı maskelemesinin ve otomatik reconnect davranışının henüz test edilmediğini belirtiyor. Tek bir endpointteki maskeleme yeterli değildir.
+
+Gerekli düzeltme:
+- Oda listesi, roster, chat, hediye, istek kuyruğu, moderasyon, bildirim ve log payload'larında veri sızıntısı testleri.
+- Gizli kimlik aç/kapat işlemi sırasında mevcut LiveKit oturumunun güvenli yenilenmesi.
+- Host/moderatör aksiyonları gerçek kullanıcı kimliğini arayüzde göstermeden opaque iç kimliğe bağlanmalı.
+
+### 3. Ses yetkisi ve oda yaşam döngüsü
+20 saniyelik yetki/koltuk sorgulaması geçici tutarlılık sağlar; anlık rol iptali garantisi değildir. Heartbeat/ghost member temizliği ve LiveKit webhook tabanlı oturum muhasebesi eksik.
+
+Gerekli düzeltme:
+- Sunucu tarafında anlık publish revoke ve participant removal.
+- Heartbeat/TTL ile çöken istemcilerin koltuklarının serbest bırakılması.
+- LiveKit webhook imza doğrulama, duplicate event deduplication, süre hesaplama ve oda kapatma uzlaştırması.
+- 2–3 cihazla aynı anda katılma, kapasite sınırı, host ayrılması, ağ kesintisi ve tekrar bağlanma testleri.
+
+### 4. Finansal işlemler ve Coin Bank
+Cüzdan ve bazı ödeme/hediye ledger altyapıları var; ancak Coin Bank dealer/stock ve admin review ekranları eksik. Ajans komisyonlarında tarihsel üyelik snapshot ve geç gelen hediye düzeltmeleri de muhasebe riski olarak belgelenmiş.
+
+Gerekli düzeltme:
+- Coin Bank stok hareketleri için değiştirilemez, kaynak belge bağlantılı hareket defteri ve tam sayfalama/export.
+- Her kredi/debit için idempotency key, atomik stok + cüzdan + ledger transaction ve reconciliation.
+- Ajans komisyonunu dönem kapanışında tarihsel üyelik snapshot'ı ile hesaplama; geç gelen hediye/iptal düzeltme akışı.
+- Gerçek ödeme sağlayıcısı mutabakatı olmadan Coin Bank satışını veya nakit çekimi aktif etme.
+- Android UI'da yalnızca sunucu bakiyesi göster; yerel demo/fallback bakiyesi gösterme.
+
+## Yüksek öncelikli bulgular — P1
+
+- **Sosyal güvenlik:** kalıcı engelleme, rapor inceleme kuyruğu, itiraz, spam/rate-limit, DM okuma/yazma yetkisi ve Moment görünürlük kuralları uçtan uca tamamlanmalı.
+- **Medya:** S3/R2 anahtarları yapılandırılmalı; dosya türü/boyutu yanında gerçek içerik doğrulama, zararlı içerik tarama, orphan cleanup, CDN/cache ve imzalı URL yenileme test edilmeli.
+- **Ajans:** aile sohbeti Android ekranı, realtime teslimat, rapor/silme/retention; bayi ve admin stok onay ekranları tamamlanmalı.
+- **Bildirim:** push token kaydı, mesaj/istek/oda daveti bildirimleri, deep link ve kullanıcı tercihleri.
+- **Kimlik doğrulama:** hesap silme, token rotation, cihaz oturumu iptali, e-posta doğrulama ve KVKK rıza akışları test edilmeli.
+- **Gözlemlenebilirlik:** crash/ANR raporu, API correlation ID, structured logs, latency/error dashboard ve hassas veri redaksiyonu.
+- **Performans:** Release + R8 profilinde cold start, feed scroll, oda açılışı ve resim listesi ölçülmeli; Baseline Profile ve Compose recomposition/Perfetto izleriyle optimize edilmeli.
+
+## P2 — ürün kalitesi ve farklılaşma
+
+- Canlı altyazı/çeviri: yalnızca açık rıza ile ve oda bazında kapatılabilir.
+- Host co-host / zamanlanmış konuşmacı sırası ve güvenli host devri.
+- İlgi alanı ve dil tabanlı oda keşfi, arama ve etiketler.
+- Profilde sabitlenmiş Moment, kazanılmış rozetler ve gizlilik kontrollü ziyaretçi ayarları.
+- Erişilebilirlik: canlı altyazı, büyük kontrol modu, azaltılmış hareket, TalkBack iyileştirmeleri.
+- Güvenli oda modu: yavaş mod, takipçi kısıtı, yeni hesap kısıtı ve geçici oda kilidi.
+
+## Test ve çıkış kapıları
+
+Aşağıdakiler kanıtlanmadan sürüm yayınlanmamalı:
+1. `./gradlew :app:assembleDebug`, `./gradlew :app:testDebugUnitTest`, `./gradlew :app:lintDebug`.
+2. Backend `npm run db:validate` ve `npm run build`.
+3. Migration'ların kontrollü veritabanında uygulanması ve rollback/backup planı.
+4. İki/üç fiziksel cihazla ses, Bluetooth, arka plan, bağlantı kopması, host ayrılması ve yetki iptali testleri.
+5. Play Billing lisans testi, satın alma iptali/voided purchase, hediye ve Coin Bank mutabakat testleri.
+6. OWASP MASVS/MASTG temelinde mobil güvenlik testi.
+7. 7 dil, açık/koyu tema, 360 dp, büyük font, TalkBack ve 48 dp hedef denetimi.
+8. Play Store Data safety, yaş derecelendirmesi, gizlilik/KVKK metinleri ve içerik moderasyon prosedürü.
+
+Her test kaydında cihaz modeli, Android sürümü, uygulama sürümü, tarih, sonuç ve hata bağlantısı bulunmalı. Checklist kutusunun işaretli olması test kanıtı değildir.
+
+## Öğrenme kaynakları — makale ve video
+
+### Resmî makaleler / standartlar
+- Android Core App Quality: https://developer.android.com/docs/quality-guidelines/core-app-quality
+- Android Technical Quality: https://developer.android.com/quality/technical
+- Jetpack Compose Performance: https://developer.android.com/develop/ui/compose/performance
+- Compose Best Practices: https://developer.android.com/develop/ui/compose/performance/bestpractices
+- OWASP MASVS: https://mas.owasp.org/MASVS/
+- OWASP MASTG: https://mas.owasp.org/MASTG/
+- LiveKit Android SDK: https://docs.livekit.io/home/client/connect/
+
+### Videolar
+- Android Developers — Outperform yourself in Compose (Perfetto, recomposition tracing, stability): https://www.youtube.com/watch?v=t5ujT_o8qj0
+- NowSecure — OWASP MASVS and MASTG Explained: https://www.youtube.com/watch?v=3DW14eEOvn0
+
+Önerilen sıra: önce Compose performans videosu ve Android kalite rehberi; sonra MASVS/MASTG; ardından LiveKit bağlantı/participant event dokümantasyonu. Bunlar JOYO'nun kullandığı Kotlin/Compose, LiveKit ve güvenlik alanlarıyla doğrudan ilişkilidir.
+
+## Bu denetimin sınırları
+
+Bu incelemede kaynak kodu ve mevcut proje belgeleri okundu; internet kaynakları karşılaştırma için kullanıldı. Android/TypeScript derlemesi, Prisma doğrulaması, veritabanı migration'ı, canlı servis çağrısı, APK çalıştırma, fiziksel cihaz veya ekran görüntüsü incelemesi yapılmadı. Bu nedenle burada “düzeltildi” denilen bir konu ancak ilgili commit ve test kanıtı oluştuğunda tamamlandı sayılmalıdır.
