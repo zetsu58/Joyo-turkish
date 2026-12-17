@@ -141,3 +141,11 @@ Bu denetimden sonra oda katılımcı listesi için ilk güvenli API katmanı ekl
 - This is periodic snapshot reconciliation, not a real-time event stream. LiveKit participant events, server-pushed role/mute/seat changes, secure moderation action identifiers, reconnect recovery, and token refresh remain outstanding.
 - Verification: GitHub file writes were re-fetched and SHA-verified. No Gradle build, Kotlin compile, unit test, backend integration test, APK install, or physical-device test was run. Production readiness is not established.
 - Follow-up correction: the server roster now preserves the `MODERATOR` role instead of collapsing it into `LISTENER`; the Android participant sheet labels and visually distinguishes moderators. This is role display only; it does not grant new server privileges.
+
+
+## 2026-12-17 takip düzeltmesi — oda moderasyon yanıtları
+
+- Katılımcı listesi, konuşmacı yükseltme ve konuşmacı indirme yanıtları aynı oda-kapsamlı HMAC `participantKey` üreticisini kullanıyor.
+- Promote/demote başarı yanıtlarından ham `targetUserId` kaldırıldı. Böylece bu aksiyonların cevabı gizli kullanıcının hesap UUID'sini istemciye geri sızdırmıyor.
+- Yetkilendirme hâlâ sunucu tarafında oda sahibi kontrolüne dayanıyor; istemciden gelen hedef UUID'si bu aşamada istek sözleşmesinde duruyor. Opaque anahtar ile hedef çözümleme ve Android moderasyon akışı henüz uçtan uca bağlanmış değildir.
+- Kaynak değişikliği GitHub `main` dalına yazıldı ve yeniden okunarak doğrulanmalıdır. Backend derlemesi, otomatik test veya cihaz testi bu değişiklik için çalıştırılmış sayılmaz.
