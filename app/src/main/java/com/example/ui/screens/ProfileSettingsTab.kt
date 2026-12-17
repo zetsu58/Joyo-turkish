@@ -135,7 +135,8 @@ fun ProfileAndSettingsTab(
     friendsCount: Int = 0,
     pendingRequestsCount: Int = 0,
     onClearCache: () -> Unit = {},
-    giftHistory: List<GiftHistoryEntry> = emptyList()
+    giftHistory: List<GiftHistoryEntry> = emptyList(),
+    isAgencyLeader: Boolean = false
 ) {
     val context = LocalContext.current
     var showKvkkDialog by rememberSaveable { mutableStateOf(false) }
@@ -333,7 +334,27 @@ fun ProfileAndSettingsTab(
                     if (profile.voiceVerified) {
                         ProfileStatusBadge(text = "Ses Doğrulandı", verified = true)
                     }
+                    if (isAgencyLeader) {
+                        AgencyRoleBadge(
+                            text = "Ajans Lideri",
+                            icon = Icons.Outlined.WorkspacePremium,
+                            background = Color(0xFFFFE2A3),
+                            foreground = Color(0xFF694300)
+                        )
+                        AgencyRoleBadge(
+                            text = "Coin Bank",
+                            icon = Icons.Outlined.Storefront,
+                            background = Color(0xFFFFD54F),
+                            foreground = Color(0xFF553B00)
+                        )
+                    }
                     if (profile.hostStatus == HostStatus.APPROVED) {
+                        AgencyRoleBadge(
+                            text = "JOYO Yayıncısı",
+                            icon = Icons.Outlined.Mic,
+                            background = Color(0xFFE3D5FF),
+                            foreground = Color(0xFF512A83)
+                        )
                         ProfileStatusBadge(text = "Onaylı Yayıncı", verified = true)
                     } else if (profile.hostStatus == HostStatus.PENDING) {
                         ProfileStatusBadge(text = "Ajans Başvurusu Bekliyor", verified = false)
@@ -983,6 +1004,29 @@ private fun ProfileVipBadge() {
                 style = MaterialTheme.typography.labelSmall,
                 color = Color(0xFFFFDFA0)
             )
+        }
+    }
+}
+
+@Composable
+private fun AgencyRoleBadge(
+    text: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    background: Color,
+    foreground: Color
+) {
+    Surface(
+        color = background,
+        shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.dp, foreground.copy(alpha = 0.24f))
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Icon(icon, contentDescription = null, tint = foreground, modifier = Modifier.size(15.dp))
+            Text(text, color = foreground, style = MaterialTheme.typography.labelSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
         }
     }
 }
