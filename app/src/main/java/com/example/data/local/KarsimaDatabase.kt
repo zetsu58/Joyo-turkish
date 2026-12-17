@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [
@@ -43,7 +45,7 @@ import androidx.room.RoomDatabase
         GiftHistoryEntity::class,
         ClaimedNonceEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 abstract class KarsimaDatabase : RoomDatabase() {
@@ -51,6 +53,12 @@ abstract class KarsimaDatabase : RoomDatabase() {
     abstract fun featureDao(): FeatureDao
 
     companion object {
+        private val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE room_speaker_requests ADD COLUMN processingStartedAtMillis INTEGER")
+            }
+        }
+
         @Volatile
         private var instance: KarsimaDatabase? = null
 
@@ -61,6 +69,7 @@ abstract class KarsimaDatabase : RoomDatabase() {
                     KarsimaDatabase::class.java,
                     "karsima.db"
                 )
+                    .addMigrations(MIGRATION_5_6)
                     .fallbackToDestructiveMigration(true)
                     .build()
                     .also { instance = it }
