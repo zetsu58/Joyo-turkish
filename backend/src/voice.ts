@@ -393,6 +393,58 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
     return reply.code(204).send();
   });
 
+  // Room roster deliberately exposes only room-scoped opaque participant keys.
+  // Real account IDs are never returned, including for hidden identities.
+  app.get("/api/v1/rooms/:roomId/participants", async (req, reply) => {
+    const userId = await requireVerifiedUser(req, reply);
+    if (!userId) return;
+    const params = z.object({ roomId: z.string().uuid() }).safeParse(req.params);
+    if (!params.success) return reply.code(400).send({ error: "INVALID_INPUT" });
+    const room = await prisma.voiceRoom.findUnique({
+      where: { id: params.data.roomId },
+      select: { id: true, isActive: true }
+    });
+    if (!room || !room.isActive) return reply.code(404).send({ error: "ROOM_NOT_FOUND" });
+    const membership = await prisma.voiceRoomMember.findUnique({
+      where: { roomId_userId: { roomId: room.id, userId } },
+      select: { id: true }
+    });
+    if (!membership) return reply.code(403).send({ error: "ROOM_MEMBERSHIP_REQUIRED" });
+    const members = await prisma.voiceRoomMember.findMany({
+      where: { roomId: room.id },
+      orderBy: [{ seatIndex: "asc" }, { createdAt: "asc" }],
+      select: { userId: true, role: true, seatIndex: true, createdAt: true }
+    });
+    const peerIds = members.map(member => member.userId).filter(id => id !== userId);
+    const blocks = peerIds.length ? await prisma.userBlock.findMany({
+      where: { OR: [{ blockerId: userId, blockedId: { in: peerIds } }, { blockerId: { in: peerIds }, blockedId: userId }] },
+      select: { blockerId: true, blockedId: true }
+    }) : [];
+    const blockedIds = new Set(blocks.map(block => block.blockerId === userId ? block.blockedId : block.blockerId));
+    const visibleMembers = members.filter(member => !blockedIds.has(member.userId));
+    const profiles = await prisma.profile.findMany({
+      where: { userId: { in: visibleMembers.map(member => member.userId) } },
+      select: { userId: true, username: true, hiddenRoomIdentity: true }
+    });
+    const profileByUser = new Map(profiles.map(profile => [profile.userId, profile]));
+    return {
+      roomId: room.id,
+      participants: visibleMembers.map(member => {
+        const profile = profileByUser.get(member.userId);
+        const hidden = Boolean(profile?.hiddenRoomIdentity);
+        return {
+          participantKey: createHmac("sha256", config.JWT_ACCESS_SECRET)
+            .update(room.id + ":roster:" + member.userId).digest("hex").slice(0, 40),
+          displayName: hidden ? "Gizli Kişi" : profile?.username ?? "Joyo üyesi",
+          role: member.role === "HOST" ? "HOST" : member.seatIndex !== null ? "SPEAKER" : "LISTENER",
+          seatIndex: member.seatIndex,
+          isHidden: hidden,
+          joinedAt: member.createdAt.toISOString()
+        };
+      })
+    };
+  });
+
   // Token endpoint used by the Android client. Role is derived from persisted
   // membership; a client-supplied requestedRole is never trusted for privileges.
   app.post("/api/v1/rooms/:roomId/token", async (req, reply) => {
