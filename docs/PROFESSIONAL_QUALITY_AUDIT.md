@@ -116,3 +116,18 @@ Her test kaydında cihaz modeli, Android sürümü, uygulama sürümü, tarih, s
 ## Bu denetimin sınırları
 
 Bu incelemede kaynak kodu ve mevcut proje belgeleri okundu; internet kaynakları karşılaştırma için kullanıldı. Android/TypeScript derlemesi, Prisma doğrulaması, veritabanı migration'ı, canlı servis çağrısı, APK çalıştırma, fiziksel cihaz veya ekran görüntüsü incelemesi yapılmadı. Bu nedenle burada “düzeltildi” denilen bir konu ancak ilgili commit ve test kanıtı oluştuğunda tamamlandı sayılmalıdır.
+
+
+## 2026-12-17 uygulama ilerleme kaydı
+
+Bu denetimden sonra oda katılımcı listesi için ilk güvenli API katmanı eklendi:
+
+- `GET /api/v1/rooms/:roomId/participants` yalnızca odaya kayıtlı üyeye açık.
+- Yanıtta gerçek `userId` yerine oda kapsamlı HMAC tabanlı `participantKey` kullanılıyor.
+- Gizli kimlikte görünen ad `Gizli Kişi`; normal kullanıcı adı gizli modda yanıtlanmıyor.
+- Engellenen oda üyeleri, karşılıklı engelleme ilişkisi olan kullanıcının roster yanıtından çıkarılıyor.
+- Android Retrofit DTO/API sözleşmesi ve repository üzerinden roster alma fonksiyonu eklendi.
+
+İlgili commitler: `4613109`, `09482e9`, `850d3e0`, `1749f00`.
+
+**Henüz tamamlanmayan kısım:** Bu roster verisi henüz oda ekranının state akışına bağlanmadı; LiveKit participant event'leri, periyodik snapshot uzlaştırması ve promote/demote işlemlerinde gerçek kullanıcı ID'sini istemciye açmadan opaque participant key çözümlemesi ayrıca tamamlanmalı. Bu nedenle bu commitler gerçek zamanlı roster özelliğinin tamamlandığı anlamına gelmez. Derleme ve API testleri de çalıştırılmadı.
