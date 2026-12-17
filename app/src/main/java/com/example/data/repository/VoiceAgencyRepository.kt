@@ -1596,6 +1596,7 @@ class VoiceAgencyRepository(
     ): Result<String> = runCatching {
         val room = featureDao.getVoiceRoomById(roomId) ?: throw IllegalStateException("Oda bulunamadı.")
         ensureActorIsHostOrMod(room, actorId)
+        featureDao.recoverStaleSpeakerRequestClaims(clock() - 10 * 60 * 1000L)
         val req = featureDao.getSpeakerRequestById(requestId)
             ?: throw IllegalStateException("Konuşmacı isteği bulunamadı.")
         if (req.roomId != roomId || req.status != "PENDING") {
@@ -1604,7 +1605,7 @@ class VoiceAgencyRepository(
         val actorName = featureDao.getUserById(actorId)?.username ?: "host"
 
         if (!approve) {
-            val claimed = featureDao.claimPendingSpeakerRequest(requestId, roomId, "REJECTED")
+            val claimed = featureDao.claimPendingSpeakerRequest(requestId, roomId, "REJECTED", clock())
             if (claimed != 1) throw IllegalStateException("Konuşmacı isteği başka bir moderatör tarafından işlendi.")
             featureDao.insertRoomAuditLog(
                 RoomAuditLogEntity(
@@ -1619,7 +1620,7 @@ class VoiceAgencyRepository(
         }
 
         // Claim the pending request atomically so two moderators cannot approve/reject it together.
-        val claimed = featureDao.claimPendingSpeakerRequest(requestId, roomId, "PROCESSING")
+        val claimed = featureDao.claimPendingSpeakerRequest(requestId, roomId, "PROCESSING", clock())
         if (claimed != 1) throw IllegalStateException("Konuşmacı isteği başka bir moderatör tarafından işlendi.")
 
         try {
