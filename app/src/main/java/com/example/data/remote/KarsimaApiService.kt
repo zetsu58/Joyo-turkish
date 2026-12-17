@@ -292,7 +292,8 @@ data class RoomLiveKitTokenResponseDto(
 
 @JsonClass(generateAdapter = true)
 data class SeatAuthorityActionRequestDto(
-    val targetUserId: String,
+    val targetUserId: String? = null,
+    val participantKey: String? = null,
     val seatIndex: Int?,
     val reason: String? = null
 )
