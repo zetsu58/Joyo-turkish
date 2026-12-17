@@ -363,9 +363,11 @@ class JoyoViewModel(
                     agencyCommissionReport = commissionData ?: state.agencyCommissionReport,
                     coinBankMovements = movementData ?: state.coinBankMovements,
                     isAgencyReportLoading = false,
+                    // 403 on Coin Bank is expected for ordinary publishers; only agency managers and
+                    // authorized dealers may inspect the stock ledger. Keep commission access independent.
                     agencyReportError = listOfNotNull(
                         commissions.exceptionOrNull()?.message,
-                        movements.exceptionOrNull()?.message
+                        movements.exceptionOrNull()?.message?.takeUnless { it.contains("HTTP 403") }
                     ).distinct().joinToString(" • ").ifBlank { null }
                 )
             }
