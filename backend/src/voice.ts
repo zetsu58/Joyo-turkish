@@ -609,7 +609,7 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
     if (!params.success || !body.success) return reply.code(400).send({ error: "INVALID_INPUT" });
     const room = await prisma.voiceRoom.findUnique({ where: { id: params.data.roomId } });
     if (!room || !room.isActive) return reply.code(404).send({ error: "ROOM_NOT_FOUND" });
-    if (room.hostId !== userId) return reply.code(403).send({ error: "HOST_ONLY" });
+    if (!(await canManageRoom(room.id, userId, room.hostId))) return reply.code(403).send({ error: "ROOM_MODERATION_REQUIRED" });
     const resolvedTargetUserId = body.data.participantKey
       ? await resolveRoomParticipant(room.id, body.data.participantKey)
       : body.data.targetUserId ?? null;
