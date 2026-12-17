@@ -336,10 +336,10 @@ fun ProfileAndSettingsTab(
                     }
                     if (isAgencyLeader) {
                         AgencyRoleBadge(
-                            text = "Ajans Lideri",
                             icon = Icons.Outlined.WorkspacePremium,
                             background = Color(0xFFFFE2A3),
-                            foreground = Color(0xFF694300)
+                            foreground = Color(0xFF694300),
+                            contentDescription = "Ajans lideri rozeti"
                         )
                         AgencyRoleBadge(
                             text = "Coin Bank",
@@ -350,10 +350,10 @@ fun ProfileAndSettingsTab(
                     }
                     if (profile.hostStatus == HostStatus.APPROVED) {
                         AgencyRoleBadge(
-                            text = "JOYO Yayıncısı",
                             icon = Icons.Outlined.Mic,
                             background = Color(0xFFE3D5FF),
-                            foreground = Color(0xFF512A83)
+                            foreground = Color(0xFF512A83),
+                            contentDescription = "Yayıncı rozeti"
                         )
                         ProfileStatusBadge(text = "Onaylı Yayıncı", verified = true)
                     } else if (profile.hostStatus == HostStatus.PENDING) {
@@ -1010,24 +1010,22 @@ private fun ProfileVipBadge() {
 
 @Composable
 private fun AgencyRoleBadge(
-    text: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     background: Color,
-    foreground: Color
+    foreground: Color,
+    contentDescription: String
 ) {
     Surface(
         color = background,
-        shape = RoundedCornerShape(10.dp),
-        border = BorderStroke(1.dp, foreground.copy(alpha = 0.24f))
+        shape = RoundedCornerShape(50),
+        border = BorderStroke(1.dp, foreground.copy(alpha = 0.28f))
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
-        ) {
-            Icon(icon, contentDescription = null, tint = foreground, modifier = Modifier.size(15.dp))
-            Text(text, color = foreground, style = MaterialTheme.typography.labelSmall, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
-        }
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = foreground,
+            modifier = Modifier.padding(7.dp).size(17.dp)
+        )
     }
 }
 
