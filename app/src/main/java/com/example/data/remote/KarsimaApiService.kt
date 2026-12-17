@@ -214,6 +214,22 @@ data class PlayPurchaseVerifyResponseDto(
 )
 
 @JsonClass(generateAdapter = true)
+data class VoiceRoomListItemDto(
+    val id: String,
+    val title: String,
+    val topic: String = "",
+    val category: String = "GENERAL",
+    val hostId: String,
+    val capacity: Int,
+    val memberCount: Int,
+    val isLocked: Boolean = false,
+    val createdAt: String
+)
+
+@JsonClass(generateAdapter = true)
+data class VoiceRoomListResponseDto(val rooms: List<VoiceRoomListItemDto>)
+
+@JsonClass(generateAdapter = true)
 data class RoomLiveKitTokenRequestDto(
     val roomId: String,
     val requestedRole: String
@@ -460,6 +476,9 @@ interface KarsimaApiService {
     ): Response<MediaAssetAttachResponseDto>
 
     // --- Sesli Oda Yetki, LiveKit Token & Hediye ---
+    @GET("api/v1/rooms")
+    suspend fun fetchVoiceRooms(): Response<VoiceRoomListResponseDto>
+
     @POST("api/v1/rooms/{roomId}/token")
     suspend fun requestRoomToken(
         @Path("roomId") roomId: String,
