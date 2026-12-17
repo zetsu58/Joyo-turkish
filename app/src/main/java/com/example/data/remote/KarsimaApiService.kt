@@ -514,7 +514,7 @@ interface KarsimaApiService {
         @Body body: VoiceRoomJoinRequestDto
     ): Response<VoiceRoomJoinResponseDto>
 
-    @DELETE("api/v1/rooms/{roomId}/leave")
+    @POST("api/v1/rooms/{roomId}/leave")
     suspend fun leaveVoiceRoom(@Path("roomId") roomId: String): Response<Unit>
 
     @POST("api/v1/rooms/{roomId}/token")
