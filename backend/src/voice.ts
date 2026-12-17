@@ -412,8 +412,8 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
     if (!membership) return reply.code(403).send({ error: "ROOM_MEMBERSHIP_REQUIRED" });
     const members = await prisma.voiceRoomMember.findMany({
       where: { roomId: room.id },
-      orderBy: [{ seatIndex: "asc" }, { createdAt: "asc" }],
-      select: { userId: true, role: true, seatIndex: true, createdAt: true }
+      orderBy: [{ seatIndex: "asc" }, { joinedAt: "asc" }],
+      select: { userId: true, role: true, seatIndex: true, joinedAt: true }
     });
     const peerIds = members.map(member => member.userId).filter(id => id !== userId);
     const blocks = peerIds.length ? await prisma.userBlock.findMany({
@@ -439,7 +439,7 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
           role: member.role === "HOST" ? "HOST" : member.seatIndex !== null ? "SPEAKER" : "LISTENER",
           seatIndex: member.seatIndex,
           isHidden: hidden,
-          joinedAt: member.createdAt.toISOString()
+          joinedAt: member.joinedAt.toISOString()
         };
       })
     };
