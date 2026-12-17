@@ -172,3 +172,14 @@ Bu turda Android konuşmacı kuyruğu ve koltuk yönetimi, opaque katılımcı a
 8. Konuşmacı isteği onaylanmadan önce isteğin aynı odaya ait ve `PENDING` durumda olduğu kontrol ediliyor.
 
 **Sınırlar ve doğrulama:** GitHub `main` üzerindeki dört dosya yeniden okunarak SHA düzeyinde doğrulandı. Backend/Android derlemesi, birim veya entegrasyon testleri, gerçek API çağrısı ve cihaz testi çalıştırılmadı. Konuşmacı isteği durumunda eşzamanlı çift onay/race-condition koruması ayrıca test edilmelidir. Canlı ortamda moderatörlük yetkisi ve LiveKit izin senkronizasyonu doğrulanmadan üretim hazır kabul edilmemelidir.
+## 2026-12-17 test hazırlığı — sesli oda sağlamlaştırma paketi
+
+- Sesli oda leave, roster, token, opaque-key, promote ve demote uç noktalarına ayrı hız sınırları eklendi; join sınırı korunuyor.
+- Promote: zaten koltukta olan kullanıcı reddedilir; koltuk/rol yalnızca beklenen eski durum eşleşiyorsa değiştirilir; LiveKit hatasında geri alma da koşullu yapılır.
+- Demote: koltukta olmayan kullanıcı reddedilir; durum geçişi koşullu yapılır; LiveKit hata telafisi yalnızca beklenen yeni durum hâlâ geçerliyse uygulanır.
+- Android roster yenilemesi başarısızlıkta 12–60 saniye aralığında artan bekleme kullanır ve yeni oda yenilemesi başlarken eski oda listesini temizler.
+- LiveKit yetki yenileme işi yeni oda için yeniden başlatılır; önceki oda için geç gelen yetki/bağlantı yanıtları yeni oda durumunu değiştiremez.
+- Aktif odanın LiveKit bağlantısı kopmuşsa istemci yeni sunucu token'ı alarak yeniden bağlanır ve roster/yetki senkronizasyonunu başlatır.
+- 15 senaryolu staging kontrol listesi `docs/VOICE_ROOM_SMOKE_TEST.md` dosyasına eklendi.
+
+**Doğrulama sınırı:** Değişiklikler GitHub `main` dalına yazıldı ve dosyalar yeniden okunarak doğrulanacak. Bu turda build, test, migration, deploy, gerçek LiveKit çağrısı veya fiziksel cihaz denemesi yapılmadı.
