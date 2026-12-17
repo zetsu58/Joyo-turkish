@@ -101,7 +101,12 @@ async function liveKitAdminToken(roomName: string) {
 async function syncLiveKitPublishPermission(roomId: string, userId: string, canPublish: boolean) {
   if (!liveKitReady()) throw new Error("LIVEKIT_NOT_CONFIGURED");
   const profile = await prisma.profile.findUnique({ where: { userId }, select: { hiddenRoomIdentity: true } });
-  const participantId = liveKitIdentity(roomId, userId, profile?.hiddenRoomIdentity ?? false);
+  const identities = new Set([
+    userId,
+    liveKitIdentity(roomId, userId, false),
+    liveKitIdentity(roomId, userId, true),
+    liveKitIdentity(roomId, userId, profile?.hiddenRoomIdentity ?? false)
+  ]);
   const roomName = `joyo_${roomId}`;
   const token = await liveKitAdminToken(roomName);
   const base = liveKitHttpUrl();
@@ -111,17 +116,21 @@ async function syncLiveKitPublishPermission(roomId: string, userId: string, canP
   });
   if (!listResponse.ok) throw new Error(`LIVEKIT_LIST_PARTICIPANTS_${listResponse.status}`);
   const list = await listResponse.json() as { participants?: Array<{ identity?: string }> };
-  if (!(list.participants ?? []).some(item => item.identity === participantId)) return { connected: false };
-  const updateResponse = await fetch(`${base}/twirp/livekit.RoomService/UpdateParticipant`, {
-    method: "POST", headers,
-    body: JSON.stringify({
-      room: roomName,
-      identity: participantId,
-      permission: { canSubscribe: true, canPublish, canPublishData: true }
-    })
-  });
-  if (!updateResponse.ok) throw new Error(`LIVEKIT_UPDATE_PARTICIPANT_${updateResponse.status}`);
-  return { connected: true };
+  const connectedIdentities = (list.participants ?? [])
+    .map(item => item.identity)
+    .filter((identity): identity is string => Boolean(identity && identities.has(identity)));
+  for (const identity of connectedIdentities) {
+    const updateResponse = await fetch(`${base}/twirp/livekit.RoomService/UpdateParticipant`, {
+      method: "POST", headers,
+      body: JSON.stringify({
+        room: roomName,
+        identity,
+        permission: { canSubscribe: true, canPublish, canPublishData: true }
+      })
+    });
+    if (!updateResponse.ok) throw new Error(`LIVEKIT_UPDATE_PARTICIPANT_${updateResponse.status}`);
+  }
+  return { connected: connectedIdentities.length > 0 };
 }
 
 async function removeLiveKitParticipant(roomId: string, userId: string) {
