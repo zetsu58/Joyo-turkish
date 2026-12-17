@@ -249,3 +249,6 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 - Android permission-refresh jobs are restarted for the current room rather than allowing a still-running job for a previous room to block the new one.
 - `connectLiveKitForActiveRoom()` now obtains a fresh server-issued token and reconnects when the session is no longer connected; after recovery it restarts roster and permission synchronization.
 - These are source changes only. No Gradle build, TypeScript build, Prisma validation, migration, API test, LiveKit cloud call or physical-device test has been run in this turn.
+
+- Speaker-request review now uses an atomic Room compare-and-set from `PENDING` to `PROCESSING`/`REJECTED`; concurrent host/moderator decisions cannot both claim the same request. Failed approval attempts release the claim back to `PENDING`. A process crash during the remote approval window can leave a request in `PROCESSING`; add timestamped lease recovery before production rollout.
+- Confirmed `@fastify/rate-limit` is present in `backend/package.json` and registered globally in `backend/src/server.ts` (120 requests/minute default); the voice route-specific limits are therefore backed by the registered plugin.
