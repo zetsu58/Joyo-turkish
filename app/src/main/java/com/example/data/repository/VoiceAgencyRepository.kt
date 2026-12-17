@@ -31,6 +31,7 @@ import com.example.data.remote.RoomLiveKitTokenRequestDto
 import com.example.data.remote.RoomLiveKitTokenResponseDto
 import com.example.data.remote.VoiceRoomJoinRequestDto
 import com.example.data.remote.VoiceRoomJoinResponseDto
+import com.example.data.remote.VoiceRoomParticipantsResponseDto
 import com.example.data.remote.SeatAuthorityActionRequestDto
 import com.example.data.remote.WithdrawalRequestDto
 import com.example.data.remote.VoiceRoomCreateRequestDto
@@ -659,6 +660,23 @@ class VoiceAgencyRepository(
     }
 
     fun isRemoteBackendConfigured(): Boolean = apiService != null
+
+    suspend fun fetchRemoteRoomParticipants(roomId: String): Result<VoiceRoomParticipantsResponseDto> = runCatching {
+        val service = apiService ?: throw BackendUnavailableException(
+            "Katılımcı listesini yenilemek için sunucu bağlantısı gerekli."
+        )
+        val response = service.fetchVoiceRoomParticipants(roomId)
+        val body = response.body()
+        if (!response.isSuccessful || body == null) {
+            val message = when (response.code()) {
+                403 -> "Katılımcı listesini görmek için odaya katılmış olmalısınız."
+                404 -> "Oda artık aktif değil."
+                else -> "Katılımcı listesi alınamadı (HTTP ${response.code()})."
+            }
+            throw IllegalStateException(message)
+        }
+        body
+    }
 
     suspend fun syncRemoteRoomSeat(
         roomId: String,
