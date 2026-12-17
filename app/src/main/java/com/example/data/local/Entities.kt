@@ -511,8 +511,9 @@ data class SpeakerRequestEntity(
     val userId: String,
     val username: String,
     val desiredSeatIndex: Int? = null,
-    val status: String = "PENDING", // PENDING, APPROVED, REJECTED
-    val createdAtMillis: Long
+    val status: String = "PENDING", // PENDING, PROCESSING, APPROVED, REJECTED
+    val createdAtMillis: Long,
+    val processingStartedAtMillis: Long? = null
 )
 
 @Entity(
