@@ -11,7 +11,7 @@ Status: prepared, not executed. This checklist is for a staging backend and Andr
 - Create a disposable room with spare seats. Record the room ID and test account labels in the test run, not in source control.
 - Keep purchases, real payouts, production accounts and production databases out of this test.
 
-## 15 test cases
+## 20 test cases
 
 | # | Test | Expected result |
 |---|---|---|
@@ -30,6 +30,11 @@ Status: prepared, not executed. This checklist is for a staging backend and Andr
 | 13 | Moderator demotes a seated speaker | API accepts; seat is cleared; LiveKit publish permission is revoked. |
 | 14 | Demote a listener who has no seat | API returns `409 MEMBER_NOT_ON_SEAT`; membership remains unchanged. |
 | 15 | Drop network, restore it, reconnect, then leave | Client obtains a fresh server token, roster/permission refresh resumes, and leave removes membership/LiveKit presence. |
+| 16 | Upgrade local Room database from version 5 to 6 | `processingStartedAtMillis` is added and existing user, room, wallet and request rows remain intact. |
+| 17 | Recover a legacy `PROCESSING` request with a null lease timestamp | Review operation restores it to `PENDING` before evaluating the requested action. |
+| 18 | Recover a `PROCESSING` request whose lease is older than 10 minutes | Request is restored to `PENDING` and can be reviewed again. |
+| 19 | Review a request whose lease is younger than 10 minutes | Recovery does not release the active claim; a second reviewer is rejected. |
+| 20 | Two moderators approve/reject the same speaker request simultaneously | Exactly one compare-and-set claim succeeds; only one final decision and one seat assignment are recorded. |
 
 ## Additional checks before beta
 
@@ -41,4 +46,4 @@ Status: prepared, not executed. This checklist is for a staging backend and Andr
 
 ## Exit criteria
 
-Do not call the voice-room flow beta-ready until all 15 cases pass on staging, backend and Android builds succeed, and two-device audio tests confirm microphone publish/subscription, moderation revocation, reconnect and clean leave. This checklist itself is not evidence that any test has passed.
+Do not call the voice-room flow beta-ready until all 20 cases pass on staging, backend and Android builds succeed, and two-device audio tests confirm microphone publish/subscription, moderation revocation, reconnect and clean leave. This checklist itself is not evidence that any test has passed.
