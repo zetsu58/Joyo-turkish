@@ -131,3 +131,12 @@ Bu denetimden sonra oda katılımcı listesi için ilk güvenli API katmanı ekl
 İlgili commitler: `4613109`, `09482e9`, `850d3e0`, `1749f00`.
 
 **Henüz tamamlanmayan kısım:** Bu roster verisi henüz oda ekranının state akışına bağlanmadı; LiveKit participant event'leri, periyodik snapshot uzlaştırması ve promote/demote işlemlerinde gerçek kullanıcı ID'sini istemciye açmadan opaque participant key çözümlemesi ayrıca tamamlanmalı. Bu nedenle bu commitler gerçek zamanlı roster özelliğinin tamamlandığı anlamına gelmez. Derleme ve API testleri de çalıştırılmadı.
+
+## 2026-12-17 implementation progress — remote room roster
+
+- Connected the privacy-safe `GET /api/v1/rooms/:roomId/participants` response to Android room state.
+- The active and minimized room now refreshes the server roster every 12 seconds; the refresh job is cancelled and roster state cleared when the user leaves.
+- The participants sheet uses the server roster when it has been fetched, including a valid empty roster, and shows only display name, role, and seat number. The UI does not use or expose the opaque `participantKey` as a user ID and does not attach moderation actions to it.
+- Existing local roster remains a fallback until the first server snapshot arrives or when the app is in offline preview mode.
+- This is periodic snapshot reconciliation, not a real-time event stream. LiveKit participant events, server-pushed role/mute/seat changes, secure moderation action identifiers, reconnect recovery, and token refresh remain outstanding.
+- Verification: GitHub file writes were re-fetched and SHA-verified. No Gradle build, Kotlin compile, unit test, backend integration test, APK install, or physical-device test was run. Production readiness is not established.
