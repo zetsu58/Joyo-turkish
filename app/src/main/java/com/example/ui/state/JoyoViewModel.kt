@@ -305,6 +305,7 @@ class JoyoViewModel(
             repository.ensureWalletInitialized(currentUserId)
             repository.ensureLocalTestQueueSeeded()
             voiceAgencyRepository.ensureVoiceAndAgencySeeded()
+            voiceAgencyRepository.refreshRemoteVoiceRooms()
             soMatchRepository.ensureSoMatchSeeded(currentUserId)
             refreshAgencyAndBonusPolicy()
             settings.collect { prefs ->
