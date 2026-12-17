@@ -144,6 +144,8 @@ fun MainShellScreen(
     val agencies by joyoViewModel.agencies.collectAsStateWithLifecycle()
     val hostApplications by joyoViewModel.hostApplications.collectAsStateWithLifecycle()
     val diamondPayouts by joyoViewModel.diamondPayouts.collectAsStateWithLifecycle()
+    val agencyCommissionReport = joyoState.agencyCommissionReport
+    val coinBankReport = joyoState.coinBankMovements
     val biometricStatus by joyoViewModel.biometricStatus.collectAsStateWithLifecycle()
 
     LaunchedEffect(activeTab) {
@@ -470,7 +472,12 @@ fun MainShellScreen(
                 weeklyHostBonus = joyoState.weeklyHostBonus,
                 agencyMembers = agencyMembers,
                 onClaimWeeklyBonus = joyoViewModel::claimWeeklyHostBonus,
-                onRefreshPolicy = joyoViewModel::refreshAgencyAndBonusPolicy
+                onRefreshPolicy = joyoViewModel::refreshAgencyAndBonusPolicy,
+                commissionReport = agencyCommissionReport,
+                coinBankReport = coinBankReport,
+                reportLoading = joyoState.isAgencyReportLoading,
+                reportError = joyoState.agencyReportError,
+                onRefreshFinancialReports = { profile.agencyId?.let(joyoViewModel::refreshAgencyFinancialReports) }
             )
             return
         }
