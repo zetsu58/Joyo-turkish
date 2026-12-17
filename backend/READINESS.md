@@ -216,3 +216,11 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 - Hierarchy links now require consent from both sides: a parent manager creates a pending request; an active OWNER/ADMIN of the child agency accepts or declines. The request and its audit fields are persisted; unilateral linking is disabled.
 - Added authenticated agency commission statement and Coin Bank balance read endpoints. Monthly commission source is now RoomGift.diamondReward for active publisher memberships in the exact UTC month; the historical-membership snapshot limitation remains.
 - Additional hierarchy-consent migration `202612160006_agency_hierarchy_consent` is committed but not applied.
+
+## Coin Bank movement audit API (2026-12-17)
+
+- Added authenticated `GET /api/v1/agency/coin-bank/movements?agencyId=<uuid>&limit=30`.
+- Active agency OWNER/ADMIN managers can inspect wholesale stock requests, Coin Bank coin/diamond deliveries, dealer-to-customer transfers and the current inventory balance. An active dealer can inspect only their own initiated deliveries/transfers; unrelated members are denied.
+- Monetary quantities are serialized as decimal strings. The endpoint is read-only and does not mutate inventory, wallets or ledger rows.
+- This is a latest-activity feed capped at 100 rows per source before merging; it is not a full accounting export or a replacement for immutable wallet ledger reconciliation.
+- Backend build, Prisma validation and live authorization tests have not been run in this environment.
