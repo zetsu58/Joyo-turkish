@@ -304,6 +304,18 @@ data class HiddenIdentityUpdateRequestDto(val enabled: Boolean)
  * Node.js / REST backend sözleşmesi.
  * KARSIMA_API_BASE_URL tanımlı değilken uzak onay çağrıları sahte 200 OK üretmez.
  */
+
+@JsonClass(generateAdapter = true)
+data class AgencyCommissionRowDto(val id: String, val periodKey: String, val kind: String, val sourceAgency: AgencyCommissionAgencyDto, val beneficiaryAgency: AgencyCommissionAgencyDto, val eligibleDiamonds: String, val rateBps: Int, val commissionDiamonds: String, val status: String, val createdAt: String)
+@JsonClass(generateAdapter = true)
+data class AgencyCommissionAgencyDto(val id: String, val name: String, val hierarchyRole: String)
+@JsonClass(generateAdapter = true)
+data class AgencyCommissionListDto(val agencyId: String, val periodKey: String?, val commissions: List<AgencyCommissionRowDto>)
+@JsonClass(generateAdapter = true)
+data class CoinBankMovementDto(val id: String, val type: String, val direction: String, val amountCoins: String, val amountMinor: String? = null, val currency: String? = null, val creditedCoins: String? = null, val creditedDiamonds: String? = null, val conversionRateBps: Int? = null, val status: String, val actorUserId: String? = null, val reviewedByUserId: String? = null, val senderUserId: String? = null, val recipientUserId: String? = null, val dealerUserId: String? = null, val customerUserId: String? = null, val createdAt: String, val reviewedAt: String? = null)
+@JsonClass(generateAdapter = true)
+data class CoinBankMovementsResponseDto(val agencyId: String, val limit: Int, val coinBalance: String, val inventoryUpdatedAt: String?, val movements: List<CoinBankMovementDto>)
+
 interface KarsimaApiService {
     @POST("api/v1/auth/register")
     suspend fun register(@Body body: RegisterRequestDto): Response<AuthResponseDto>
@@ -472,6 +484,14 @@ interface KarsimaApiService {
         @Header("X-Idempotency-Key") idempotencyKey: String,
         @Body body: RoomGiftRequestDto
     ): Response<RoomGiftResponseDto>
+
+
+    // --- Ajans Komisyon Raporu & Coin Bank Hareketleri ---
+    @GET("api/v1/agency/commissions")
+    suspend fun fetchAgencyCommissions(@Query("agencyId") agencyId: String, @Query("periodKey") periodKey: String? = null): Response<AgencyCommissionListDto>
+
+    @GET("api/v1/agency/coin-bank/movements")
+    suspend fun fetchAgencyCoinBankMovements(@Query("agencyId") agencyId: String, @Query("limit") limit: Int = 30): Response<CoinBankMovementsResponseDto>
 
     // --- Ajans Seviye Politikası & Haftalık Bonus ---
     @GET("api/v1/agencies/tier-policy")
