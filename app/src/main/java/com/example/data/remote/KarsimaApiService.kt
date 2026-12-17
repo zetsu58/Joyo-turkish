@@ -214,6 +214,32 @@ data class PlayPurchaseVerifyResponseDto(
 )
 
 @JsonClass(generateAdapter = true)
+data class VoiceRoomCreateRequestDto(
+    val title: String,
+    val topic: String,
+    val category: String,
+    val capacity: Int,
+    val pin: String? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class VoiceRoomJoinRequestDto(val pin: String? = null)
+
+@JsonClass(generateAdapter = true)
+data class VoiceRoomJoinLiveKitDto(
+    val url: String,
+    val roomName: String,
+    val token: String,
+    val expiresAtMillis: Long
+)
+
+@JsonClass(generateAdapter = true)
+data class VoiceRoomJoinResponseDto(
+    val room: VoiceRoomListItemDto,
+    val liveKit: VoiceRoomJoinLiveKitDto
+)
+
+@JsonClass(generateAdapter = true)
 data class VoiceRoomListItemDto(
     val id: String,
     val title: String,
@@ -478,6 +504,18 @@ interface KarsimaApiService {
     // --- Sesli Oda Yetki, LiveKit Token & Hediye ---
     @GET("api/v1/rooms")
     suspend fun fetchVoiceRooms(): Response<VoiceRoomListResponseDto>
+
+    @POST("api/v1/rooms")
+    suspend fun createVoiceRoom(@Body body: VoiceRoomCreateRequestDto): Response<VoiceRoomListItemDto>
+
+    @POST("api/v1/rooms/{roomId}/join")
+    suspend fun joinVoiceRoom(
+        @Path("roomId") roomId: String,
+        @Body body: VoiceRoomJoinRequestDto
+    ): Response<VoiceRoomJoinResponseDto>
+
+    @DELETE("api/v1/rooms/{roomId}/leave")
+    suspend fun leaveVoiceRoom(@Path("roomId") roomId: String): Response<Unit>
 
     @POST("api/v1/rooms/{roomId}/token")
     suspend fun requestRoomToken(
