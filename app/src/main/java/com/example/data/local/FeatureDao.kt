@@ -380,11 +380,14 @@ interface FeatureDao {
     @Query("UPDATE room_speaker_requests SET status = :status WHERE id = :requestId")
     suspend fun updateSpeakerRequestStatus(requestId: String, status: String)
 
-    @Query("UPDATE room_speaker_requests SET status = :nextStatus WHERE id = :requestId AND roomId = :roomId AND status = 'PENDING'")
-    suspend fun claimPendingSpeakerRequest(requestId: String, roomId: String, nextStatus: String): Int
+    @Query("UPDATE room_speaker_requests SET status = :nextStatus, processingStartedAtMillis = CASE WHEN :nextStatus = 'PROCESSING' THEN :processingStartedAtMillis ELSE NULL END WHERE id = :requestId AND roomId = :roomId AND status = 'PENDING'")
+    suspend fun claimPendingSpeakerRequest(requestId: String, roomId: String, nextStatus: String, processingStartedAtMillis: Long): Int
 
-    @Query("UPDATE room_speaker_requests SET status = :nextStatus WHERE id = :requestId AND status = 'PROCESSING'")
+    @Query("UPDATE room_speaker_requests SET status = :nextStatus, processingStartedAtMillis = NULL WHERE id = :requestId AND status = 'PROCESSING'")
     suspend fun finishSpeakerRequestProcessing(requestId: String, nextStatus: String): Int
+
+    @Query("UPDATE room_speaker_requests SET status = 'PENDING', processingStartedAtMillis = NULL WHERE status = 'PROCESSING' AND processingStartedAtMillis IS NOT NULL AND processingStartedAtMillis <= :cutoffMillis")
+    suspend fun recoverStaleSpeakerRequestClaims(cutoffMillis: Long): Int
 
     @Query("SELECT * FROM room_member_states WHERE roomId = :roomId ORDER BY updatedAtMillis DESC")
     fun observeRoomMemberStates(roomId: String): Flow<List<RoomMemberStateEntity>>
