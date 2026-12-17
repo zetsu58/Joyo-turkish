@@ -160,6 +160,7 @@ class JoyoViewModel(
     private val audioController: VoiceAudioController? = appContext?.let { VoiceAudioController(it) }
     private val liveKitVoiceRoomSession: LiveKitVoiceRoomSession? =
         appContext?.let { LiveKitVoiceRoomSession(it) }
+    private var liveKitPermissionRefreshJob: Job? = null
 
     private val _uiState = MutableStateFlow(
         JoyoFeatureUiState(
@@ -799,7 +800,12 @@ class JoyoViewModel(
                     }
                     return@launch
                 }
-                voiceAgencyRepository.setRoomSeatMuted(roomId, currentUserId, true)
+                voiceAgencyRepository.syncRemoteRoomSeat(
+                    roomId = roomId,
+                    userId = currentUserId,
+                    seatIndex = response.seatIndex,
+                    grantedRole = response.grantedRole
+                )
                 soMatchRepository.advanceRoomOrMicMission(currentUserId, "daily_room5")
                 _uiState.update {
                     it.copy(
@@ -818,6 +824,7 @@ class JoyoViewModel(
                     startForegroundMicService = false,
                     useSystemMicMute = false
                 )
+                startLiveKitPermissionRefresh(roomId)
             } else {
                 voiceAgencyRepository.verifyRoomEntry(roomId, enteredPin)
                     .onSuccess {
@@ -870,6 +877,8 @@ class JoyoViewModel(
     fun leaveVoiceRoom() {
         val roomId = _uiState.value.activeVoiceRoomId ?: _uiState.value.minimizedVoiceRoomId
         viewModelScope.launch {
+            liveKitPermissionRefreshJob?.cancel()
+            liveKitPermissionRefreshJob = null
             runCatching { liveKitVoiceRoomSession?.disconnect() }
             if (!roomId.isNullOrBlank() && voiceAgencyRepository.isRemoteBackendConfigured()) {
                 voiceAgencyRepository.leaveRemoteVoiceRoom(roomId).onFailure { error ->
@@ -1033,12 +1042,44 @@ class JoyoViewModel(
         }
     }
 
+    private fun startLiveKitPermissionRefresh(roomId: String) {
+        if (liveKitPermissionRefreshJob?.isActive == true) return
+        liveKitPermissionRefreshJob = viewModelScope.launch {
+            while (
+                _uiState.value.activeVoiceRoomId == roomId ||
+                _uiState.value.minimizedVoiceRoomId == roomId
+            ) {
+                voiceAgencyRepository.requestRoomAuthorityToken(roomId, RoomAuthorityRole.LISTENER)
+                    .onSuccess { tokenDto ->
+                        liveKitVoiceRoomSession?.updatePublishPermission(tokenDto.canPublishAudio)
+                        voiceAgencyRepository.syncRemoteRoomSeat(
+                            roomId = roomId,
+                            userId = currentUserId,
+                            seatIndex = tokenDto.seatIndex,
+                            grantedRole = tokenDto.grantedRole
+                        )
+                        if (!tokenDto.canPublishAudio && _uiState.value.liveAudioMicEnabled) {
+                            _uiState.update { it.copy(liveAudioMicEnabled = false) }
+                        }
+                    }
+                delay(20_000L)
+            }
+        }
+    }
+
     fun connectLiveKitForActiveRoom() {
         val roomId = _uiState.value.activeVoiceRoomId ?: return
         viewModelScope.launch {
             voiceAgencyRepository.requestRoomAuthorityToken(roomId, RoomAuthorityRole.LISTENER)
                 .onSuccess { tokenDto ->
                     liveKitVoiceRoomSession?.updatePublishPermission(tokenDto.canPublishAudio)
+                    voiceAgencyRepository.syncRemoteRoomSeat(
+                        roomId = roomId,
+                        userId = currentUserId,
+                        seatIndex = tokenDto.seatIndex,
+                        grantedRole = tokenDto.grantedRole
+                    )
+                    startLiveKitPermissionRefresh(roomId)
                     _uiState.update {
                         it.copy(
                             liveAudioConnected = liveKitVoiceRoomSession?.isConnectedTo(roomId) == true,
@@ -1081,11 +1122,14 @@ class JoyoViewModel(
                         _uiState.value.minimizedVoiceRoomId == roomId
                     ) {
                         liveKitVoiceRoomSession?.updatePublishPermission(tokenDto.canPublishAudio)
-                        if (!tokenDto.canPublishAudio) {
-                            voiceAgencyRepository.setRoomSeatMuted(roomId, currentUserId, true)
+                        voiceAgencyRepository.syncRemoteRoomSeat(
+                            roomId = roomId,
+                            userId = currentUserId,
+                            seatIndex = tokenDto.seatIndex,
+                            grantedRole = tokenDto.grantedRole
+                        )
+                        if (!tokenDto.canPublishAudio && _uiState.value.liveAudioMicEnabled) {
                             _uiState.update { it.copy(liveAudioMicEnabled = false) }
-                        } else if (!_uiState.value.liveAudioMicEnabled) {
-                            voiceAgencyRepository.setRoomSeatMuted(roomId, currentUserId, true)
                         }
                     }
                     _uiState.update {
