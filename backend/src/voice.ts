@@ -438,7 +438,6 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
           displayName: hidden ? "Gizli Kişi" : profile?.username ?? "Joyo üyesi",
           role: member.role === "HOST" ? "HOST" : member.seatIndex !== null ? "SPEAKER" : "LISTENER",
           seatIndex: member.seatIndex,
-          isHidden: hidden,
           joinedAt: member.joinedAt.toISOString()
         };
       })
