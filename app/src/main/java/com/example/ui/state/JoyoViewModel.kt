@@ -334,10 +334,11 @@ class JoyoViewModel(
         title: String,
         subtitle: String,
         isMuted: Boolean,
-        startForegroundMicService: Boolean = true
+        startForegroundMicService: Boolean = true,
+        useSystemMicMute: Boolean = true
     ) {
         audioController?.startVoiceSession(_uiState.value.audioRoute)
-        audioController?.setMicrophoneMuted(isMuted)
+        if (useSystemMicMute) audioController?.setMicrophoneMuted(isMuted)
         _uiState.update {
             it.copy(isBluetoothAvailable = audioController?.isBluetoothAudioAvailable() ?: false)
         }
@@ -813,7 +814,8 @@ class JoyoViewModel(
                     title = response.room.title,
                     subtitle = "JOYO canlı sesli oda",
                     isMuted = true,
-                    startForegroundMicService = false
+                    startForegroundMicService = false,
+                    useSystemMicMute = false
                 )
             } else {
                 voiceAgencyRepository.verifyRoomEntry(roomId, enteredPin)
@@ -833,7 +835,8 @@ class JoyoViewModel(
                             title = roomTitle,
                             subtitle = "JOYO çevrimdışı oda önizlemesi",
                             isMuted = true,
-                            startForegroundMicService = false
+                            startForegroundMicService = false,
+                            useSystemMicMute = false
                         )
                     }
                     .onFailure { error ->
@@ -1033,6 +1036,14 @@ class JoyoViewModel(
         viewModelScope.launch {
             voiceAgencyRepository.requestRoomAuthorityToken(roomId, role)
                 .onSuccess { tokenDto ->
+                    if (_uiState.value.activeVoiceRoomId == roomId ||
+                        _uiState.value.minimizedVoiceRoomId == roomId
+                    ) {
+                        liveKitVoiceRoomSession?.updatePublishPermission(tokenDto.canPublishAudio)
+                        if (!tokenDto.canPublishAudio) {
+                            _uiState.update { it.copy(liveAudioMicEnabled = false) }
+                        }
+                    }
                     _uiState.update {
                         it.copy(
                             bannerMessage = "LiveKit yetkisi doğrulandı: ${tokenDto.grantedRole}",
@@ -1273,7 +1284,6 @@ class JoyoViewModel(
                         )
                     }
                 } else {
-                    audioController?.setMicrophoneMuted(!enableMic)
                     _uiState.update { it.copy(liveAudioMicEnabled = enableMic) }
                     if (enableMic) {
                         appContext?.let { context ->
