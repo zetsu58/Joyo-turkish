@@ -29,6 +29,8 @@ import com.example.data.remote.KarsimaApiService
 import com.example.data.remote.RoomGiftRequestDto
 import com.example.data.remote.RoomLiveKitTokenRequestDto
 import com.example.data.remote.RoomLiveKitTokenResponseDto
+import com.example.data.remote.VoiceRoomJoinRequestDto
+import com.example.data.remote.VoiceRoomJoinResponseDto
 import com.example.data.remote.SeatAuthorityActionRequestDto
 import com.example.data.remote.WithdrawalRequestDto
 import com.example.data.remote.VoiceRoomCreateRequestDto
@@ -639,6 +641,40 @@ class VoiceAgencyRepository(
             featureDao.unfollowRoom(userId, roomId)
         } else {
             featureDao.followRoom(RoomFollowEntity(userId, roomId, clock()))
+        }
+    }
+
+    fun isRemoteBackendConfigured(): Boolean = apiService != null
+
+    suspend fun joinRemoteVoiceRoom(roomId: String, enteredPin: String?): Result<VoiceRoomJoinResponseDto> = runCatching {
+        val service = apiService ?: throw BackendUnavailableException(
+            "Canlı sesli odaya katılmak için sunucu bağlantısı gerekli."
+        )
+        val response = service.joinVoiceRoom(
+            roomId = roomId,
+            body = VoiceRoomJoinRequestDto(pin = enteredPin?.trim()?.takeIf { it.isNotBlank() })
+        )
+        val body = response.body()
+        if (!response.isSuccessful || body == null) {
+            val reason = when (response.code()) {
+                403 -> "Oda şifresi hatalı veya bu odaya katılma yetkiniz yok."
+                404 -> "Oda artık aktif değil."
+                409 -> "Oda dolu veya katılım çakışması oluştu."
+                503 -> "Ses sunucusu henüz yapılandırılmamış."
+                else -> "Odaya katılım başarısız (HTTP ${response.code()})."
+            }
+            throw IllegalStateException(reason)
+        }
+        body
+    }
+
+    suspend fun leaveRemoteVoiceRoom(roomId: String): Result<Unit> = runCatching {
+        val service = apiService ?: throw BackendUnavailableException(
+            "Sunucu bağlantısı olmadan oda üyeliği kapatılamaz."
+        )
+        val response = service.leaveVoiceRoom(roomId)
+        if (!response.isSuccessful) {
+            throw IllegalStateException("Oda üyeliği sunucuda kapatılamadı (HTTP ${response.code()}).")
         }
     }
 
@@ -1706,6 +1742,12 @@ class VoiceAgencyRepository(
         val room = featureDao.getVoiceRoomById(roomId) ?: throw IllegalStateException("Oda bulunamadı.")
         if (room.hostId != actorId && !room.isSimulatedRoom) {
             throw SecurityException("Odayı yalnızca oda sahibi kapatabilir.")
+        }
+        if (apiService != null) {
+            val response = apiService.closeVoiceRoom(roomId)
+            if (!response.isSuccessful) {
+                throw IllegalStateException("Oda sunucuda kapatılamadı (HTTP ${response.code()}).")
+            }
         }
         val actorName = featureDao.getUserById(actorId)?.username ?: "host"
         featureDao.upsertVoiceRoom(room.copy(isActive = false))
