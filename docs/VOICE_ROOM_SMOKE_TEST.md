@@ -1,0 +1,44 @@
+# JOYO Voice Room — Manual Smoke Test Checklist
+
+Status: prepared, not executed. This checklist is for a staging backend and Android debug builds.
+
+## Test setup
+
+- Use a staging PostgreSQL database and a staging JOYO API.
+- Configure `DATABASE_URL`, `JWT_ACCESS_SECRET`, `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET` in the backend secret store. Never place secrets in this file or the APK.
+- Build/install the Android app on at least two physical Android devices.
+- Prepare three verified test accounts: room owner, assigned moderator, and listener/speaker.
+- Create a disposable room with spare seats. Record the room ID and test account labels in the test run, not in source control.
+- Keep purchases, real payouts, production accounts and production databases out of this test.
+
+## 15 test cases
+
+| # | Test | Expected result |
+|---|---|---|
+| 1 | Owner creates a room and joins it | Room is active; owner is HOST at seat 0; microphone starts muted. |
+| 2 | Listener joins with valid access | Membership is persisted; listener receives a short-lived token with publish disabled. |
+| 3 | Join with invalid room PIN | API rejects the request; no membership is created. |
+| 4 | Join a full room | API returns `409 ROOM_FULL`; no extra member is inserted. |
+| 5 | Fetch participant roster as a room member | Roster contains opaque participant keys and no account UUIDs. |
+| 6 | Fetch roster as a non-member | API returns `403 ROOM_MEMBERSHIP_REQUIRED`. |
+| 7 | Enable hidden identity and fetch roster | Display name is `Gizli Kişi`; real username/account ID is not exposed. |
+| 8 | Moderator resolves a room participant key | Only an authorized owner/moderator gets a room-scoped opaque key; response has no target UUID. |
+| 9 | Ordinary listener tries key resolution | API returns `403 ROOM_MODERATION_REQUIRED`. |
+| 10 | Moderator promotes a listener to an available seat | API accepts once; persisted role/seat and LiveKit publish permission agree. |
+| 11 | Promote the same already-seated participant again | API returns `409 MEMBER_ALREADY_HAS_SEAT`; existing seat is unchanged. |
+| 12 | Two moderators race to claim the same seat | One action succeeds; the other receives a conflict; no duplicate seat assignment exists. |
+| 13 | Moderator demotes a seated speaker | API accepts; seat is cleared; LiveKit publish permission is revoked. |
+| 14 | Demote a listener who has no seat | API returns `409 MEMBER_NOT_ON_SEAT`; membership remains unchanged. |
+| 15 | Drop network, restore it, reconnect, then leave | Client obtains a fresh server token, roster/permission refresh resumes, and leave removes membership/LiveKit presence. |
+
+## Additional checks before beta
+
+- Repeat tests 5–7 with the hidden user as host/moderator observer and confirm no hidden identity is revealed in any room-facing API response.
+- Verify rate-limit responses for token, roster, key lookup, promote, demote and leave endpoints.
+- Verify a LiveKit permission-sync failure compensates the database seat/role change.
+- Confirm the room owner can close the room but a moderator cannot.
+- Capture API status, app version, Android version, device model and sanitized logs for each failed case.
+
+## Exit criteria
+
+Do not call the voice-room flow beta-ready until all 15 cases pass on staging, backend and Android builds succeed, and two-device audio tests confirm microphone publish/subscription, moderation revocation, reconnect and clean leave. This checklist itself is not evidence that any test has passed.
