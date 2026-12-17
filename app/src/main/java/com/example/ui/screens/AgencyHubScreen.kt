@@ -721,7 +721,10 @@ fun AgencyHubScreen(
                         item {
                             Text("Coin Bank hareketleri", style = MaterialTheme.typography.titleSmall)
                             if (coinBankReport == null) {
-                                Text("Coin Bank hareketleri henüz yüklenmedi.", style = MaterialTheme.typography.bodySmall)
+                                Text(
+                                    "Coin Bank kasa hareketleri yalnızca ajans yöneticileri ve yetkili bayiler tarafından görüntülenebilir.",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
                             } else {
                                 Text("Güncel kasa: ${coinBankReport.coinBalance} Coin", style = MaterialTheme.typography.bodyMedium)
                             }
