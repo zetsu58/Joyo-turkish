@@ -1220,19 +1220,15 @@ class VoiceAgencyRepository(
             val seatByUser = seats.mapNotNull { seat -> seat.occupantId?.let { it to seat } }.toMap()
             val merged = mutableMapOf<String, RoomParticipantInfo>()
             val roleBadgeCache = mutableMapOf<String, Pair<Boolean, Boolean>>()
-            suspend fun roleBadges(userId: String): Pair<Boolean, Boolean> =
-                roleBadgeCache.getOrPut(userId) {
-                    false to false
-                }.let { cached ->
-                    if (userId in roleBadgeCache) {
-                        cached
-                    } else {
-                        val user = featureDao.getUserById(userId)
-                        val agency = user?.agencyId?.let { featureDao.getAgencyById(it) }
-                        ((agency?.ownerId == userId) to (user?.hostStatus == HostStatus.APPROVED.name))
-                            .also { roleBadgeCache[userId] = it }
-                    }
-                }
+            suspend fun roleBadges(userId: String): Pair<Boolean, Boolean> {
+                roleBadgeCache[userId]?.let { return it }
+                val user = featureDao.getUserById(userId)
+                val agency = user?.agencyId?.let { featureDao.getAgencyById(it) }
+                val result = (agency?.ownerId == userId) to
+                    (user?.hostStatus == HostStatus.APPROVED.name)
+                roleBadgeCache[userId] = result
+                return result
+            }
             seats.forEach { seat ->
                 val uid = seat.occupantId ?: return@forEach
                 val role = if (seat.isHostSeat) RoomAuthorityRole.HOST else RoomAuthorityRole.SPEAKER
