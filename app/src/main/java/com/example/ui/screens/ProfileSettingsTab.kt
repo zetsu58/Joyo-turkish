@@ -355,7 +355,6 @@ fun ProfileAndSettingsTab(
                             foreground = Color(0xFF512A83),
                             contentDescription = "Yayıncı rozeti"
                         )
-                        ProfileStatusBadge(text = "Onaylı Yayıncı", verified = true)
                     } else if (profile.hostStatus == HostStatus.PENDING) {
                         ProfileStatusBadge(text = "Ajans Başvurusu Bekliyor", verified = false)
                     }
