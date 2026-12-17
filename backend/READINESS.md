@@ -255,3 +255,5 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 
 - Android Room schema version is now 6. `MIGRATION_5_6` adds `processingStartedAtMillis` to `room_speaker_requests`; `fallbackToDestructiveMigration` remains only as the pre-existing fallback for other unsupported version paths, not the 5→6 upgrade.
 - Voice-room manual smoke checklist now has 20 cases, including legacy processing recovery, expired lease recovery, live-lease protection and concurrent moderator review. The checklist is prepared, not executed.
+
+- Added route-specific limits for room discovery (60/minute) and room closure (5/minute), complementing existing create, join, leave, token, roster and moderation limits. The Fastify rate-limit plugin is globally registered; limits are source-verified but not load-tested.
