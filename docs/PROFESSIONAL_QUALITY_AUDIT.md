@@ -182,4 +182,4 @@ Bu turda Android konuşmacı kuyruğu ve koltuk yönetimi, opaque katılımcı a
 - Aktif odanın LiveKit bağlantısı kopmuşsa istemci yeni sunucu token'ı alarak yeniden bağlanır ve roster/yetki senkronizasyonunu başlatır.
 - 15 senaryolu staging kontrol listesi `docs/VOICE_ROOM_SMOKE_TEST.md` dosyasına eklendi.
 
-**Doğrulama sınırı:** Değişiklikler GitHub `main` dalına yazıldı ve dosyalar yeniden okunarak doğrulanacak. Bu turda build, test, migration, deploy, gerçek LiveKit çağrısı veya fiziksel cihaz denemesi yapılmadı.
+**Doğrulama sınırı:** Değişiklikler GitHub `main` dalına yazıldı; backend, Android ViewModel, readiness, audit ve smoke-test dosyaları yeniden okunarak içerik/SHA düzeyinde doğrulandı. Bu turda build, test, migration, deploy, gerçek LiveKit çağrısı veya fiziksel cihaz denemesi yapılmadı.
