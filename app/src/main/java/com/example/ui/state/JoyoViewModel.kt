@@ -16,6 +16,7 @@ import com.example.data.local.KarsimaDatabase
 import com.example.data.local.SessionDataStore
 import com.example.data.remote.AgencyCommissionListDto
 import com.example.data.remote.CoinBankMovementsResponseDto
+import com.example.data.remote.VoiceRoomParticipantDto
 import com.example.data.remote.BackendConnectionStatus
 import com.example.data.remote.MomentCommentDto
 import com.example.data.remote.NetworkClient
@@ -125,6 +126,7 @@ data class JoyoFeatureUiState(
     val safetyWarningBanner: String? = null,
     val activeChatPeer: UserProfile? = null,
     val activeVoiceRoomId: String? = null,
+    val remoteRoomParticipants: List<VoiceRoomParticipantDto>? = null,
     val minimizedVoiceRoomId: String? = null,
     val liveAudioConnected: Boolean = false,
     val liveAudioMicEnabled: Boolean = false,
@@ -259,6 +261,7 @@ class JoyoViewModel(
     private var searchJob: Job? = null
     private var cooldownJob: Job? = null
     private var reconnectJob: Job? = null
+    private var remoteRoomRosterJob: Job? = null
 
     init {
         repository.setPlayPurchaseUpdateHandler { purchases ->
@@ -825,6 +828,7 @@ class JoyoViewModel(
                     useSystemMicMute = false
                 )
                 startLiveKitPermissionRefresh(roomId)
+                startRemoteRoomRosterRefresh(roomId)
             } else {
                 voiceAgencyRepository.verifyRoomEntry(roomId, enteredPin)
                     .onSuccess {
@@ -879,6 +883,8 @@ class JoyoViewModel(
         viewModelScope.launch {
             liveKitPermissionRefreshJob?.cancel()
             liveKitPermissionRefreshJob = null
+            remoteRoomRosterJob?.cancel()
+            remoteRoomRosterJob = null
             runCatching { liveKitVoiceRoomSession?.disconnect() }
             if (!roomId.isNullOrBlank() && voiceAgencyRepository.isRemoteBackendConfigured()) {
                 voiceAgencyRepository.leaveRemoteVoiceRoom(roomId).onFailure { error ->
@@ -890,10 +896,30 @@ class JoyoViewModel(
                     activeVoiceRoomId = null,
                     minimizedVoiceRoomId = null,
                     liveAudioConnected = false,
-                    liveAudioMicEnabled = false
+                    liveAudioMicEnabled = false,
+                    remoteRoomParticipants = null
                 )
             }
             stopAudioSessionIfIdle()
+        }
+    }
+
+    private fun startRemoteRoomRosterRefresh(roomId: String) {
+        remoteRoomRosterJob?.cancel()
+        remoteRoomRosterJob = viewModelScope.launch {
+            while (_uiState.value.activeVoiceRoomId == roomId || _uiState.value.minimizedVoiceRoomId == roomId) {
+                voiceAgencyRepository.fetchRemoteRoomParticipants(roomId)
+                    .onSuccess { response ->
+                        if (response.roomId == roomId) {
+                            _uiState.update { state ->
+                                if (state.activeVoiceRoomId == roomId || state.minimizedVoiceRoomId == roomId) {
+                                    state.copy(remoteRoomParticipants = response.participants)
+                                } else state
+                            }
+                        }
+                    }
+                delay(12_000L)
+            }
         }
     }
 
