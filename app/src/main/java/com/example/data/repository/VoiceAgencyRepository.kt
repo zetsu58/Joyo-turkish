@@ -1611,11 +1611,11 @@ class VoiceAgencyRepository(
                     id = UUID.randomUUID().toString(),
                     roomId = roomId,
                     actorUsername = actorName,
-                    actionSummary = "@\${req.username} mikrofon isteğini reddetti",
+                    actionSummary = "@${req.username} mikrofon isteğini reddetti",
                     createdAtMillis = clock()
                 )
             )
-            return@runCatching "@\${req.username} isteği reddedildi."
+            return@runCatching "@${req.username} isteği reddedildi."
         }
 
         // Claim the pending request atomically so two moderators cannot approve/reject it together.
@@ -1638,7 +1638,7 @@ class VoiceAgencyRepository(
                 )
                 val result = resp.body()
                 if (!resp.isSuccessful || result?.accepted != true || result.seatIndex != targetSeat.seatIndex) {
-                    throw IllegalStateException("Sunucu konuşmacı yükseltmesini onaylamadı veya koltuk eşleşmedi (HTTP \${resp.code()}).")
+                    throw IllegalStateException("Sunucu konuşmacı yükseltmesini onaylamadı veya koltuk eşleşmedi (HTTP ${resp.code()}).")
                 }
             }
 
@@ -1670,7 +1670,7 @@ class VoiceAgencyRepository(
                         id = UUID.randomUUID().toString(),
                         roomId = roomId,
                         actorUsername = actorName,
-                        actionSummary = "@\${req.username} konuşmacı olarak koltuk #\${targetSeat.seatIndex + 1}'e alındı",
+                        actionSummary = "@${req.username} konuşmacı olarak koltuk #${targetSeat.seatIndex + 1}'e alındı",
                         createdAtMillis = now
                     )
                 )
@@ -1678,7 +1678,7 @@ class VoiceAgencyRepository(
             val syncNote = if (apiService == null && !room.isSimulatedRoom) {
                 " (Not: Canlı LiveKit yayın izni için sunucu token senkronizasyonu gerekir)"
             } else ""
-            "@\${req.username} koltuk #\${targetSeat.seatIndex + 1}'e konuşmacı olarak alındı.$syncNote"
+            "@${req.username} koltuk #${targetSeat.seatIndex + 1}'e konuşmacı olarak alındı.$syncNote"
         } catch (error: Throwable) {
             // Release the claim after a failed remote or local operation so it can be retried.
             featureDao.finishSpeakerRequestProcessing(requestId, "PENDING")
