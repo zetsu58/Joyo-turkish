@@ -843,7 +843,12 @@ class VoiceAgencyRepository(
             )
             val remote = response.body()
             if (!response.isSuccessful || remote == null) {
-                throw IllegalStateException("Sesli oda sunucuda oluşturulamadı (HTTP ${response.code()}).")
+                val message = if (response.code() == 503) {
+                    "Canlı ses sunucusu yapılandırılmamış. Oda açmadan önce LiveKit bağlantısı kurulmalı."
+                } else {
+                    "Sesli oda sunucuda oluşturulamadı (HTTP ${response.code()})."
+                }
+                throw IllegalStateException(message)
             }
             val createdAt = runCatching { Instant.parse(remote.createdAt).toEpochMilli() }.getOrDefault(now)
             runInTx {
