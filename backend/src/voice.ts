@@ -84,6 +84,15 @@ async function resolveRoomParticipant(roomId: string, participantKey: string): P
   return null;
 }
 
+async function canManageRoom(roomId: string, userId: string, hostId: string): Promise<boolean> {
+  if (hostId === userId) return true;
+  const membership = await prisma.voiceRoomMember.findUnique({
+    where: { roomId_userId: { roomId, userId } },
+    select: { role: true }
+  });
+  return membership?.role === "MODERATOR";
+}
+
 function liveKitIdentity(roomId: string, userId: string, hidden: boolean) {
   if (!hidden) return userId;
   // A room-scoped opaque identity prevents hosts/moderators and other
@@ -367,7 +376,7 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
     if (!params.success) return reply.code(400).send({ error: "INVALID_INPUT" });
     const room = await prisma.voiceRoom.findUnique({ where: { id: params.data.roomId } });
     if (!room) return reply.code(404).send({ error: "ROOM_NOT_FOUND" });
-    if (room.hostId !== userId) return reply.code(403).send({ error: "HOST_ONLY" });
+    if (!(await canManageRoom(room.id, userId, room.hostId))) return reply.code(403).send({ error: "ROOM_MODERATION_REQUIRED" });
     try {
       await deleteLiveKitRoom(room.id);
     } catch (error) {
@@ -502,7 +511,31 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
     };
   });
 
-  // Only the room owner can grant or revoke microphone seats.
+  // A room moderator can resolve a locally known account ID to a room-scoped opaque key.
+  // The account ID is accepted only as lookup input and is never returned.
+  app.post("/api/v1/rooms/:roomId/participants/key", async (req, reply) => {
+    const userId = await requireVerifiedUser(req, reply);
+    if (!userId) return;
+    const params = z.object({ roomId: z.string().uuid() }).safeParse(req.params);
+    const body = z.object({ targetUserId: z.string().uuid() }).safeParse(req.body);
+    if (!params.success || !body.success) return reply.code(400).send({ error: "INVALID_INPUT" });
+    const room = await prisma.voiceRoom.findUnique({
+      where: { id: params.data.roomId },
+      select: { id: true, hostId: true, isActive: true }
+    });
+    if (!room || !room.isActive) return reply.code(404).send({ error: "ROOM_NOT_FOUND" });
+    if (!(await canManageRoom(room.id, userId, room.hostId))) {
+      return reply.code(403).send({ error: "ROOM_MODERATION_REQUIRED" });
+    }
+    const target = await prisma.voiceRoomMember.findUnique({
+      where: { roomId_userId: { roomId: room.id, userId: body.data.targetUserId } },
+      select: { userId: true }
+    });
+    if (!target) return reply.code(404).send({ error: "ROOM_MEMBER_NOT_FOUND" });
+    return { participantKey: roomParticipantKey(room.id, target.userId) };
+  });
+
+  // Room owner and assigned moderators can grant or revoke microphone seats.
   app.post("/api/v1/rooms/:roomId/seats/promote", async (req, reply) => {
     const userId = await requireVerifiedUser(req, reply);
     if (!userId) return;
