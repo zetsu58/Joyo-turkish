@@ -1033,6 +1033,46 @@ class JoyoViewModel(
         }
     }
 
+    fun connectLiveKitForActiveRoom() {
+        val roomId = _uiState.value.activeVoiceRoomId ?: return
+        viewModelScope.launch {
+            voiceAgencyRepository.requestRoomAuthorityToken(roomId, RoomAuthorityRole.LISTENER)
+                .onSuccess { tokenDto ->
+                    liveKitVoiceRoomSession?.updatePublishPermission(tokenDto.canPublishAudio)
+                    _uiState.update {
+                        it.copy(
+                            liveAudioConnected = liveKitVoiceRoomSession?.isConnectedTo(roomId) == true,
+                            liveAudioMicEnabled = false,
+                            bannerMessage = if (tokenDto.canPublishAudio) {
+                                "Mikrofon izni hazır. Mikrofonun kapalı; konuşmak için mikrofon simgesine dokun."
+                            } else {
+                                "Odaya dinleyici olarak bağlısın. Mikrofon yetkisi verilmedi."
+                            },
+                            bannerIsError = false
+                        )
+                    }
+                }
+                .onFailure { error ->
+                    _uiState.update {
+                        it.copy(
+                            bannerMessage = error.message ?: "Sesli oda yetkisi doğrulanamadı.",
+                            bannerIsError = true
+                        )
+                    }
+                }
+        }
+    }
+
+    fun notifyMicrophonePermissionDenied() {
+        _uiState.update {
+            it.copy(
+                liveAudioMicEnabled = false,
+                bannerMessage = "Mikrofon izni verilmedi. Odayı dinleyebilirsin ancak konuşamazsın.",
+                bannerIsError = true
+            )
+        }
+    }
+
     fun requestLiveKitAuthoritySync(roomId: String, role: RoomAuthorityRole) {
         viewModelScope.launch {
             voiceAgencyRepository.requestRoomAuthorityToken(roomId, role)
