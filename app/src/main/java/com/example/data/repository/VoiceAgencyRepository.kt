@@ -74,6 +74,9 @@ class VoiceAgencyRepository(
     private val clock: () -> Long = { System.currentTimeMillis() }
 ) {
     suspend fun ensureVoiceAndAgencySeeded() {
+        // Sample agencies and simulated rooms are strictly for offline/demo mode.
+        // A connected API must never be populated with synthetic production entities.
+        if (apiService != null) return
         val now = clock()
         val seedAgencies = listOf(
             AgencyEntity(
