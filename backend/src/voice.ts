@@ -257,11 +257,21 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
       }),
       prisma.voiceRoomMember.count({ where: { roomId: room.id } })
     ]);
-    const canPublish = member?.role === "HOST" || member?.seatIndex !== null;
+    const canPublishAudio = Boolean(member && (member.role === "HOST" || member.seatIndex !== null));
+    const grantedRole = member?.role === "HOST" ? "HOST" : canPublishAudio ? "SPEAKER" : "LISTENER";
     const liveKit = await createLiveKitToken(
-      userId, room.id, profile?.hiddenRoomIdentity ? "Gizli Kişi" : profile?.username ?? "Joyo user", canPublish, profile?.hiddenRoomIdentity ?? false
+      userId,
+      room.id,
+      profile?.hiddenRoomIdentity ? "Gizli Kişi" : profile?.username ?? "Joyo user",
+      canPublishAudio,
+      profile?.hiddenRoomIdentity ?? false
     );
-    return { room: toRoomDto(room, memberCount), liveKit };
+    return {
+      room: toRoomDto(room, memberCount),
+      liveKit,
+      grantedRole,
+      canPublishAudio
+    };
   });
 
   app.delete("/api/v1/rooms/:roomId", async (req, reply) => {
