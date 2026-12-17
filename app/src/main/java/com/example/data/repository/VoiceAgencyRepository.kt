@@ -1219,9 +1219,15 @@ class VoiceAgencyRepository(
             val seats = featureDao.getRoomSeatsWithPrivacy(roomId)
             val seatByUser = seats.mapNotNull { seat -> seat.occupantId?.let { it to seat } }.toMap()
             val merged = mutableMapOf<String, RoomParticipantInfo>()
+            fun roleBadges(userId: String): Pair<Boolean, Boolean> {
+                val user = featureDao.getUserById(userId) ?: return false to false
+                val agency = user.agencyId?.let { featureDao.getAgencyById(it) }
+                return (agency?.ownerId == userId) to (user.hostStatus == HostStatus.APPROVED.name)
+            }
             seats.forEach { seat ->
                 val uid = seat.occupantId ?: return@forEach
                 val role = if (seat.isHostSeat) RoomAuthorityRole.HOST else RoomAuthorityRole.SPEAKER
+                val (isAgencyLeader, isApprovedPublisher) = roleBadges(uid)
                 merged[uid] = RoomParticipantInfo(
                     userId = uid,
                     username = seat.occupantUsername ?: "konuşmacı",
@@ -1230,7 +1236,9 @@ class VoiceAgencyRepository(
                     isMuted = seat.isMuted,
                     isBannedFromChat = false,
                     isKicked = false,
-                    isIdentityHidden = seat.isIdentityHidden
+                    isIdentityHidden = seat.isIdentityHidden,
+                    isAgencyLeader = isAgencyLeader,
+                    isApprovedPublisher = isApprovedPublisher
                 )
             }
             states.forEach { state ->
@@ -1239,6 +1247,7 @@ class VoiceAgencyRepository(
                     ?: if (seat?.isHostSeat == true) RoomAuthorityRole.HOST
                     else if (seat != null) RoomAuthorityRole.SPEAKER
                     else RoomAuthorityRole.LISTENER
+                val (isAgencyLeader, isApprovedPublisher) = roleBadges(state.userId)
                 merged[state.userId] = RoomParticipantInfo(
                     userId = state.userId,
                     username = state.username,
@@ -1247,7 +1256,9 @@ class VoiceAgencyRepository(
                     isMuted = seat?.isMuted ?: false,
                     isBannedFromChat = state.isBannedFromChat,
                     isKicked = state.isKicked,
-                    isIdentityHidden = state.isIdentityHidden
+                    isIdentityHidden = state.isIdentityHidden,
+                    isAgencyLeader = isAgencyLeader,
+                    isApprovedPublisher = isApprovedPublisher
                 )
             }
             merged.values.sortedBy { it.role.ordinal }
