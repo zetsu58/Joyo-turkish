@@ -21,7 +21,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Check
-import androidx.compose.material.icons.outlined.Crown
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.Flag
@@ -226,7 +225,7 @@ fun SpeakerQueueAndParticipantsSheet(
                                             )
                                             if (!member.isIdentityHidden && member.isAgencyLeader) {
                                                 Icon(
-                                                    imageVector = Icons.Outlined.Crown,
+                                                    imageVector = Icons.Outlined.EmojiEvents,
                                                     contentDescription = "Ajans lideri rozeti",
                                                     tint = androidx.compose.ui.graphics.Color(0xFFFFC84D),
                                                     modifier = Modifier.size(17.dp)
