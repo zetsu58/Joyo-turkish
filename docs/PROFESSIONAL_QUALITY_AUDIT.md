@@ -158,3 +158,17 @@ Bu denetimden sonra oda katılımcı listesi için ilk güvenli API katmanı ekl
 - Mevcut Android akışını kırmamak için `targetUserId` geriye dönük uyumluluk seçeneği olarak kaldı. Her istekte bu iki alandan tam olarak biri gönderilmek zorunda.
 - Android istek DTO'su artık `participantKey` alanını taşıyabiliyor. Mevcut konuşmacı istek kuyruğu ve koltuk yönetimi çağrıları hâlâ UUID yolunu kullanıyor; gerçek istemci akışında opaque anahtara geçiş ayrıca bağlanmalı.
 - Değişiklikler GitHub `main` dalına yazıldı. Derleme ve test sonucu değildir.
+## 2026-12-17 takip düzeltmesi — Android opaque moderasyon entegrasyonu
+
+Bu turda Android konuşmacı kuyruğu ve koltuk yönetimi, opaque katılımcı anahtarını uçtan uca kullanacak şekilde bağlandı:
+
+1. Backend'e `POST /api/v1/rooms/:roomId/participants/key` eklendi. Oda sahibi veya atanmış moderatör, odanın üyesi olan hedef hesabın oda kapsamlı anahtarını alabilir; yanıt hesap UUID'sini içermez.
+2. Moderasyon yetkisi backend'de oda üyeliğindeki `MODERATOR` rolüyle doğrulanır. İstemcinin yerel rol beyanı yetki kaynağı değildir.
+3. Oda kapatma endpoint'i yalnızca oda sahibine açık bırakıldı; moderatör yetkisi oda kapatma yetkisine genişletilmedi.
+4. Android tarafına katılımcı anahtarı çözümleme istek/yanıt DTO'ları eklendi.
+5. Retrofit promote/demote çağrıları artık sunucunun JSON onay yanıtını ve atanan koltuk bilgisini okuyacak şekilde tipli yanıt kullanıyor.
+6. Repository, yerel hedef hesabı API'ye doğrudan promote/demote hedefi olarak göndermek yerine önce oda kapsamlı `participantKey` alıyor.
+7. Konuşmacı isteği onayı ve koltuktan indirme istekleri artık `participantKey` gönderiyor; promote yanıtındaki koltuk numarası yerel hedef koltukla karşılaştırılıyor.
+8. Konuşmacı isteği onaylanmadan önce isteğin aynı odaya ait ve `PENDING` durumda olduğu kontrol ediliyor.
+
+**Sınırlar ve doğrulama:** GitHub `main` üzerindeki dört dosya yeniden okunarak SHA düzeyinde doğrulandı. Backend/Android derlemesi, birim veya entegrasyon testleri, gerçek API çağrısı ve cihaz testi çalıştırılmadı. Konuşmacı isteği durumunda eşzamanlı çift onay/race-condition koruması ayrıca test edilmelidir. Canlı ortamda moderatörlük yetkisi ve LiveKit izin senkronizasyonu doğrulanmadan üretim hazır kabul edilmemelidir.
