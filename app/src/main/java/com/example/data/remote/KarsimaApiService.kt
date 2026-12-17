@@ -238,7 +238,8 @@ data class VoiceRoomJoinResponseDto(
     val room: VoiceRoomListItemDto,
     val liveKit: VoiceRoomJoinLiveKitDto,
     val grantedRole: String,
-    val canPublishAudio: Boolean
+    val canPublishAudio: Boolean,
+    val seatIndex: Int?
 )
 
 @JsonClass(generateAdapter = true)
@@ -270,7 +271,8 @@ data class RoomLiveKitTokenResponseDto(
     val participantToken: String,
     val grantedRole: String,
     val canPublishAudio: Boolean,
-    val expiresAtMillis: Long
+    val expiresAtMillis: Long,
+    val seatIndex: Int? = null
 )
 
 @JsonClass(generateAdapter = true)
