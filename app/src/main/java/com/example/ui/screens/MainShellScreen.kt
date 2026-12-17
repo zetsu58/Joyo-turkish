@@ -288,6 +288,7 @@ fun MainShellScreen(
                 audioRoute = joyoState.audioRoute,
                 speakerRequests = speakerRequests,
                 participants = participants,
+                remoteParticipants = joyoState.remoteRoomParticipants,
                 pkHistory = pkHistory,
                 giftHistory = roomGiftHistory,
                 giftLeaderboard = roomGiftLeaderboard,
