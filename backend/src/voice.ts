@@ -574,10 +574,11 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
       return reply.code(409).send({ error: "NO_AVAILABLE_SEAT" });
     }
     try {
-      await prisma.voiceRoomMember.update({
-        where: { id: target.id },
+      const promotion = await prisma.voiceRoomMember.updateMany({
+        where: { id: target.id, seatIndex: null, role: target.role },
         data: { seatIndex, role: "SPEAKER" }
       });
+      if (promotion.count !== 1) return reply.code(409).send({ error: "ROOM_MEMBER_STATE_CHANGED" });
     } catch {
       return reply.code(409).send({ error: "SEAT_UNAVAILABLE" });
     }
@@ -629,8 +630,8 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
     try {
       await syncLiveKitPublishPermission(room.id, target.userId, false);
     } catch (error) {
-      await prisma.voiceRoomMember.update({
-        where: { id: target.id },
+      await prisma.voiceRoomMember.updateMany({
+        where: { id: target.id, seatIndex, role: "SPEAKER" },
         data: { seatIndex: target.seatIndex, role: target.role }
       });
       await syncLiveKitPublishPermission(room.id, target.userId, target.role === "HOST" || target.seatIndex !== null).catch(rollbackError => {
