@@ -261,7 +261,6 @@ data class VoiceRoomParticipantDto(
     val displayName: String,
     val role: String,
     val seatIndex: Int?,
-    val isHidden: Boolean,
     val joinedAt: String
 )
 
