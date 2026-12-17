@@ -799,6 +799,7 @@ class JoyoViewModel(
                     }
                     return@launch
                 }
+                voiceAgencyRepository.setRoomSeatMuted(roomId, currentUserId, true)
                 soMatchRepository.advanceRoomOrMicMission(currentUserId, "daily_room5")
                 _uiState.update {
                     it.copy(
@@ -1041,7 +1042,10 @@ class JoyoViewModel(
                     ) {
                         liveKitVoiceRoomSession?.updatePublishPermission(tokenDto.canPublishAudio)
                         if (!tokenDto.canPublishAudio) {
+                            voiceAgencyRepository.setRoomSeatMuted(roomId, currentUserId, true)
                             _uiState.update { it.copy(liveAudioMicEnabled = false) }
+                        } else if (!_uiState.value.liveAudioMicEnabled) {
+                            voiceAgencyRepository.setRoomSeatMuted(roomId, currentUserId, true)
                         }
                     }
                     _uiState.update {
@@ -1269,34 +1273,36 @@ class JoyoViewModel(
 
     fun toggleRoomSeatMute(roomId: String, seatIndex: Int) {
         viewModelScope.launch {
-            voiceAgencyRepository.toggleSeatMute(roomId, seatIndex, currentUserId)
-            val ownSeat = voiceAgencyRepository.observeRoomSeats(roomId).first()
-                .firstOrNull { it.occupantId == currentUserId && it.seatIndex == seatIndex }
-            if (ownSeat != null && _uiState.value.liveAudioConnected) {
-                val enableMic = !ownSeat.isMuted
+            if (_uiState.value.liveAudioConnected) {
+                val ownSeat = voiceAgencyRepository.observeRoomSeats(roomId).first()
+                    .firstOrNull { it.occupantId == currentUserId && it.seatIndex == seatIndex }
+                    ?: return@launch
+                val enableMic = !_uiState.value.liveAudioMicEnabled
                 val changed = liveKitVoiceRoomSession?.setMicrophoneEnabled(enableMic) == true
                 if (enableMic && !changed) {
-                    voiceAgencyRepository.toggleSeatMute(roomId, seatIndex, currentUserId)
                     _uiState.update {
                         it.copy(
                             bannerMessage = "Mikrofon açılamadı. Sunucu konuşma yetkisini ve mikrofon iznini kontrol et.",
                             bannerIsError = true
                         )
                     }
-                } else {
-                    _uiState.update { it.copy(liveAudioMicEnabled = enableMic) }
-                    if (enableMic) {
-                        appContext?.let { context ->
-                            VoiceSessionForegroundService.startForSession(
-                                context,
-                                "JOYO canlı sesli oda",
-                                "Mikrofon açık"
-                            )
-                        }
-                    } else if (_uiState.value.activeCall == null) {
-                        appContext?.let { context -> VoiceSessionForegroundService.stop(context) }
-                    }
+                    return@launch
                 }
+                voiceAgencyRepository.setRoomSeatMuted(roomId, currentUserId, !enableMic)
+                _uiState.update { it.copy(liveAudioMicEnabled = enableMic) }
+                if (enableMic) {
+                    appContext?.let { context ->
+                        VoiceSessionForegroundService.startForSession(
+                            context,
+                            "JOYO canlı sesli oda",
+                            "Mikrofon açık"
+                        )
+                    }
+                } else if (_uiState.value.activeCall == null) {
+                    appContext?.let { context -> VoiceSessionForegroundService.stop(context) }
+                }
+            } else {
+                voiceAgencyRepository.toggleSeatMute(roomId, seatIndex, currentUserId)
             }
         }
     }
