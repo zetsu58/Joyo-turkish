@@ -37,10 +37,18 @@ The app asks for microphone permission when a voice room opens. It obtains a sho
 
 ## Current integration boundary (repository audit: 2026-12-17)
 
-- The Android LiveKit SDK dependency is declared, but the Android source currently has no verified SDK room connection, audio-track publication/subscription, or LiveKit event-listener implementation.
-- Retrofit declarations exist for room list/create/join/leave. Room creation is wired to the backend; the room-entry ViewModel still calls the local PIN/cache verifier instead of the backend join method and does not pass the returned token to the LiveKit SDK.
-- The backend join route returns a LiveKit token only when all three LiveKit environment variables are configured. The Android leave Retrofit method now uses the backend's actual POST route, but the ViewModel's leave action does not yet call it.
-- The current foreground audio session/controller is not evidence of a LiveKit media connection. Do not describe it as connected voice transport.
-- Server-side seat promote/demote and permission synchronization, remote seat roster synchronization, real-time room chat, token refresh/reconnect orchestration, and two-device QA remain separate verification items.
+Implemented in the Android source and backend contract:
+- Authenticated Android room entry calls `POST /api/v1/rooms/:roomId/join`; the server verifies the PIN, membership, capacity and block rules, then returns a short-lived LiveKit token plus server-derived `grantedRole` and `canPublishAudio`.
+- Android now creates a LiveKit SDK `Room`, connects with the returned URL/token, and keeps the microphone disabled on entry. The local microphone toggle is gated by the server-issued publish permission; permission refresh can update that gate.
+- Android disconnects the LiveKit room before calling `POST /api/v1/rooms/:roomId/leave`. Host leave deactivates the room and removes its member rows.
+- Host room closure calls the backend `DELETE /api/v1/rooms/:roomId` endpoint before updating the local cache.
+- The old AudioManager mute path is not used for LiveKit room microphone state; LiveKit owns track mute/publication.
 
-Do not treat voice rooms as end-to-end functional or production-ready until Android join/leave is wired to the server, the SDK connects and publishes/subscribes audio according to server permissions, and two-device tests pass.
+Still unverified or incomplete:
+- No Android Gradle build, backend TypeScript build, Prisma validation, or live API test has been executed after these changes.
+- Two-device audio receive/publish tests, runtime microphone permission behavior, background/foreground recovery, Bluetooth routing, and network reconnect tests remain outstanding.
+- Remote seat roster synchronization and automatic permission refresh after every moderation/seat change are not yet complete. The room permission refresh method must be invoked after role changes.
+- A process crash can leave a persisted listener membership until explicit cleanup; host leave is handled, but a heartbeat/expiry cleanup job is not implemented.
+- The backend LiveKit environment variables must be configured on the actual API service. Never place the LiveKit API secret in Android configuration.
+
+Treat the connection flow as implemented in source but not release-verified until the builds, migrations, API authorization checks and two-device tests pass.
