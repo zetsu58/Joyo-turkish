@@ -1265,6 +1265,7 @@ class JoyoViewModel(
                 val enableMic = !ownSeat.isMuted
                 val changed = liveKitVoiceRoomSession?.setMicrophoneEnabled(enableMic) == true
                 if (enableMic && !changed) {
+                    voiceAgencyRepository.toggleSeatMute(roomId, seatIndex, currentUserId)
                     _uiState.update {
                         it.copy(
                             bannerMessage = "Mikrofon açılamadı. Sunucu konuşma yetkisini ve mikrofon iznini kontrol et.",
@@ -1272,6 +1273,7 @@ class JoyoViewModel(
                         )
                     }
                 } else {
+                    audioController?.setMicrophoneMuted(!enableMic)
                     _uiState.update { it.copy(liveAudioMicEnabled = enableMic) }
                     if (enableMic) {
                         appContext?.let { context ->
@@ -1282,7 +1284,7 @@ class JoyoViewModel(
                             )
                         }
                     } else if (_uiState.value.activeCall == null) {
-                        appContext?.let(VoiceSessionForegroundService::stop)
+                        appContext?.let { context -> VoiceSessionForegroundService.stop(context) }
                     }
                 }
             }
