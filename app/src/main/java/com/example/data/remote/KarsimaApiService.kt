@@ -299,6 +299,23 @@ data class SeatAuthorityActionRequestDto(
 )
 
 @JsonClass(generateAdapter = true)
+data class RoomParticipantKeyResponseDto(
+    val participantKey: String
+)
+
+@JsonClass(generateAdapter = true)
+data class SeatAuthorityActionResponseDto(
+    val accepted: Boolean,
+    val participantKey: String? = null,
+    val seatIndex: Int? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class ResolveRoomParticipantKeyRequestDto(
+    val targetUserId: String
+)
+
+@JsonClass(generateAdapter = true)
 data class RoomGiftRequestDto(
     val recipientId: String,
     val giftType: String
@@ -551,17 +568,23 @@ interface KarsimaApiService {
         @Body body: RoomLiveKitTokenRequestDto
     ): Response<RoomLiveKitTokenResponseDto>
 
+    @POST("api/v1/rooms/{roomId}/participants/key")
+    suspend fun resolveRoomParticipantKey(
+        @Path("roomId") roomId: String,
+        @Body body: ResolveRoomParticipantKeyRequestDto
+    ): Response<RoomParticipantKeyResponseDto>
+
     @POST("api/v1/rooms/{roomId}/seats/promote")
     suspend fun promoteSpeaker(
         @Path("roomId") roomId: String,
         @Body body: SeatAuthorityActionRequestDto
-    ): Response<Unit>
+    ): Response<SeatAuthorityActionResponseDto>
 
     @POST("api/v1/rooms/{roomId}/seats/demote")
     suspend fun demoteSpeaker(
         @Path("roomId") roomId: String,
         @Body body: SeatAuthorityActionRequestDto
-    ): Response<Unit>
+    ): Response<SeatAuthorityActionResponseDto>
 
     @POST("api/v1/rooms/{roomId}/gifts")
     suspend fun sendRoomGift(
