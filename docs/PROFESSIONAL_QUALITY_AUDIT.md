@@ -140,3 +140,4 @@ Bu denetimden sonra oda katılımcı listesi için ilk güvenli API katmanı ekl
 - Existing local roster remains a fallback until the first server snapshot arrives or when the app is in offline preview mode.
 - This is periodic snapshot reconciliation, not a real-time event stream. LiveKit participant events, server-pushed role/mute/seat changes, secure moderation action identifiers, reconnect recovery, and token refresh remain outstanding.
 - Verification: GitHub file writes were re-fetched and SHA-verified. No Gradle build, Kotlin compile, unit test, backend integration test, APK install, or physical-device test was run. Production readiness is not established.
+- Follow-up correction: the server roster now preserves the `MODERATOR` role instead of collapsing it into `LISTENER`; the Android participant sheet labels and visually distinguishes moderators. This is role display only; it does not grant new server privileges.
