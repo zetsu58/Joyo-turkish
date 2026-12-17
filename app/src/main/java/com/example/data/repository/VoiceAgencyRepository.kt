@@ -21,6 +21,8 @@ import com.example.data.local.VoiceRoomEntity
 import com.example.data.local.VoiceRoomMessageEntity
 import com.example.data.local.VoiceRoomSeatEntity
 import com.example.data.local.WalletEntity
+import com.example.data.remote.AgencyCommissionListDto
+import com.example.data.remote.CoinBankMovementsResponseDto
 import com.example.data.remote.BackendUnavailableException
 import com.example.data.remote.ClaimNonceRequestDto
 import com.example.data.remote.KarsimaApiService
@@ -1742,4 +1744,26 @@ class VoiceAgencyRepository(
         )
         "Haftalık yayıncı bonusu hesabına tanımlandı: +${body.amount} Elmas."
     }
+
+    // --- Sunucu kaynaklı ajans komisyonu ve Coin Bank raporları ---
+    suspend fun fetchAgencyCommissions(agencyId: String, periodKey: String? = null): Result<AgencyCommissionListDto> = runCatching {
+        require(agencyId.isNotBlank()) { "Ajans kimliği bulunamadı." }
+        val service = apiService ?: throw BackendUnavailableException("Ajans komisyonları için sunucu bağlantısı gerekli.")
+        val response = service.fetchAgencyCommissions(agencyId, periodKey)
+        if (!response.isSuccessful || response.body() == null) {
+            throw IllegalStateException("Komisyon raporu alınamadı (HTTP ${response.code()}).")
+        }
+        response.body()!!
+    }
+
+    suspend fun fetchAgencyCoinBankMovements(agencyId: String, limit: Int = 30): Result<CoinBankMovementsResponseDto> = runCatching {
+        require(agencyId.isNotBlank()) { "Ajans kimliği bulunamadı." }
+        val service = apiService ?: throw BackendUnavailableException("Coin Bank hareketleri için sunucu bağlantısı gerekli.")
+        val response = service.fetchAgencyCoinBankMovements(agencyId, limit.coerceIn(1, 100))
+        if (!response.isSuccessful || response.body() == null) {
+            throw IllegalStateException("Coin Bank hareketleri alınamadı (HTTP ${response.code()}).")
+        }
+        response.body()!!
+    }
+
 }
