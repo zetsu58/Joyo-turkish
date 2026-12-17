@@ -802,12 +802,12 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
       }) : Promise.resolve([]),
       prisma.agencyCoinBankDelivery.findMany({
         where: { agencyId: query.data.agencyId, ...(manager ? {} : { senderUserId: actorId }) },
-        orderBy: { createdAt: "desc" }, skip, take: query.data.limit,
+        orderBy: { createdAt: "desc" }, take: query.data.limit,
         select: { id: true, senderUserId: true, recipientUserId: true, deliveryType: true, sourceCoins: true, creditedCoins: true, creditedDiamonds: true, conversionRateBps: true, createdAt: true }
       }),
       prisma.agencyDealerCoinTransfer.findMany({
         where: { agencyId: query.data.agencyId, ...(manager ? {} : { dealerUserId: actorId }) },
-        orderBy: { createdAt: "desc" }, skip, take: query.data.limit,
+        orderBy: { createdAt: "desc" }, take: query.data.limit,
         select: { id: true, dealerUserId: true, customerUserId: true, coinAmount: true, createdAt: true }
       }),
       prisma.agencyCoinInventory.findUnique({ where: { agencyId: query.data.agencyId }, select: { balance: true, updatedAt: true } })
