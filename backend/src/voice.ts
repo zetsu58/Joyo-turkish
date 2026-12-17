@@ -130,16 +130,37 @@ async function removeLiveKitParticipant(roomId: string, userId: string) {
     where: { userId },
     select: { hiddenRoomIdentity: true }
   });
-  const identity = liveKitIdentity(roomId, userId, profile?.hiddenRoomIdentity ?? false);
+  const identities = new Set([
+    userId,
+    liveKitIdentity(roomId, userId, true),
+    liveKitIdentity(roomId, userId, profile?.hiddenRoomIdentity ?? false)
+  ]);
   const roomName = `joyo_${roomId}`;
   const token = await liveKitAdminToken(roomName);
-  const response = await fetch(`${liveKitHttpUrl()}/twirp/livekit.RoomService/RemoveParticipant`, {
+  const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+  const listResponse = await fetch(`${liveKitHttpUrl()}/twirp/livekit.RoomService/ListParticipants`, {
     method: "POST",
-    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ room: roomName, identity })
+    headers,
+    body: JSON.stringify({ room: roomName })
   });
-  if (!response.ok && response.status !== 404) {
-    throw new Error(`LIVEKIT_REMOVE_PARTICIPANT_${response.status}`);
+  if (!listResponse.ok && listResponse.status !== 404) {
+    throw new Error(`LIVEKIT_LIST_PARTICIPANTS_${listResponse.status}`);
+  }
+  const list = listResponse.ok
+    ? await listResponse.json() as { participants?: Array<{ identity?: string }> }
+    : { participants: [] };
+  const connected = (list.participants ?? [])
+    .map(participant => participant.identity)
+    .filter((identity): identity is string => Boolean(identity && identities.has(identity)));
+  for (const identity of connected) {
+    const response = await fetch(`${liveKitHttpUrl()}/twirp/livekit.RoomService/RemoveParticipant`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ room: roomName, identity })
+    });
+    if (!response.ok && response.status !== 404) {
+      throw new Error(`LIVEKIT_REMOVE_PARTICIPANT_${response.status}`);
+    }
   }
 }
 
