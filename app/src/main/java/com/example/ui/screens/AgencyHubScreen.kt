@@ -59,6 +59,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
+import com.example.data.remote.AgencyCommissionListDto
+import com.example.data.remote.CoinBankMovementsResponseDto
 import com.example.domain.model.AgencySummary
 import com.example.domain.model.AgencyTierConfig
 import com.example.domain.model.CoinCatalog
@@ -81,7 +83,8 @@ private enum class AgencyTab(val label: String) {
     DIRECTORY("Ajansa Katıl"),
     CREATE("Ajans Kur"),
     DASHBOARD("Yayıncı & Kazanç"),
-    WEEKLY_BONUS("Haftalık Bonus")
+    WEEKLY_BONUS("Haftalık Bonus"),
+    FINANCIAL_REPORTS("Komisyon & Kasa")
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -105,7 +108,12 @@ fun AgencyHubScreen(
     weeklyHostBonus: WeeklyHostBonusState = WeeklyHostBonusState(),
     agencyMembers: List<UserProfile> = emptyList(),
     onClaimWeeklyBonus: () -> Unit = {},
-    onRefreshPolicy: () -> Unit = {}
+    onRefreshPolicy: () -> Unit = {},
+    commissionReport: AgencyCommissionListDto? = null,
+    coinBankReport: CoinBankMovementsResponseDto? = null,
+    reportLoading: Boolean = false,
+    reportError: String? = null,
+    onRefreshFinancialReports: () -> Unit = {}
 ) {
     BackHandler(onBack = onBack)
     var selectedTab by rememberSaveable { mutableStateOf(AgencyTab.DIRECTORY) }
@@ -674,6 +682,65 @@ fun AgencyHubScreen(
                         }
                     }
 
+                    AgencyTab.FINANCIAL_REPORTS -> {
+                        item {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("Ajans finansal raporları", style = MaterialTheme.typography.titleMedium)
+                                OutlinedButton(onClick = onRefreshFinancialReports, enabled = !reportLoading) {
+                                    Icon(Icons.Outlined.Refresh, contentDescription = "Yenile")
+                                    Text("Yenile")
+                                }
+                            }
+                        }
+                        if (reportLoading) item { LinearProgressIndicator(modifier = Modifier.fillMaxWidth()) }
+                        if (reportError != null) item { KarsimaMessageBanner(message = reportError, isError = true) }
+                        item {
+                            Text("Komisyon kayıtları", style = MaterialTheme.typography.titleSmall)
+                            if (commissionReport?.commissions.isNullOrEmpty()) {
+                                Text("Bu dönem için sunucudan komisyon kaydı gelmedi.", style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                        items(commissionReport?.commissions.orEmpty(), key = { "commission_${it.id}" }) { row ->
+                            Surface(
+                                color = MaterialTheme.colorScheme.surface,
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text("${row.sourceAgency.name} → ${row.beneficiaryAgency.name}", style = MaterialTheme.typography.titleSmall)
+                                    Text("${row.kind} • ${row.periodKey} • %${row.rateBps / 100.0}", style = MaterialTheme.typography.bodySmall)
+                                    Text("${row.commissionDiamonds} Elmas komisyon • ${row.status}", style = MaterialTheme.typography.bodyMedium)
+                                }
+                            }
+                        }
+                        item {
+                            Text("Coin Bank hareketleri", style = MaterialTheme.typography.titleSmall)
+                            if (coinBankReport == null) {
+                                Text("Coin Bank hareketleri henüz yüklenmedi.", style = MaterialTheme.typography.bodySmall)
+                            } else {
+                                Text("Güncel kasa: ${coinBankReport.coinBalance} Coin", style = MaterialTheme.typography.bodyMedium)
+                            }
+                        }
+                        items(coinBankReport?.movements.orEmpty(), key = { "movement_${it.id}" }) { movement ->
+                            Surface(
+                                color = MaterialTheme.colorScheme.surface,
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text("${movement.type} • ${movement.direction}", style = MaterialTheme.typography.titleSmall)
+                                    Text("${movement.amountCoins} Coin • ${movement.status}", style = MaterialTheme.typography.bodyMedium)
+                                    Text(movement.createdAt, style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                        }
+                    }
                     AgencyTab.WEEKLY_BONUS -> {
                         item {
                             Surface(
