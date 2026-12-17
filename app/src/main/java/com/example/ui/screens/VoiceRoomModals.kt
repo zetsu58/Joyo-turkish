@@ -60,6 +60,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.data.remote.VoiceRoomParticipantDto
 import com.example.domain.model.ExtendedGiftCatalog
 import com.example.domain.model.GiftCategory
 import com.example.domain.model.GiftHistoryEntry
@@ -84,6 +85,7 @@ fun SpeakerQueueAndParticipantsSheet(
     isModerator: Boolean,
     speakerRequests: List<SpeakerRequestItem>,
     participants: List<RoomParticipantInfo>,
+    remoteParticipants: List<VoiceRoomParticipantDto>? = null,
     seats: List<VoiceRoomSeat>,
     onReviewRequest: (String, Boolean) -> Unit,
     onSetRole: (String, String, RoomAuthorityRole) -> Unit,
@@ -189,7 +191,46 @@ fun SpeakerQueueAndParticipantsSheet(
                     }
                 }
             } else {
-                if (participants.isEmpty()) {
+                if (remoteParticipants != null) {
+                    if (remoteParticipants.isEmpty()) {
+                        Text(
+                            text = "Bu odada şu anda kayıtlı katılımcı görünmüyor.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        remoteParticipants.forEach { member ->
+                            val roleLabel = when (member.role.uppercase()) {
+                                "HOST" -> "Oda sahibi"
+                                "SPEAKER" -> "Konuşmacı"
+                                else -> "Dinleyici"
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(member.displayName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            text = if (member.seatIndex != null) "$roleLabel • Koltuk #${member.seatIndex + 1}" else roleLabel,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    if (member.role.equals("HOST", ignoreCase = true)) {
+                                        Icon(Icons.Outlined.EmojiEvents, contentDescription = "Oda sahibi", tint = androidx.compose.ui.graphics.Color(0xFFFFC84D), modifier = Modifier.size(18.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else if (participants.isEmpty()) {
                     Text(
                         text = "Aktif koltukta konuşmacı veya kayıtlı katılımcı yok.",
                         style = MaterialTheme.typography.bodyMedium,
