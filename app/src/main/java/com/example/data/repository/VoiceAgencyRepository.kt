@@ -33,6 +33,7 @@ import com.example.data.remote.VoiceRoomJoinRequestDto
 import com.example.data.remote.VoiceRoomJoinResponseDto
 import com.example.data.remote.VoiceRoomParticipantsResponseDto
 import com.example.data.remote.SeatAuthorityActionRequestDto
+import com.example.data.remote.ResolveRoomParticipantKeyRequestDto
 import com.example.data.remote.WithdrawalRequestDto
 import com.example.data.remote.VoiceRoomCreateRequestDto
 import com.example.domain.model.AccountStatus
@@ -660,6 +661,19 @@ class VoiceAgencyRepository(
     }
 
     fun isRemoteBackendConfigured(): Boolean = apiService != null
+
+    private suspend fun resolveRemoteParticipantKey(roomId: String, targetUserId: String): String {
+        val service = apiService ?: throw BackendUnavailableException("Canlı moderasyon için sunucu bağlantısı gerekli.")
+        val response = service.resolveRoomParticipantKey(
+            roomId,
+            ResolveRoomParticipantKeyRequestDto(targetUserId)
+        )
+        val body = response.body()
+        if (!response.isSuccessful || body?.participantKey.isNullOrBlank()) {
+            throw IllegalStateException("Katılımcı güvenli moderasyon anahtarı alınamadı (HTTP ${response.code()}).")
+        }
+        return body!!.participantKey
+    }
 
     suspend fun fetchRemoteRoomParticipants(roomId: String): Result<VoiceRoomParticipantsResponseDto> = runCatching {
         val service = apiService ?: throw BackendUnavailableException(
@@ -1584,6 +1598,9 @@ class VoiceAgencyRepository(
         ensureActorIsHostOrMod(room, actorId)
         val req = featureDao.getSpeakerRequestById(requestId)
             ?: throw IllegalStateException("Konuşmacı isteği bulunamadı.")
+        if (req.roomId != roomId || req.status != "PENDING") {
+            throw IllegalStateException("Konuşmacı isteği bu odaya ait değil veya artık beklemede değil.")
+        }
         val actorName = featureDao.getUserById(actorId)?.username ?: "host"
 
         if (!approve) {
@@ -1600,22 +1617,24 @@ class VoiceAgencyRepository(
             return@runCatching "@${req.username} isteği reddedildi."
         }
 
-        // Uzak backend tanımlıysa LiveKit koltuk yetkisini sunucu üzerinden senkronize et
-        if (!room.isSimulatedRoom && apiService != null) {
-            val resp = apiService.promoteSpeaker(
-                roomId = roomId,
-                body = SeatAuthorityActionRequestDto(targetUserId = req.userId, seatIndex = req.desiredSeatIndex)
-            )
-            if (!resp.isSuccessful) {
-                throw IllegalStateException("Sunucu konuşmacı yükseltmesini onaylamadı (HTTP ${resp.code()}).")
-            }
-        }
-
         val seats = featureDao.getRoomSeats(roomId)
         val targetSeat = req.desiredSeatIndex?.let { idx ->
             seats.firstOrNull { it.seatIndex == idx && it.occupantId == null && !it.isLocked }
         } ?: seats.firstOrNull { !it.isHostSeat && it.occupantId == null && !it.isLocked }
             ?: throw IllegalStateException("Uygun boş mikrofon koltuğu kalmadı.")
+
+        // The account ID stays local; only a room-scoped opaque key is sent to moderation APIs.
+        if (!room.isSimulatedRoom && apiService != null) {
+            val participantKey = resolveRemoteParticipantKey(roomId, req.userId)
+            val resp = apiService.promoteSpeaker(
+                roomId = roomId,
+                body = SeatAuthorityActionRequestDto(participantKey = participantKey, seatIndex = targetSeat.seatIndex)
+            )
+            val result = resp.body()
+            if (!resp.isSuccessful || result?.accepted != true || result.seatIndex != targetSeat.seatIndex) {
+                throw IllegalStateException("Sunucu konuşmacı yükseltmesini onaylamadı veya koltuk eşleşmedi (HTTP ${resp.code()}).")
+            }
+        }
 
         val applicant = featureDao.getUserById(req.userId)
         val now = clock()
@@ -1665,11 +1684,12 @@ class VoiceAgencyRepository(
         val targetName = seat.occupantUsername ?: "üye"
 
         if (!room.isSimulatedRoom && apiService != null) {
+            val participantKey = resolveRemoteParticipantKey(roomId, targetId)
             val resp = apiService.demoteSpeaker(
                 roomId = roomId,
-                body = SeatAuthorityActionRequestDto(targetUserId = targetId, seatIndex = seatIndex)
+                body = SeatAuthorityActionRequestDto(participantKey = participantKey, seatIndex = seatIndex)
             )
-            if (!resp.isSuccessful) {
+            if (!resp.isSuccessful || resp.body()?.accepted != true) {
                 throw IllegalStateException("Sunucu dinleyiciye düşürmeyi onaylamadı (HTTP ${resp.code()}).")
             }
         }
