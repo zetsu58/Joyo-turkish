@@ -124,6 +124,39 @@ async function syncLiveKitPublishPermission(roomId: string, userId: string, canP
   return { connected: true };
 }
 
+async function removeLiveKitParticipant(roomId: string, userId: string) {
+  if (!liveKitReady()) return;
+  const profile = await prisma.profile.findUnique({
+    where: { userId },
+    select: { hiddenRoomIdentity: true }
+  });
+  const identity = liveKitIdentity(roomId, userId, profile?.hiddenRoomIdentity ?? false);
+  const roomName = `joyo_${roomId}`;
+  const token = await liveKitAdminToken(roomName);
+  const response = await fetch(`${liveKitHttpUrl()}/twirp/livekit.RoomService/RemoveParticipant`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ room: roomName, identity })
+  });
+  if (!response.ok && response.status !== 404) {
+    throw new Error(`LIVEKIT_REMOVE_PARTICIPANT_${response.status}`);
+  }
+}
+
+async function deleteLiveKitRoom(roomId: string) {
+  if (!liveKitReady()) return;
+  const roomName = `joyo_${roomId}`;
+  const token = await liveKitAdminToken(roomName);
+  const response = await fetch(`${liveKitHttpUrl()}/twirp/livekit.RoomService/DeleteRoom`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ room: roomName })
+  });
+  if (!response.ok && response.status !== 404) {
+    throw new Error(`LIVEKIT_DELETE_ROOM_${response.status}`);
+  }
+}
+
 async function createLiveKitToken(userId: string, roomId: string, displayName: string, canPublish: boolean, hiddenIdentity = false) {
   if (!config.LIVEKIT_API_KEY || !config.LIVEKIT_API_SECRET || !config.LIVEKIT_URL) {
     throw new Error("LIVEKIT_NOT_CONFIGURED");
@@ -282,7 +315,16 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
     const room = await prisma.voiceRoom.findUnique({ where: { id: params.data.roomId } });
     if (!room) return reply.code(404).send({ error: "ROOM_NOT_FOUND" });
     if (room.hostId !== userId) return reply.code(403).send({ error: "HOST_ONLY" });
-    await prisma.voiceRoom.update({ where: { id: room.id }, data: { isActive: false } });
+    try {
+      await deleteLiveKitRoom(room.id);
+    } catch (error) {
+      req.log.error({ err: error, roomId: room.id }, "LiveKit room deletion failed");
+      return reply.code(503).send({ error: "VOICE_ROOM_CLOSE_FAILED" });
+    }
+    await prisma.$transaction([
+      prisma.voiceRoom.update({ where: { id: room.id }, data: { isActive: false } }),
+      prisma.voiceRoomMember.deleteMany({ where: { roomId: room.id } })
+    ]);
     return reply.code(204).send();
   });
 
@@ -297,16 +339,24 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
     });
     if (!room) return reply.code(204).send();
 
-    // A host leaving ends the room so it cannot remain discoverable without an owner.
-    if (room.hostId === userId) {
-      await prisma.$transaction([
-        prisma.voiceRoom.update({ where: { id: room.id }, data: { isActive: false } }),
-        prisma.voiceRoomMember.deleteMany({ where: { roomId: room.id } })
-      ]);
-    } else {
-      await prisma.voiceRoomMember.deleteMany({
-        where: { roomId: room.id, userId }
-      });
+    // A host leaving ends the room; a listener leaving is removed from LiveKit
+    // before persisted membership is deleted, so an old connection cannot linger.
+    try {
+      if (room.hostId === userId) {
+        await deleteLiveKitRoom(room.id);
+        await prisma.$transaction([
+          prisma.voiceRoom.update({ where: { id: room.id }, data: { isActive: false } }),
+          prisma.voiceRoomMember.deleteMany({ where: { roomId: room.id } })
+        ]);
+      } else {
+        await removeLiveKitParticipant(room.id, userId);
+        await prisma.voiceRoomMember.deleteMany({
+          where: { roomId: room.id, userId }
+        });
+      }
+    } catch (error) {
+      req.log.error({ err: error, roomId: room.id, userId }, "LiveKit room leave cleanup failed");
+      return reply.code(503).send({ error: "VOICE_ROOM_LEAVE_FAILED" });
     }
     return reply.code(204).send();
   });
