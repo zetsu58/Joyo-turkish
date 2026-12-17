@@ -66,6 +66,7 @@ import com.example.safety.SafetyModerator
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import java.util.UUID
+import java.time.Instant
 
 class VoiceAgencyRepository(
     private val featureDao: FeatureDao,
@@ -73,6 +74,38 @@ class VoiceAgencyRepository(
     private val apiService: KarsimaApiService? = null,
     private val clock: () -> Long = { System.currentTimeMillis() }
 ) {
+    suspend fun refreshRemoteVoiceRooms(): Result<Int> = runCatching {
+        val service = apiService ?: throw BackendUnavailableException(
+            "Canlı oda listesi için sunucu bağlantısı gerekli."
+        )
+        val response = service.fetchVoiceRooms()
+        if (!response.isSuccessful || response.body() == null) {
+            throw IllegalStateException("Canlı odalar alınamadı (HTTP ${response.code()}).")
+        }
+        val rooms = response.body()!!.rooms.map { room ->
+            VoiceRoomEntity(
+                id = room.id,
+                title = room.title,
+                topic = room.topic,
+                category = room.category,
+                hostId = room.hostId,
+                roomLevel = 3,
+                seatCapacity = room.capacity,
+                listenerCount = room.memberCount,
+                isSimulatedRoom = false,
+                isActive = true,
+                isRoomLocked = room.isLocked,
+                createdAtMillis = runCatching { Instant.parse(room.createdAt).toEpochMilli() }
+                    .getOrDefault(clock())
+            )
+        }
+        runInTx {
+            featureDao.deactivateAllVoiceRooms()
+            rooms.forEach { featureDao.upsertVoiceRoom(it) }
+        }
+        rooms.size
+    }
+
     suspend fun ensureVoiceAndAgencySeeded() {
         // Sample agencies and simulated rooms are strictly for offline/demo mode.
         // A connected API must never be populated with synthetic production entities.
