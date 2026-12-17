@@ -240,3 +240,12 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 - The room session keeps LiveKit microphone state separate from the global AudioManager mute path. Foreground microphone service starts only after the user enables their microphone in a live room.
 - These changes are source-level integration only. Android Gradle build, backend TypeScript build, Prisma validation, API authorization tests, and two-device audio tests have not been executed. Remote seat roster synchronization, automatic permission refresh after every seat/moderation change, heartbeat expiry for crashed clients, and verified LiveKit webhook-based session accounting remain open.
 - Follow-up hardening: LiveKit permission updates and participant removal now search both normal and room-scoped hidden identities, so toggling hidden identity during an existing session does not leave a participant with stale publish rights. The Android client polls the authenticated token/authority endpoint while the room is active and syncs its own server-assigned seat; this is a temporary consistency mechanism until realtime room events are implemented.
+## 2026-12-17 voice-room test preparation
+
+- Voice API rate limits now cover room leave, participant roster reads, LiveKit token issuance, opaque participant-key lookup, speaker promotion and demotion. Join already has its own per-minute limit.
+- Promotion now refuses an already-seated member and uses a conditional state update so a stale moderation action cannot silently overwrite a concurrent room-member change.
+- Demotion now refuses a member who is not currently seated, uses a conditional state update, and performs a guarded compensation update if LiveKit permission synchronization fails.
+- Android roster refresh clears a stale room snapshot on restart and uses bounded retry backoff after errors instead of polling continuously at a fixed interval.
+- Android permission-refresh jobs are restarted for the current room rather than allowing a still-running job for a previous room to block the new one.
+- `connectLiveKitForActiveRoom()` now obtains a fresh server-issued token and reconnects when the session is no longer connected; after recovery it restarts roster and permission synchronization.
+- These are source changes only. No Gradle build, TypeScript build, Prisma validation, migration, API test, LiveKit cloud call or physical-device test has been run in this turn.
