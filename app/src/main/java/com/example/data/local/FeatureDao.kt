@@ -386,7 +386,7 @@ interface FeatureDao {
     @Query("UPDATE room_speaker_requests SET status = :nextStatus, processingStartedAtMillis = NULL WHERE id = :requestId AND status = 'PROCESSING'")
     suspend fun finishSpeakerRequestProcessing(requestId: String, nextStatus: String): Int
 
-    @Query("UPDATE room_speaker_requests SET status = 'PENDING', processingStartedAtMillis = NULL WHERE status = 'PROCESSING' AND processingStartedAtMillis IS NOT NULL AND processingStartedAtMillis <= :cutoffMillis")
+    @Query("UPDATE room_speaker_requests SET status = 'PENDING', processingStartedAtMillis = NULL WHERE status = 'PROCESSING' AND (processingStartedAtMillis IS NULL OR processingStartedAtMillis <= :cutoffMillis)")
     suspend fun recoverStaleSpeakerRequestClaims(cutoffMillis: Long): Int
 
     @Query("SELECT * FROM room_member_states WHERE roomId = :roomId ORDER BY updatedAtMillis DESC")
