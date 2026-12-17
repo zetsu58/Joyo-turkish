@@ -132,48 +132,51 @@ class SoMatchRepository(
             featureDao.upsertMissions(seedMissions)
         }
 
-        val existingMoments = listOf("moment_seed_1", "moment_seed_2", "moment_seed_3")
-        if (featureDao.getMomentPost(existingMoments.first()) == null) {
-            featureDao.upsertMomentPosts(
-                listOf(
-                    MomentPostEntity(
-                        id = "moment_seed_1",
-                        authorId = "demo_peer_elif",
-                        authorUsername = "elif_kahve",
-                        authorCity = "İstanbul",
-                        authorVipLevel = 4,
-                        body = "Gece Kahvesi odasında 12 kişilik koltukları açtık ☕ Akustik muhabbete ve tanışmaya bekleriz!",
-                        likesCount = 34,
-                        commentsCount = 7,
-                        activeRoomId = "room_kahve",
-                        createdAtMillis = now - 15 * 60_000L
-                    ),
-                    MomentPostEntity(
-                        id = "moment_seed_2",
-                        authorId = "demo_peer_kaan",
-                        authorUsername = "kaan_ankara",
-                        authorCity = "Ankara",
-                        authorVipLevel = 6,
-                        body = "Akşam PK kapışmasında Kırmızı takım önde 🎙️ İstek şarkıları sohbete yazabilirsiniz.",
-                        likesCount = 21,
-                        commentsCount = 5,
-                        activeRoomId = "room_akustik",
-                        createdAtMillis = now - 45 * 60_000L
-                    ),
-                    MomentPostEntity(
-                        id = "moment_seed_3",
-                        authorId = "demo_peer_zeynep",
-                        authorUsername = "zeynep_berlin",
-                        authorCity = "Berlin",
-                        authorVipLevel = 2,
-                        body = "Berlin'den herkese selam! Gurbet odasında dil pratiği ve şehir hikayeleri konuşuyoruz 🌍",
-                        likesCount = 16,
-                        commentsCount = 3,
-                        activeRoomId = "room_gurbet",
-                        createdAtMillis = now - 90 * 60_000L
+        // Never inject sample users/posts into a live account feed. Seed these only in offline/demo mode.
+        if (apiService == null) {
+            val existingMoments = listOf("moment_seed_1", "moment_seed_2", "moment_seed_3")
+            if (featureDao.getMomentPost(existingMoments.first()) == null) {
+                featureDao.upsertMomentPosts(
+                    listOf(
+                        MomentPostEntity(
+                            id = "moment_seed_1",
+                            authorId = "demo_peer_elif",
+                            authorUsername = "elif_kahve",
+                            authorCity = "İstanbul",
+                            authorVipLevel = 4,
+                            body = "Gece Kahvesi odasında 12 kişilik koltukları açtık ☕ Akustik muhabbete ve tanışmaya bekleriz!",
+                            likesCount = 34,
+                            commentsCount = 7,
+                            activeRoomId = "room_kahve",
+                            createdAtMillis = now - 15 * 60_000L
+                        ),
+                        MomentPostEntity(
+                            id = "moment_seed_2",
+                            authorId = "demo_peer_kaan",
+                            authorUsername = "kaan_ankara",
+                            authorCity = "Ankara",
+                            authorVipLevel = 6,
+                            body = "Akşam PK kapışmasında Kırmızı takım önde 🎙️ İstek şarkıları sohbete yazabilirsiniz.",
+                            likesCount = 21,
+                            commentsCount = 5,
+                            activeRoomId = "room_akustik",
+                            createdAtMillis = now - 45 * 60_000L
+                        ),
+                        MomentPostEntity(
+                            id = "moment_seed_3",
+                            authorId = "demo_peer_zeynep",
+                            authorUsername = "zeynep_berlin",
+                            authorCity = "Berlin",
+                            authorVipLevel = 2,
+                            body = "Berlin'den herkese selam! Gurbet odasında dil pratiği ve şehir hikayeleri konuşuyoruz 🌍",
+                            likesCount = 16,
+                            commentsCount = 3,
+                            activeRoomId = "room_gurbet",
+                            createdAtMillis = now - 90 * 60_000L
+                        )
                     )
                 )
-            )
+            }
         }
     }
 
