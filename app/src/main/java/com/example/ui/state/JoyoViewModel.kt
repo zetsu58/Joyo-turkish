@@ -1062,6 +1062,24 @@ class JoyoViewModel(
                             _uiState.update { it.copy(liveAudioMicEnabled = false) }
                         }
                     }
+                    .onFailure { error ->
+                        val message = error.message.orEmpty()
+                        if (message.contains("HTTP 403") || message.contains("HTTP 404")) {
+                            liveKitVoiceRoomSession?.disconnect()
+                            voiceAgencyRepository.leaveRemoteVoiceRoom(roomId)
+                            _uiState.update {
+                                it.copy(
+                                    activeVoiceRoomId = null,
+                                    minimizedVoiceRoomId = null,
+                                    liveAudioConnected = false,
+                                    liveAudioMicEnabled = false,
+                                    bannerMessage = "Oda üyeliğin sona erdi veya oda kapatıldı.",
+                                    bannerIsError = true
+                                )
+                            }
+                            stopAudioSessionIfIdle()
+                        }
+                    }
                 delay(20_000L)
             }
         }
