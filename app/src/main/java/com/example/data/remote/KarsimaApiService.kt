@@ -256,6 +256,22 @@ data class VoiceRoomListItemDto(
 )
 
 @JsonClass(generateAdapter = true)
+data class VoiceRoomParticipantDto(
+    val participantKey: String,
+    val displayName: String,
+    val role: String,
+    val seatIndex: Int?,
+    val isHidden: Boolean,
+    val joinedAt: String
+)
+
+@JsonClass(generateAdapter = true)
+data class VoiceRoomParticipantsResponseDto(
+    val roomId: String,
+    val participants: List<VoiceRoomParticipantDto>
+)
+
+@JsonClass(generateAdapter = true)
 data class VoiceRoomListResponseDto(val rooms: List<VoiceRoomListItemDto>)
 
 @JsonClass(generateAdapter = true)
@@ -511,6 +527,11 @@ interface KarsimaApiService {
 
     @POST("api/v1/rooms")
     suspend fun createVoiceRoom(@Body body: VoiceRoomCreateRequestDto): Response<VoiceRoomListItemDto>
+
+    @GET("api/v1/rooms/{roomId}/participants")
+    suspend fun fetchVoiceRoomParticipants(
+        @Path("roomId") roomId: String
+    ): Response<VoiceRoomParticipantsResponseDto>
 
     @POST("api/v1/rooms/{roomId}/join")
     suspend fun joinVoiceRoom(
