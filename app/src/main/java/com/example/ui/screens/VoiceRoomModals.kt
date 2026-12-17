@@ -125,7 +125,7 @@ fun SpeakerQueueAndParticipantsSheet(
                 Tab(
                     selected = selectedTab == 1,
                     onClick = { selectedTab = 1 },
-                    text = { Text("Katılımcılar (${participants.size})") }
+                    text = { Text("Katılımcılar (${remoteParticipants?.size ?: participants.size})") }
                 )
             }
 
