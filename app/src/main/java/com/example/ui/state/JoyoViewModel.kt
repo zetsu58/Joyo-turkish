@@ -906,19 +906,24 @@ class JoyoViewModel(
 
     private fun startRemoteRoomRosterRefresh(roomId: String) {
         remoteRoomRosterJob?.cancel()
+        _uiState.update { it.copy(remoteRoomParticipants = null) }
         remoteRoomRosterJob = viewModelScope.launch {
+            var retryDelayMs = 12_000L
             while (_uiState.value.activeVoiceRoomId == roomId || _uiState.value.minimizedVoiceRoomId == roomId) {
-                voiceAgencyRepository.fetchRemoteRoomParticipants(roomId)
-                    .onSuccess { response ->
-                        if (response.roomId == roomId) {
-                            _uiState.update { state ->
-                                if (state.activeVoiceRoomId == roomId || state.minimizedVoiceRoomId == roomId) {
-                                    state.copy(remoteRoomParticipants = response.participants)
-                                } else state
-                            }
+                val result = voiceAgencyRepository.fetchRemoteRoomParticipants(roomId)
+                result.onSuccess { response ->
+                    if (response.roomId == roomId) {
+                        _uiState.update { state ->
+                            if (state.activeVoiceRoomId == roomId || state.minimizedVoiceRoomId == roomId) {
+                                state.copy(remoteRoomParticipants = response.participants)
+                            } else state
                         }
+                        retryDelayMs = 12_000L
                     }
-                delay(12_000L)
+                }.onFailure {
+                    retryDelayMs = (retryDelayMs * 2).coerceAtMost(60_000L)
+                }
+                delay(retryDelayMs)
             }
         }
     }
@@ -1069,7 +1074,7 @@ class JoyoViewModel(
     }
 
     private fun startLiveKitPermissionRefresh(roomId: String) {
-        if (liveKitPermissionRefreshJob?.isActive == true) return
+        liveKitPermissionRefreshJob?.cancel()
         liveKitPermissionRefreshJob = viewModelScope.launch {
             while (
                 _uiState.value.activeVoiceRoomId == roomId ||
@@ -1119,7 +1124,33 @@ class JoyoViewModel(
         viewModelScope.launch {
             voiceAgencyRepository.requestRoomAuthorityToken(roomId, RoomAuthorityRole.LISTENER)
                 .onSuccess { tokenDto ->
-                    liveKitVoiceRoomSession?.updatePublishPermission(tokenDto.canPublishAudio)
+                    val session = liveKitVoiceRoomSession
+                    if (session == null) {
+                        _uiState.update { it.copy(bannerMessage = "LiveKit oturumu kullanılamıyor.", bannerIsError = true) }
+                        return@onSuccess
+                    }
+                    try {
+                        if (!session.isConnectedTo(roomId)) {
+                            session.connect(
+                                roomId = roomId,
+                                serverUrl = tokenDto.serverUrl,
+                                participantToken = tokenDto.participantToken,
+                                canPublishAudio = tokenDto.canPublishAudio
+                            )
+                        } else {
+                            session.updatePublishPermission(tokenDto.canPublishAudio)
+                        }
+                    } catch (error: Throwable) {
+                        _uiState.update {
+                            it.copy(
+                                liveAudioConnected = false,
+                                liveAudioMicEnabled = false,
+                                bannerMessage = error.message ?: "Ses bağlantısı yenilenemedi.",
+                                bannerIsError = true
+                            )
+                        }
+                        return@onSuccess
+                    }
                     voiceAgencyRepository.syncRemoteRoomSeat(
                         roomId = roomId,
                         userId = currentUserId,
@@ -1127,14 +1158,15 @@ class JoyoViewModel(
                         grantedRole = tokenDto.grantedRole
                     )
                     startLiveKitPermissionRefresh(roomId)
+                    startRemoteRoomRosterRefresh(roomId)
                     _uiState.update {
                         it.copy(
-                            liveAudioConnected = liveKitVoiceRoomSession?.isConnectedTo(roomId) == true,
+                            liveAudioConnected = session.isConnectedTo(roomId),
                             liveAudioMicEnabled = false,
                             bannerMessage = if (tokenDto.canPublishAudio) {
-                                "Mikrofon izni hazır. Mikrofonun kapalı; konuşmak için mikrofon simgesine dokun."
+                                "Ses bağlantısı doğrulandı. Mikrofonun kapalı; konuşmak için mikrofon simgesine dokun."
                             } else {
-                                "Odaya dinleyici olarak bağlısın. Mikrofon yetkisi verilmedi."
+                                "Ses bağlantısı yenilendi. Dinleyici olarak bağlısın."
                             },
                             bannerIsError = false
                         )
@@ -1143,6 +1175,7 @@ class JoyoViewModel(
                 .onFailure { error ->
                     _uiState.update {
                         it.copy(
+                            liveAudioConnected = false,
                             bannerMessage = error.message ?: "Sesli oda yetkisi doğrulanamadı.",
                             bannerIsError = true
                         )
