@@ -149,3 +149,12 @@ Bu denetimden sonra oda katılımcı listesi için ilk güvenli API katmanı ekl
 - Promote/demote başarı yanıtlarından ham `targetUserId` kaldırıldı. Böylece bu aksiyonların cevabı gizli kullanıcının hesap UUID'sini istemciye geri sızdırmıyor.
 - Yetkilendirme hâlâ sunucu tarafında oda sahibi kontrolüne dayanıyor; istemciden gelen hedef UUID'si bu aşamada istek sözleşmesinde duruyor. Opaque anahtar ile hedef çözümleme ve Android moderasyon akışı henüz uçtan uca bağlanmış değildir.
 - Kaynak değişikliği GitHub `main` dalına yazıldı ve yeniden okunarak doğrulanmalıdır. Backend derlemesi, otomatik test veya cihaz testi bu değişiklik için çalıştırılmış sayılmaz.
+
+
+## 2026-12-17 takip düzeltmesi — opaque moderasyon hedefi
+
+- Promote/demote endpoint'leri artık `participantKey` kabul ediyor; anahtar sunucuda aynı oda ve üye kümesi içinde HMAC ile doğrulanıp gerçek üye kaydına çözülüyor.
+- Anahtar karşılaştırması `timingSafeEqual` ile yapılıyor; geçersiz veya odada bulunmayan anahtar `ROOM_MEMBER_NOT_FOUND` döndürüyor.
+- Mevcut Android akışını kırmamak için `targetUserId` geriye dönük uyumluluk seçeneği olarak kaldı. Her istekte bu iki alandan tam olarak biri gönderilmek zorunda.
+- Android istek DTO'su artık `participantKey` alanını taşıyabiliyor. Mevcut konuşmacı istek kuyruğu ve koltuk yönetimi çağrıları hâlâ UUID yolunu kullanıyor; gerçek istemci akışında opaque anahtara geçiş ayrıca bağlanmalı.
+- Değişiklikler GitHub `main` dalına yazıldı. Derleme ve test sonucu değildir.
