@@ -76,6 +76,9 @@ interface FeatureDao {
     @Query("SELECT * FROM voice_rooms WHERE isActive = 1 ORDER BY listenerCount DESC, createdAtMillis DESC")
     fun observeActiveVoiceRooms(): Flow<List<VoiceRoomEntity>>
 
+    @Query("UPDATE voice_rooms SET isActive = 0")
+    suspend fun deactivateAllVoiceRooms()
+
     @Query("SELECT * FROM voice_rooms WHERE id = :roomId LIMIT 1")
     suspend fun getVoiceRoomById(roomId: String): VoiceRoomEntity?
 
