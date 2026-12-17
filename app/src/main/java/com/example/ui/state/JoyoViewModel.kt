@@ -1082,6 +1082,9 @@ class JoyoViewModel(
             ) {
                 voiceAgencyRepository.requestRoomAuthorityToken(roomId, RoomAuthorityRole.LISTENER)
                     .onSuccess { tokenDto ->
+                        if (_uiState.value.activeVoiceRoomId != roomId &&
+                            _uiState.value.minimizedVoiceRoomId != roomId
+                        ) return@onSuccess
                         liveKitVoiceRoomSession?.updatePublishPermission(tokenDto.canPublishAudio)
                         voiceAgencyRepository.syncRemoteRoomSeat(
                             roomId = roomId,
@@ -1124,6 +1127,7 @@ class JoyoViewModel(
         viewModelScope.launch {
             voiceAgencyRepository.requestRoomAuthorityToken(roomId, RoomAuthorityRole.LISTENER)
                 .onSuccess { tokenDto ->
+                    if (_uiState.value.activeVoiceRoomId != roomId) return@onSuccess
                     val session = liveKitVoiceRoomSession
                     if (session == null) {
                         _uiState.update { it.copy(bannerMessage = "LiveKit oturumu kullanılamıyor.", bannerIsError = true) }
