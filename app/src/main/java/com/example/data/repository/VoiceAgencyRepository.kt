@@ -31,6 +31,7 @@ import com.example.data.remote.RoomLiveKitTokenRequestDto
 import com.example.data.remote.RoomLiveKitTokenResponseDto
 import com.example.data.remote.SeatAuthorityActionRequestDto
 import com.example.data.remote.WithdrawalRequestDto
+import com.example.data.remote.VoiceRoomCreateRequestDto
 import com.example.domain.model.AccountStatus
 import com.example.domain.model.AgencySummary
 import com.example.domain.model.AgencyTierConfig
@@ -737,6 +738,59 @@ class VoiceAgencyRepository(
             seatMode.seatCount
         } else {
             RoomSeatMode.SEAT_12.seatCount
+        }
+
+        if (apiService != null) {
+            require(effectiveCapacity in setOf(8, 10, 12, 14, 16, 17, 20, 24, 30, 48)) {
+                "Seçilen koltuk kapasitesi sunucu tarafından desteklenmiyor."
+            }
+            val response = apiService.createVoiceRoom(
+                VoiceRoomCreateRequestDto(
+                    title = cleanTitle,
+                    topic = cleanTopic.ifBlank { "Herkese açık sesli sohbet odası" },
+                    category = category.name,
+                    capacity = effectiveCapacity,
+                    pin = cleanPin
+                )
+            )
+            val remote = response.body()
+            if (!response.isSuccessful || remote == null) {
+                throw IllegalStateException("Sesli oda sunucuda oluşturulamadı (HTTP ${response.code()}).")
+            }
+            val createdAt = runCatching { Instant.parse(remote.createdAt).toEpochMilli() }.getOrDefault(now)
+            runInTx {
+                featureDao.upsertVoiceRoom(
+                    VoiceRoomEntity(
+                        id = remote.id,
+                        title = remote.title,
+                        topic = remote.topic,
+                        category = remote.category,
+                        hostId = remote.hostId,
+                        agencyName = agencyName,
+                        roomLevel = initialRoomLevel,
+                        seatCapacity = remote.capacity,
+                        listenerCount = remote.memberCount,
+                        isSimulatedRoom = false,
+                        isActive = true,
+                        isRoomLocked = remote.isLocked,
+                        createdAtMillis = createdAt
+                    )
+                )
+                featureDao.upsertRoomSeats((0 until remote.capacity).map { index ->
+                    if (index == 0) VoiceRoomSeatEntity(
+                        roomId = remote.id,
+                        seatIndex = 0,
+                        occupantId = hostId,
+                        occupantUsername = host.username ?: "yayıncı",
+                        occupantAvatarUri = host.avatarUri,
+                        isHostSeat = true,
+                        isMuted = false,
+                        isLocked = false,
+                        isVerifiedBiometric = host.biometricVerified
+                    ) else VoiceRoomSeatEntity(roomId = remote.id, seatIndex = index)
+                })
+            }
+            return@runCatching remote.id
         }
 
         runInTx {
