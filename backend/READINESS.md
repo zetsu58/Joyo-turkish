@@ -224,3 +224,10 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 - Monetary quantities are serialized as decimal strings. The endpoint is read-only and does not mutate inventory, wallets or ledger rows.
 - This is a latest-activity feed capped at 100 rows per source before merging; it is not a full accounting export or a replacement for immutable wallet ledger reconciliation.
 - Backend build, Prisma validation and live authorization tests have not been run in this environment.
+
+
+## Android agency reporting API contracts (2026-12-17)
+
+- Added Retrofit/Moshi response DTOs and authenticated API interface methods for `GET /api/v1/agency/commissions` and `GET /api/v1/agency/coin-bank/movements`.
+- This is the network contract layer only. The Agency Hub UI and ViewModel do not yet display these responses; no fake/local fallback is presented as server data.
+- Kotlin compilation, Moshi adapter generation and live API authorization tests have not been run.
