@@ -621,7 +621,8 @@ fun MainShellScreen(
                         friendsCount = acceptedFriendsCount,
                         pendingRequestsCount = pendingFriendRequests,
                         onClearCache = joyoViewModel::clearAppCache,
-                        giftHistory = userGiftHistory
+                        giftHistory = userGiftHistory,
+                        isAgencyLeader = agencies.any { it.ownerId == profile.id }
                     )
                 }
 
