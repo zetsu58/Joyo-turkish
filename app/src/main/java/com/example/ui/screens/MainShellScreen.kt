@@ -153,6 +153,7 @@ fun MainShellScreen(
     LaunchedEffect(activeSubScreen) {
         when (activeSubScreen) {
             ShellSubScreen.WALLET -> joyoViewModel.refreshBillingAvailability()
+            ShellSubScreen.AGENCY -> profile.agencyId?.takeIf { it.isNotBlank() }?.let(joyoViewModel::refreshAgencyFinancialReports)
             ShellSubScreen.BLOCKED_USERS -> joyoViewModel.refreshBlockedUsers()
             else -> Unit
         }
