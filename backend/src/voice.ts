@@ -261,7 +261,7 @@ function toRoomDto(room: any, memberCount: number) {
 }
 
 export async function registerVoiceRoutes(app: FastifyInstance) {
-  app.get("/api/v1/rooms", async (req, reply) => {
+  app.get("/api/v1/rooms", { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } }, async (req, reply) => {
     const userId = await requireVerifiedUser(req, reply);
     if (!userId) return;
     const rooms = await prisma.voiceRoom.findMany({
@@ -369,7 +369,7 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
     };
   });
 
-  app.delete("/api/v1/rooms/:roomId", async (req, reply) => {
+  app.delete("/api/v1/rooms/:roomId", { config: { rateLimit: { max: 5, timeWindow: "1 minute" } } }, async (req, reply) => {
     const userId = await requireVerifiedUser(req, reply);
     if (!userId) return;
     const params = z.object({ roomId: z.string().uuid() }).safeParse(req.params);
