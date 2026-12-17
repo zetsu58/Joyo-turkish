@@ -841,8 +841,8 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
     };
   });
 
-  // Hierarchy: MANAGEMENT -> UPPER -> SUB. Rates are basis points and
-  // commissions are settled from approved AgencyPeriod diamond totals.
+  // Hierarchy: MANAGEMENT -> UPPER -> SUB. Rates are basis points; closed-month
+  // commissions are calculated from settled RoomGift diamondReward totals.
   app.post("/api/v1/agency/hierarchy/attach", async (req, reply) => {
     const actorId = await requireVerifiedUser(req, reply); if (!actorId) return;
     const body = z.object({ parentAgencyId: z.string().uuid(), childAgencyId: z.string().uuid() }).safeParse(req.body);
@@ -1063,7 +1063,7 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
         }
       }
     }
-    return { periodKey: body.data.periodKey, processed: results.length, commissions: results, note: "Komisyonlar onaylı AgencyPeriod kayıtlarından bir kez hesaplandı. Terfi bir sonraki dönemden itibaren bağımsız üst ajans olarak uygulanır." };
+    return { periodKey: body.data.periodKey, processed: results.length, commissions: results, note: "Komisyonlar ilgili UTC ayındaki aktif yayıncıların RoomGift diamondReward toplamından idempotent olarak hesaplandı. Terfi, dönem komisyonları hesaplandıktan sonra uygulanır." };
   });
 
 }
