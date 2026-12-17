@@ -380,6 +380,12 @@ interface FeatureDao {
     @Query("UPDATE room_speaker_requests SET status = :status WHERE id = :requestId")
     suspend fun updateSpeakerRequestStatus(requestId: String, status: String)
 
+    @Query("UPDATE room_speaker_requests SET status = :nextStatus WHERE id = :requestId AND roomId = :roomId AND status = 'PENDING'")
+    suspend fun claimPendingSpeakerRequest(requestId: String, roomId: String, nextStatus: String): Int
+
+    @Query("UPDATE room_speaker_requests SET status = :nextStatus WHERE id = :requestId AND status = 'PROCESSING'")
+    suspend fun finishSpeakerRequestProcessing(requestId: String, nextStatus: String): Int
+
     @Query("SELECT * FROM room_member_states WHERE roomId = :roomId ORDER BY updatedAtMillis DESC")
     fun observeRoomMemberStates(roomId: String): Flow<List<RoomMemberStateEntity>>
 
