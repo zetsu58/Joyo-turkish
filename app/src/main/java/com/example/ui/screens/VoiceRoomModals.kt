@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Crown
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.EmojiEvents
 import androidx.compose.material.icons.outlined.Flag
@@ -28,6 +29,7 @@ import androidx.compose.material.icons.outlined.Gavel
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MicOff
+import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.PersonRemove
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material3.AlertDialog
@@ -213,11 +215,32 @@ fun SpeakerQueueAndParticipantsSheet(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = "@$visibleUsername",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Text(
+                                                text = "@$visibleUsername",
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                            if (!member.isIdentityHidden && member.isAgencyLeader) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.Crown,
+                                                    contentDescription = "Ajans lideri rozeti",
+                                                    tint = androidx.compose.ui.graphics.Color(0xFFFFC84D),
+                                                    modifier = Modifier.size(17.dp)
+                                                )
+                                            }
+                                            if (!member.isIdentityHidden && member.isApprovedPublisher) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.Mic,
+                                                    contentDescription = "Yayıncı rozeti",
+                                                    tint = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        }
                                         val statusText = buildString {
                                             append(member.role.labelTr)
                                             if (seat != null) append(" • Koltuk #${seat.seatIndex + 1}")
