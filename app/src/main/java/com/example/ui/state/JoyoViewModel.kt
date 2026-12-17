@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.audio.VoiceAudioController
+import com.example.audio.LiveKitVoiceRoomSession
 import com.example.audio.VoiceSessionForegroundService
 import com.example.data.billing.BillingAvailability
 import com.example.data.billing.PlayBillingCoordinator
@@ -86,6 +87,7 @@ import com.example.security.VoiceprintRecorder
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -124,6 +126,8 @@ data class JoyoFeatureUiState(
     val activeChatPeer: UserProfile? = null,
     val activeVoiceRoomId: String? = null,
     val minimizedVoiceRoomId: String? = null,
+    val liveAudioConnected: Boolean = false,
+    val liveAudioMicEnabled: Boolean = false,
     val roomEffects: RoomEffectsSettings = RoomEffectsSettings(),
     val lastMiniGameResult: MiniGameSpinResult? = null,
     val showInsufficientCoinPrompt: Boolean = false,
@@ -154,6 +158,8 @@ class JoyoViewModel(
 ) : ViewModel() {
 
     private val audioController: VoiceAudioController? = appContext?.let { VoiceAudioController(it) }
+    private val liveKitVoiceRoomSession: LiveKitVoiceRoomSession? =
+        appContext?.let { LiveKitVoiceRoomSession(it) }
 
     private val _uiState = MutableStateFlow(
         JoyoFeatureUiState(
@@ -324,14 +330,21 @@ class JoyoViewModel(
         stopAudioSessionIfIdle(forceRelease = true)
     }
 
-    private fun startAudioSessionFor(title: String, subtitle: String, isMuted: Boolean) {
+    private fun startAudioSessionFor(
+        title: String,
+        subtitle: String,
+        isMuted: Boolean,
+        startForegroundMicService: Boolean = true
+    ) {
         audioController?.startVoiceSession(_uiState.value.audioRoute)
         audioController?.setMicrophoneMuted(isMuted)
         _uiState.update {
             it.copy(isBluetoothAvailable = audioController?.isBluetoothAudioAvailable() ?: false)
         }
-        appContext?.let { ctx ->
-            VoiceSessionForegroundService.startForSession(ctx, title, subtitle)
+        if (startForegroundMicService) {
+            appContext?.let { ctx ->
+                VoiceSessionForegroundService.startForSession(ctx, title, subtitle)
+            }
         }
     }
 
@@ -743,33 +756,90 @@ class JoyoViewModel(
 
     fun enterVoiceRoom(roomId: String, enteredPin: String? = null) {
         viewModelScope.launch {
-            voiceAgencyRepository.verifyRoomEntry(roomId, enteredPin)
-                .onSuccess {
-                    soMatchRepository.advanceRoomOrMicMission(currentUserId, "daily_room5")
-                    val roomTitle = voiceRooms.value.firstOrNull { it.id == roomId }?.title ?: "Sesli Oda"
-                    val econ = economyProgress.value
-                    val ghostNotice = if (econ.invisibleRoomEntry) {
-                        "👤 Gizli Kimlik Modu (İhtişam 1+) ile odaya sessiz giriş yaptın."
-                    } else if (!econ.equippedVehicleTitle.isNullOrBlank()) {
-                        "${econ.equippedVehicleTitle} ile odaya giriş yaptın!"
-                    } else null
+            val roomTitle = voiceRooms.value.firstOrNull { it.id == roomId }?.title ?: "Sesli Oda"
+            val econ = economyProgress.value
+            val ghostNotice = if (econ.invisibleRoomEntry) {
+                "👤 Gizli Kimlik Modu (İhtişam 1+) ile odaya sessiz giriş yaptın."
+            } else if (!econ.equippedVehicleTitle.isNullOrBlank()) {
+                "${econ.equippedVehicleTitle} ile odaya giriş yaptın!"
+            } else null
+
+            if (voiceAgencyRepository.isRemoteBackendConfigured()) {
+                val joined = voiceAgencyRepository.joinRemoteVoiceRoom(roomId, enteredPin)
+                val response = joined.getOrElse { error ->
+                    _uiState.update { it.copy(bannerMessage = error.message, bannerIsError = true) }
+                    return@launch
+                }
+                val session = liveKitVoiceRoomSession
+                if (session == null) {
+                    voiceAgencyRepository.leaveRemoteVoiceRoom(roomId)
                     _uiState.update {
                         it.copy(
-                            activeVoiceRoomId = roomId,
-                            minimizedVoiceRoomId = null,
-                            bannerMessage = ghostNotice,
-                            bannerIsError = false
+                            bannerMessage = "LiveKit oturumu başlatılamadı; uygulama bağlamı bulunamadı.",
+                            bannerIsError = true
                         )
                     }
-                    startAudioSessionFor(
-                        title = roomTitle,
-                        subtitle = "Joyo canlı sesli oda oturumu açık",
-                        isMuted = true
+                    return@launch
+                }
+                try {
+                    session.connect(
+                        roomId = roomId,
+                        serverUrl = response.liveKit.url,
+                        participantToken = response.liveKit.token,
+                        canPublishAudio = response.canPublishAudio
+                    )
+                } catch (error: Throwable) {
+                    voiceAgencyRepository.leaveRemoteVoiceRoom(roomId)
+                    _uiState.update {
+                        it.copy(
+                            bannerMessage = error.message ?: "Canlı ses sunucusuna bağlanılamadı.",
+                            bannerIsError = true
+                        )
+                    }
+                    return@launch
+                }
+                soMatchRepository.advanceRoomOrMicMission(currentUserId, "daily_room5")
+                _uiState.update {
+                    it.copy(
+                        activeVoiceRoomId = roomId,
+                        minimizedVoiceRoomId = null,
+                        liveAudioConnected = true,
+                        liveAudioMicEnabled = false,
+                        bannerMessage = ghostNotice ?: "Canlı ses odasına bağlandın. Mikrofonun kapalı.",
+                        bannerIsError = false
                     )
                 }
-                .onFailure { err ->
-                    _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) }
-                }
+                startAudioSessionFor(
+                    title = response.room.title,
+                    subtitle = "JOYO canlı sesli oda",
+                    isMuted = true,
+                    startForegroundMicService = false
+                )
+            } else {
+                voiceAgencyRepository.verifyRoomEntry(roomId, enteredPin)
+                    .onSuccess {
+                        soMatchRepository.advanceRoomOrMicMission(currentUserId, "daily_room5")
+                        _uiState.update {
+                            it.copy(
+                                activeVoiceRoomId = roomId,
+                                minimizedVoiceRoomId = null,
+                                liveAudioConnected = false,
+                                liveAudioMicEnabled = false,
+                                bannerMessage = "Çevrimdışı önizleme: gerçek ses bağlantısı için sunucu gerekli.",
+                                bannerIsError = false
+                            )
+                        }
+                        startAudioSessionFor(
+                            title = roomTitle,
+                            subtitle = "JOYO çevrimdışı oda önizlemesi",
+                            isMuted = true,
+                            startForegroundMicService = false
+                        )
+                    }
+                    .onFailure { error ->
+                        _uiState.update { it.copy(bannerMessage = error.message, bannerIsError = true) }
+                    }
+            }
         }
     }
 
@@ -794,8 +864,24 @@ class JoyoViewModel(
     }
 
     fun leaveVoiceRoom() {
-        _uiState.update { it.copy(activeVoiceRoomId = null, minimizedVoiceRoomId = null) }
-        stopAudioSessionIfIdle()
+        val roomId = _uiState.value.activeVoiceRoomId ?: _uiState.value.minimizedVoiceRoomId
+        viewModelScope.launch {
+            runCatching { liveKitVoiceRoomSession?.disconnect() }
+            if (!roomId.isNullOrBlank() && voiceAgencyRepository.isRemoteBackendConfigured()) {
+                voiceAgencyRepository.leaveRemoteVoiceRoom(roomId).onFailure { error ->
+                    _uiState.update { it.copy(bannerMessage = error.message, bannerIsError = true) }
+                }
+            }
+            _uiState.update {
+                it.copy(
+                    activeVoiceRoomId = null,
+                    minimizedVoiceRoomId = null,
+                    liveAudioConnected = false,
+                    liveAudioMicEnabled = false
+                )
+            }
+            stopAudioSessionIfIdle()
+        }
     }
 
     fun toggleFollowRoom(roomId: String) {
@@ -1173,6 +1259,33 @@ class JoyoViewModel(
     fun toggleRoomSeatMute(roomId: String, seatIndex: Int) {
         viewModelScope.launch {
             voiceAgencyRepository.toggleSeatMute(roomId, seatIndex, currentUserId)
+            val ownSeat = voiceAgencyRepository.observeRoomSeats(roomId).first()
+                .firstOrNull { it.occupantId == currentUserId && it.seatIndex == seatIndex }
+            if (ownSeat != null && _uiState.value.liveAudioConnected) {
+                val enableMic = !ownSeat.isMuted
+                val changed = liveKitVoiceRoomSession?.setMicrophoneEnabled(enableMic) == true
+                if (enableMic && !changed) {
+                    _uiState.update {
+                        it.copy(
+                            bannerMessage = "Mikrofon açılamadı. Sunucu konuşma yetkisini ve mikrofon iznini kontrol et.",
+                            bannerIsError = true
+                        )
+                    }
+                } else {
+                    _uiState.update { it.copy(liveAudioMicEnabled = enableMic) }
+                    if (enableMic) {
+                        appContext?.let { context ->
+                            VoiceSessionForegroundService.startForSession(
+                                context,
+                                "JOYO canlı sesli oda",
+                                "Mikrofon açık"
+                            )
+                        }
+                    } else if (_uiState.value.activeCall == null) {
+                        appContext?.let(VoiceSessionForegroundService::stop)
+                    }
+                }
+            }
         }
     }
 
