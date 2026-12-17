@@ -97,9 +97,9 @@ This roadmap is based on the current repository code and the backend readiness n
 
 ## Confirmed repository gaps from this review
 
-- The current voice token code selects the account username for the LiveKit participant name; server-side hidden-identity masking is not yet implemented.
-- The current room code persists membership and issues tokens, but the readiness notes say active LiveKit permissions are not synchronized after role changes.
-- Backend notes explicitly mark full multi-speaker synchronization, realtime room chat, foreground audio lifecycle/device reconnect verification as incomplete.
+- Voice tokens now apply the profile hidden-identity preference to the LiveKit participant display name and use a room-scoped opaque LiveKit identity for hidden participants. The REST roster returns `Gizli Kişi` plus opaque room-scoped participant keys, not account UUIDs; staging API and LiveKit verification is still required.
+- Voice promotion/demotion code synchronizes active LiveKit publish permissions and uses guarded database compensation on synchronization failure; this needs two-device staging verification, including disconnect/reconnect and newly blocked peers.
+- Remaining voice gaps include full multi-speaker/realtime roster delivery, forced removal of already-connected peers when a new block is created, and foreground audio lifecycle/device reconnect verification.
 - The social API is currently a REST persistence layer; realtime delivery, typing/presence, block lists, media uploads and moderator/admin workflows are not connected.
 - Moments currently expose author usernames in the feed response and the current backend schema does not define per-post visibility.
 - Media upload is not production-ready; profile avatar upload requires object storage.
@@ -155,3 +155,9 @@ Do not label items 7–11 complete until their evidence gates have passed. Rende
 - [x] Wire Moments screen/feed to upload, attach, display and refresh image URLs on tab entry.
 - [ ] Apply the updated Prisma schema to the managed database through the controlled schema-sync process before enabling the routes.
 - [ ] Add moderation scanning, orphan cleanup, and object-store/device integration tests.
+
+
+### 2026-12-17 follow-up — voice moderation reliability
+- Added an atomic Room compare-and-set for speaker-request review so concurrent host/moderator decisions cannot both process one request.
+- Added a timestamped 10-minute processing lease, recovery of expired and legacy null-timestamp claims, and Room database migration 5→6 to preserve existing local data.
+- Expanded the manual voice-room smoke checklist from 15 to 20 cases. These are prepared checks, not passing test evidence; Android build, backend build, Prisma validation and physical-device testing remain open.
