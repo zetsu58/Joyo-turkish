@@ -436,7 +436,7 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
           participantKey: createHmac("sha256", config.JWT_ACCESS_SECRET)
             .update(room.id + ":roster:" + member.userId).digest("hex").slice(0, 40),
           displayName: hidden ? "Gizli Kişi" : profile?.username ?? "Joyo üyesi",
-          role: member.role === "HOST" ? "HOST" : member.seatIndex !== null ? "SPEAKER" : "LISTENER",
+          role: member.role === "HOST" ? "HOST" : member.role === "MODERATOR" ? "MODERATOR" : member.seatIndex !== null ? "SPEAKER" : "LISTENER",
           seatIndex: member.seatIndex,
           joinedAt: member.joinedAt.toISOString()
         };
