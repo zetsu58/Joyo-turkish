@@ -324,7 +324,8 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
       room: toRoomDto(room, memberCount),
       liveKit,
       grantedRole,
-      canPublishAudio
+      canPublishAudio,
+      seatIndex: member?.seatIndex ?? null
     };
   });
 
@@ -415,7 +416,8 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
       participantToken: token.token,
       grantedRole: member.role === "HOST" ? "HOST" : canPublishAudio ? "SPEAKER" : "LISTENER",
       canPublishAudio,
-      expiresAtMillis: token.expiresAtMillis
+      expiresAtMillis: token.expiresAtMillis,
+      seatIndex: member.seatIndex
     };
   });
 
