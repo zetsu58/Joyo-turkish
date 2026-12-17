@@ -390,7 +390,7 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
     return reply.code(204).send();
   });
 
-  app.post("/api/v1/rooms/:roomId/leave", async (req, reply) => {
+  app.post("/api/v1/rooms/:roomId/leave", { config: { rateLimit: { max: 12, timeWindow: "1 minute" } } }, async (req, reply) => {
     const userId = await requireVerifiedUser(req, reply);
     if (!userId) return;
     const params = z.object({ roomId: z.string().uuid() }).safeParse(req.params);
@@ -425,7 +425,7 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
 
   // Room roster deliberately exposes only room-scoped opaque participant keys.
   // Real account IDs are never returned, including for hidden identities.
-  app.get("/api/v1/rooms/:roomId/participants", async (req, reply) => {
+  app.get("/api/v1/rooms/:roomId/participants", { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } }, async (req, reply) => {
     const userId = await requireVerifiedUser(req, reply);
     if (!userId) return;
     const params = z.object({ roomId: z.string().uuid() }).safeParse(req.params);
@@ -475,7 +475,7 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
 
   // Token endpoint used by the Android client. Role is derived from persisted
   // membership; a client-supplied requestedRole is never trusted for privileges.
-  app.post("/api/v1/rooms/:roomId/token", async (req, reply) => {
+  app.post("/api/v1/rooms/:roomId/token", { config: { rateLimit: { max: 20, timeWindow: "1 minute" } } }, async (req, reply) => {
     const userId = await requireVerifiedUser(req, reply);
     if (!userId) return;
     if (!liveKitReady()) return reply.code(503).send({ error: "VOICE_MEDIA_NOT_CONFIGURED" });
@@ -513,7 +513,7 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
 
   // A room moderator can resolve a locally known account ID to a room-scoped opaque key.
   // The account ID is accepted only as lookup input and is never returned.
-  app.post("/api/v1/rooms/:roomId/participants/key", async (req, reply) => {
+  app.post("/api/v1/rooms/:roomId/participants/key", { config: { rateLimit: { max: 20, timeWindow: "1 minute" } } }, async (req, reply) => {
     const userId = await requireVerifiedUser(req, reply);
     if (!userId) return;
     const params = z.object({ roomId: z.string().uuid() }).safeParse(req.params);
@@ -536,7 +536,7 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
   });
 
   // Room owner and assigned moderators can grant or revoke microphone seats.
-  app.post("/api/v1/rooms/:roomId/seats/promote", async (req, reply) => {
+  app.post("/api/v1/rooms/:roomId/seats/promote", { config: { rateLimit: { max: 12, timeWindow: "1 minute" } } }, async (req, reply) => {
     const userId = await requireVerifiedUser(req, reply);
     if (!userId) return;
     const params = z.object({ roomId: z.string().uuid() }).safeParse(req.params);
@@ -559,6 +559,7 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
     });
     if (!target) return reply.code(404).send({ error: "ROOM_MEMBER_NOT_FOUND" });
     if (target.role === "HOST") return reply.code(409).send({ error: "HOST_SEAT_CANNOT_BE_CHANGED" });
+    if (target.seatIndex !== null) return reply.code(409).send({ error: "MEMBER_ALREADY_HAS_SEAT" });
     let seatIndex = body.data.seatIndex ?? null;
     if (seatIndex === null) {
       const occupied = new Set((await prisma.voiceRoomMember.findMany({
@@ -583,8 +584,8 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
     try {
       await syncLiveKitPublishPermission(room.id, target.userId, true);
     } catch (error) {
-      await prisma.voiceRoomMember.update({
-        where: { id: target.id },
+      await prisma.voiceRoomMember.updateMany({
+        where: { id: target.id, seatIndex: null, role: "LISTENER" },
         data: { seatIndex: target.seatIndex, role: target.role }
       });
       await syncLiveKitPublishPermission(room.id, target.userId, target.role === "HOST" || target.seatIndex !== null).catch(rollbackError => {
@@ -596,7 +597,7 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
     return reply.code(200).send({ accepted: true, participantKey: roomParticipantKey(room.id, target.userId), seatIndex });
   });
 
-  app.post("/api/v1/rooms/:roomId/seats/demote", async (req, reply) => {
+  app.post("/api/v1/rooms/:roomId/seats/demote", { config: { rateLimit: { max: 12, timeWindow: "1 minute" } } }, async (req, reply) => {
     const userId = await requireVerifiedUser(req, reply);
     if (!userId) return;
     const params = z.object({ roomId: z.string().uuid() }).safeParse(req.params);
@@ -619,10 +620,12 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
     });
     if (!target) return reply.code(404).send({ error: "ROOM_MEMBER_NOT_FOUND" });
     if (target.role === "HOST") return reply.code(409).send({ error: "HOST_SEAT_CANNOT_BE_CHANGED" });
-    await prisma.voiceRoomMember.update({
-      where: { id: target.id },
+    if (target.seatIndex === null) return reply.code(409).send({ error: "MEMBER_NOT_ON_SEAT" });
+    const demotion = await prisma.voiceRoomMember.updateMany({
+      where: { id: target.id, seatIndex: target.seatIndex, role: target.role },
       data: { seatIndex: null, role: "LISTENER" }
     });
+    if (demotion.count !== 1) return reply.code(409).send({ error: "ROOM_MEMBER_STATE_CHANGED" });
     try {
       await syncLiveKitPublishPermission(room.id, target.userId, false);
     } catch (error) {
