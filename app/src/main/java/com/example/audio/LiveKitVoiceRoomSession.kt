@@ -53,7 +53,9 @@ class LiveKitVoiceRoomSession(context: Context) {
     suspend fun setMicrophoneEnabled(enabled: Boolean): Boolean = mutex.withLock {
         val active = room ?: return@withLock false
         if (enabled && !microphonePublishAllowed) return@withLock false
-        active.localParticipant.setMicrophoneEnabled(enabled)
+        runCatching {
+            active.localParticipant.setMicrophoneEnabled(enabled)
+        }.getOrDefault(false)
     }
 
     suspend fun disconnect() = mutex.withLock {
