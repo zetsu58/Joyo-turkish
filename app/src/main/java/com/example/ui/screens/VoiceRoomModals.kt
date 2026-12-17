@@ -202,6 +202,7 @@ fun SpeakerQueueAndParticipantsSheet(
                         remoteParticipants.forEach { member ->
                             val roleLabel = when (member.role.uppercase()) {
                                 "HOST" -> "Oda sahibi"
+                                "MODERATOR" -> "Moderatör"
                                 "SPEAKER" -> "Konuşmacı"
                                 else -> "Dinleyici"
                             }
@@ -223,8 +224,9 @@ fun SpeakerQueueAndParticipantsSheet(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
-                                    if (member.role.equals("HOST", ignoreCase = true)) {
-                                        Icon(Icons.Outlined.EmojiEvents, contentDescription = "Oda sahibi", tint = androidx.compose.ui.graphics.Color(0xFFFFC84D), modifier = Modifier.size(18.dp))
+                                    when (member.role.uppercase()) {
+                                        "HOST" -> Icon(Icons.Outlined.EmojiEvents, contentDescription = "Oda sahibi", tint = androidx.compose.ui.graphics.Color(0xFFFFC84D), modifier = Modifier.size(18.dp))
+                                        "MODERATOR" -> Icon(Icons.Outlined.AdminPanelSettings, contentDescription = "Moderatör", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
                                     }
                                 }
                             }
