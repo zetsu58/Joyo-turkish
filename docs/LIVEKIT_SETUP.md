@@ -35,8 +35,12 @@ The app asks for microphone permission when a voice room opens. It obtains a sho
 5. Leave from both devices and confirm the room membership is removed.
 6. Repeat over Wi-Fi and mobile data; test permission denial, app backgrounding, network loss/recovery and Bluetooth audio routing.
 
-## Current integration boundary
+## Current integration boundary (repository audit: 2026-12-17)
 
-The Android LiveKit SDK connection, token exchange, room listing/creation, listener join, audio subscription, host microphone publication, disconnect cleanup, and foreground microphone service are present in the codebase. These are implementation facts, not proof of end-to-end operation.
+- The Android LiveKit SDK dependency is declared, but the Android source currently has no verified SDK room connection, audio-track publication/subscription, or LiveKit event-listener implementation.
+- Retrofit declarations exist for room list/create/join/leave. Room creation is wired to the backend; the room-entry ViewModel still calls the local PIN/cache verifier instead of the backend join method and does not pass the returned token to the LiveKit SDK.
+- The backend join route returns a LiveKit token only when all three LiveKit environment variables are configured. The Android leave Retrofit method now uses the backend's actual POST route, but the ViewModel's leave action does not yet call it.
+- The current foreground audio session/controller is not evidence of a LiveKit media connection. Do not describe it as connected voice transport.
+- Server-side seat promote/demote and permission synchronization, remote seat roster synchronization, real-time room chat, token refresh/reconnect orchestration, and two-device QA remain separate verification items.
 
-The server-side seat promote/demote routes currently persist membership changes but do not yet synchronize permissions for already-connected LiveKit participants. Remote seat roster synchronization, real-time room chat, and two-device QA remain open. Do not treat voice-room moderation as production-verified until the server permission synchronization and physical-device tests pass.
+Do not treat voice rooms as end-to-end functional or production-ready until Android join/leave is wired to the server, the SDK connects and publishes/subscribes audio according to server permissions, and two-device tests pass.
