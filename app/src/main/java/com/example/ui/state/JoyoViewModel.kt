@@ -1042,6 +1042,7 @@ class JoyoViewModel(
                 rawPasswordPin = passwordPin
             )
                 .onSuccess { roomId ->
+                    voiceAgencyRepository.refreshRemoteVoiceRooms()
                     _uiState.update {
                         it.copy(
                             activeVoiceRoomId = roomId,
