@@ -778,6 +778,72 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
     const inventory = await prisma.agencyCoinInventory.findUnique({ where: { agencyId: query.data.agencyId } });
     return { agencyId: query.data.agencyId, coinBalance: (inventory?.balance ?? 0n).toString(), diamondConversionBps: inventory?.diamondConversionBps ?? null, dealerDailyLimit: dealer?.dailyLimit.toString() ?? null };
   });
+
+  // Read-only audit timeline for Coin Bank stock and deliveries.
+  // Managers can inspect the agency ledger; dealers see only deliveries they initiated.
+  app.get("/api/v1/agency/coin-bank/movements", async (req, reply) => {
+    const actorId = await requireVerifiedUser(req, reply); if (!actorId) return;
+    const query = z.object({
+      agencyId: z.string().uuid(),
+      page: z.coerce.number().int().min(1).max(10000).default(1),
+      limit: z.coerce.number().int().min(1).max(100).default(30)
+    }).safeParse(req.query);
+    if (!query.success) return reply.code(400).send({ error: "INVALID_COIN_BANK_MOVEMENT_QUERY" });
+    const manager = await requireAgencyTransferManager(actorId, query.data.agencyId);
+    const dealer = manager ? null : await prisma.agencyDealerAccount.findFirst({
+      where: { agencyId: query.data.agencyId, dealerUserId: actorId, status: "ACTIVE" },
+      select: { id: true }
+    });
+    if (!manager && !dealer) return reply.code(403).send({ error: "AGENCY_MANAGER_OR_DEALER_REQUIRED" });
+    const skip = (query.data.page - 1) * query.data.limit;
+    const [stockRequests, deliveries, dealerTransfers, inventory] = await Promise.all([
+      manager ? prisma.agencyCoinStockRequest.findMany({
+        where: { agencyId: query.data.agencyId },
+        orderBy: { createdAt: "desc" }, skip, take: query.data.limit,
+        select: { id: true, coinAmount: true, priceMinor: true, currency: true, status: true, requestedByUserId: true, reviewedByUserId: true, createdAt: true, reviewedAt: true }
+      }) : Promise.resolve([]),
+      prisma.agencyCoinBankDelivery.findMany({
+        where: { agencyId: query.data.agencyId, ...(manager ? {} : { senderUserId: actorId }) },
+        orderBy: { createdAt: "desc" }, skip, take: query.data.limit,
+        select: { id: true, senderUserId: true, recipientUserId: true, deliveryType: true, sourceCoins: true, creditedCoins: true, creditedDiamonds: true, conversionRateBps: true, createdAt: true }
+      }),
+      prisma.agencyDealerCoinTransfer.findMany({
+        where: { agencyId: query.data.agencyId, ...(manager ? {} : { dealerUserId: actorId }) },
+        orderBy: { createdAt: "desc" }, skip, take: query.data.limit,
+        select: { id: true, dealerUserId: true, customerUserId: true, coinAmount: true, createdAt: true }
+      }),
+      prisma.agencyCoinInventory.findUnique({ where: { agencyId: query.data.agencyId }, select: { balance: true, updatedAt: true } })
+    ]);
+    const movements = [
+      ...stockRequests.map(row => ({
+        id: row.id, type: "WHOLESALE_STOCK_REQUEST", direction: "IN", amountCoins: row.coinAmount.toString(),
+        amountMinor: row.priceMinor.toString(), currency: row.currency, status: row.status,
+        actorUserId: row.requestedByUserId, reviewedByUserId: row.reviewedByUserId,
+        createdAt: row.createdAt.toISOString(), reviewedAt: row.reviewedAt?.toISOString() ?? null
+      })),
+      ...deliveries.map(row => ({
+        id: row.id, type: row.deliveryType === "COIN" ? "COIN_BANK_DELIVERY" : "COIN_TO_DIAMOND_CONVERSION",
+        direction: "OUT", amountCoins: row.sourceCoins.toString(), creditedCoins: row.creditedCoins.toString(),
+        creditedDiamonds: row.creditedDiamonds.toString(), conversionRateBps: row.conversionRateBps,
+        senderUserId: row.senderUserId, recipientUserId: row.recipientUserId, status: "COMPLETED",
+        createdAt: row.createdAt.toISOString()
+      })),
+      ...dealerTransfers.map(row => ({
+        id: row.id, type: "DEALER_CUSTOMER_DELIVERY", direction: "OUT", amountCoins: row.coinAmount.toString(),
+        dealerUserId: row.dealerUserId, customerUserId: row.customerUserId, status: "COMPLETED",
+        createdAt: row.createdAt.toISOString()
+      }))
+    ].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    return {
+      agencyId: query.data.agencyId,
+      page: query.data.page,
+      limit: query.data.limit,
+      coinBalance: (inventory?.balance ?? 0n).toString(),
+      inventoryUpdatedAt: inventory?.updatedAt.toISOString() ?? null,
+      movements: movements.slice(0, query.data.limit)
+    };
+  });
+
   // Hierarchy: MANAGEMENT -> UPPER -> SUB. Rates are basis points and
   // commissions are settled from approved AgencyPeriod diamond totals.
   app.post("/api/v1/agency/hierarchy/attach", async (req, reply) => {
