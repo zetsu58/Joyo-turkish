@@ -291,9 +291,23 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
     if (!userId) return;
     const params = z.object({ roomId: z.string().uuid() }).safeParse(req.params);
     if (!params.success) return reply.code(400).send({ error: "INVALID_INPUT" });
-    await prisma.voiceRoomMember.deleteMany({
-      where: { roomId: params.data.roomId, userId }
+    const room = await prisma.voiceRoom.findUnique({
+      where: { id: params.data.roomId },
+      select: { id: true, hostId: true, isActive: true }
     });
+    if (!room) return reply.code(204).send();
+
+    // A host leaving ends the room so it cannot remain discoverable without an owner.
+    if (room.hostId === userId) {
+      await prisma.$transaction([
+        prisma.voiceRoom.update({ where: { id: room.id }, data: { isActive: false } }),
+        prisma.voiceRoomMember.deleteMany({ where: { roomId: room.id } })
+      ]);
+    } else {
+      await prisma.voiceRoomMember.deleteMany({
+        where: { roomId: room.id, userId }
+      });
+    }
     return reply.code(204).send();
   });
 
