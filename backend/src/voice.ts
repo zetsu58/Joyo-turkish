@@ -63,6 +63,13 @@ async function hasBlockedRoomPeer(userId: string, roomId: string): Promise<boole
 }
 
 
+function roomParticipantKey(roomId: string, userId: string) {
+  return createHmac("sha256", config.JWT_ACCESS_SECRET)
+    .update(roomId + ":roster:" + userId)
+    .digest("hex")
+    .slice(0, 40);
+}
+
 function liveKitIdentity(roomId: string, userId: string, hidden: boolean) {
   if (!hidden) return userId;
   // A room-scoped opaque identity prevents hosts/moderators and other
@@ -433,8 +440,7 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
         const profile = profileByUser.get(member.userId);
         const hidden = Boolean(profile?.hiddenRoomIdentity);
         return {
-          participantKey: createHmac("sha256", config.JWT_ACCESS_SECRET)
-            .update(room.id + ":roster:" + member.userId).digest("hex").slice(0, 40),
+          participantKey: roomParticipantKey(room.id, member.userId),
           displayName: hidden ? "Gizli Kişi" : profile?.username ?? "Joyo üyesi",
           role: member.role === "HOST" ? "HOST" : member.role === "MODERATOR" ? "MODERATOR" : member.seatIndex !== null ? "SPEAKER" : "LISTENER",
           seatIndex: member.seatIndex,
@@ -535,7 +541,7 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
       req.log.error({ err: error, roomId: room.id, targetUserId: target.userId }, "LiveKit speaker promotion sync failed");
       return reply.code(503).send({ error: "VOICE_PERMISSION_SYNC_FAILED" });
     }
-    return reply.code(200).send({ accepted: true, targetUserId: target.userId, seatIndex });
+    return reply.code(200).send({ accepted: true, participantKey: roomParticipantKey(room.id, target.userId), seatIndex });
   });
 
   app.post("/api/v1/rooms/:roomId/seats/demote", async (req, reply) => {
@@ -573,7 +579,7 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
       req.log.error({ err: error, roomId: room.id, targetUserId: target.userId }, "LiveKit speaker demotion sync failed");
       return reply.code(503).send({ error: "VOICE_PERMISSION_SYNC_FAILED" });
     }
-    return reply.code(200).send({ accepted: true, targetUserId: target.userId });
+    return reply.code(200).send({ accepted: true, participantKey: roomParticipantKey(room.id, target.userId) });
   });
 
 }
