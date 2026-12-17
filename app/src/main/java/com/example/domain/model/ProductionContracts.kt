@@ -203,7 +203,9 @@ data class RoomParticipantInfo(
     val isMuted: Boolean,
     val isBannedFromChat: Boolean,
     val isKicked: Boolean,
-    val isIdentityHidden: Boolean = false
+    val isIdentityHidden: Boolean = false,
+    val isAgencyLeader: Boolean = false,
+    val isApprovedPublisher: Boolean = false
 )
 
 data class GiftHistoryEntry(
