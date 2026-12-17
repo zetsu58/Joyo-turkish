@@ -23,8 +23,8 @@ class LiveKitVoiceRoomSession(context: Context) {
         participantToken: String,
         canPublishAudio: Boolean
     ) = mutex.withLock {
-        require(serverUrl.startsWith("wss://") || serverUrl.startsWith("https://")) {
-            "LiveKit sunucu adresi güvenli bir bağlantı olmalıdır."
+        require(serverUrl.startsWith("wss://")) {
+            "LiveKit sunucu adresi wss:// ile başlamalıdır."
         }
         room?.disconnect()
         room = null
