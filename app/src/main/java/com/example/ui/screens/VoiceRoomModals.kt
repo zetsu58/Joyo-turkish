@@ -218,12 +218,23 @@ fun SpeakerQueueAndParticipantsSheet(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
-                                            Text(
-                                                text = "@$visibleUsername",
-                                                style = MaterialTheme.typography.titleSmall,
-                                                fontWeight = FontWeight.SemiBold
-                                            )
-                                            if (!member.isIdentityHidden && member.isAgencyLeader) {
+                                            if (!member.isIdentityHidden && member.role == RoomAuthorityRole.HOST) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.EmojiEvents,
+                                                    contentDescription = "Oda lideri rozeti",
+                                                    tint = androidx.compose.ui.graphics.Color(0xFFFFC84D),
+                                                    modifier = Modifier.size(17.dp)
+                                                )
+                                            }
+                                            if (!member.isIdentityHidden && member.role == RoomAuthorityRole.MODERATOR) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.AdminPanelSettings,
+                                                    contentDescription = "Moderatör rozeti",
+                                                    tint = MaterialTheme.colorScheme.tertiary,
+                                                    modifier = Modifier.size(17.dp)
+                                                )
+                                            }
+                                            if (!member.isIdentityHidden && member.isAgencyLeader && member.role != RoomAuthorityRole.HOST) {
                                                 Icon(
                                                     imageVector = Icons.Outlined.EmojiEvents,
                                                     contentDescription = "Ajans lideri rozeti",
@@ -239,6 +250,11 @@ fun SpeakerQueueAndParticipantsSheet(
                                                     modifier = Modifier.size(16.dp)
                                                 )
                                             }
+                                            Text(
+                                                text = "@$visibleUsername",
+                                                style = MaterialTheme.typography.titleSmall,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
                                         }
                                         val statusText = buildString {
                                             append(member.role.labelTr)
