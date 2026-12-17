@@ -1060,6 +1060,9 @@ class JoyoViewModel(
                         )
                         if (!tokenDto.canPublishAudio && _uiState.value.liveAudioMicEnabled) {
                             _uiState.update { it.copy(liveAudioMicEnabled = false) }
+                            if (_uiState.value.activeCall == null) {
+                                appContext?.let { context -> VoiceSessionForegroundService.stop(context) }
+                            }
                         }
                     }
                     .onFailure { error ->
@@ -1148,6 +1151,9 @@ class JoyoViewModel(
                         )
                         if (!tokenDto.canPublishAudio && _uiState.value.liveAudioMicEnabled) {
                             _uiState.update { it.copy(liveAudioMicEnabled = false) }
+                            if (_uiState.value.activeCall == null) {
+                                appContext?.let { context -> VoiceSessionForegroundService.stop(context) }
+                            }
                         }
                     }
                     _uiState.update {
