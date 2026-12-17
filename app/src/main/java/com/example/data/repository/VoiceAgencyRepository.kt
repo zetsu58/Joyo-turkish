@@ -104,7 +104,21 @@ class VoiceAgencyRepository(
         }
         runInTx {
             featureDao.deactivateAllVoiceRooms()
-            rooms.forEach { featureDao.upsertVoiceRoom(it) }
+            rooms.forEach { room ->
+                featureDao.upsertVoiceRoom(room)
+                val existingSeats = featureDao.getRoomSeats(room.id)
+                val existingIndices = existingSeats.mapTo(mutableSetOf()) { it.seatIndex }
+                val missingSeats = (0 until room.seatCapacity)
+                    .filterNot { it in existingIndices }
+                    .map { index ->
+                        VoiceRoomSeatEntity(
+                            roomId = room.id,
+                            seatIndex = index,
+                            isHostSeat = index == 0
+                        )
+                    }
+                if (missingSeats.isNotEmpty()) featureDao.upsertRoomSeats(missingSeats)
+            }
         }
         rooms.size
     }
@@ -645,6 +659,44 @@ class VoiceAgencyRepository(
     }
 
     fun isRemoteBackendConfigured(): Boolean = apiService != null
+
+    suspend fun syncRemoteRoomSeat(
+        roomId: String,
+        userId: String,
+        seatIndex: Int?,
+        grantedRole: String
+    ) {
+        val user = featureDao.getUserById(userId) ?: return
+        val seats = featureDao.getRoomSeats(roomId)
+        seats.filter { it.occupantId == userId && it.seatIndex != seatIndex }.forEach { seat ->
+            featureDao.upsertRoomSeat(
+                seat.copy(
+                    occupantId = null,
+                    occupantUsername = null,
+                    occupantAvatarUri = null,
+                    isMuted = true,
+                    isVerifiedBiometric = false
+                )
+            )
+        }
+        if (seatIndex == null) return
+        val target = seats.firstOrNull { it.seatIndex == seatIndex }
+            ?: VoiceRoomSeatEntity(
+                roomId = roomId,
+                seatIndex = seatIndex,
+                isHostSeat = grantedRole == "HOST" || seatIndex == 0
+            )
+        featureDao.upsertRoomSeat(
+            target.copy(
+                occupantId = userId,
+                occupantUsername = user.username ?: "Joyo üyesi",
+                occupantAvatarUri = user.avatarUri,
+                isHostSeat = grantedRole == "HOST" || seatIndex == 0,
+                isMuted = true,
+                isVerifiedBiometric = user.biometricVerified
+            )
+        )
+    }
 
     suspend fun joinRemoteVoiceRoom(roomId: String, enteredPin: String?): Result<VoiceRoomJoinResponseDto> = runCatching {
         val service = apiService ?: throw BackendUnavailableException(
