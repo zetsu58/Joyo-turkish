@@ -39,9 +39,10 @@ The app asks for microphone permission when a voice room opens. It obtains a sho
 
 Implemented in the Android source and backend contract:
 - Authenticated Android room entry calls `POST /api/v1/rooms/:roomId/join`; the server verifies the PIN, membership, capacity and block rules, then returns a short-lived LiveKit token plus server-derived `grantedRole` and `canPublishAudio`.
-- Android now creates a LiveKit SDK `Room`, connects with the returned URL/token, and keeps the microphone disabled on entry. The local microphone toggle is gated by the server-issued publish permission; permission refresh can update that gate.
-- Android disconnects the LiveKit room before calling `POST /api/v1/rooms/:roomId/leave`. Host leave deactivates the room and removes its member rows.
-- Host room closure calls the backend `DELETE /api/v1/rooms/:roomId` endpoint before updating the local cache.
+- Android now creates a LiveKit SDK `Room`, connects with the returned URL/token, and keeps the microphone disabled on entry. The local microphone toggle is gated by the server-issued publish permission; permission refresh updates that gate.
+- Android periodically refreshes the server's role/seat grant while the room is active, then syncs the current user's seat into the local room layout. This lets a promoted speaker receive the updated microphone grant without trusting a local-only role.
+- Android disconnects the LiveKit room before calling `POST /api/v1/rooms/:roomId/leave`. The backend removes a departing participant from LiveKit; host leave deletes the LiveKit room and clears persisted member rows.
+- Host room closure calls the backend `DELETE /api/v1/rooms/:roomId` endpoint, which deletes the LiveKit room before updating room/member persistence.
 - The old AudioManager mute path is not used for LiveKit room microphone state; LiveKit owns track mute/publication.
 
 Still unverified or incomplete:
