@@ -785,7 +785,6 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
     const actorId = await requireVerifiedUser(req, reply); if (!actorId) return;
     const query = z.object({
       agencyId: z.string().uuid(),
-      page: z.coerce.number().int().min(1).max(10000).default(1),
       limit: z.coerce.number().int().min(1).max(100).default(30)
     }).safeParse(req.query);
     if (!query.success) return reply.code(400).send({ error: "INVALID_COIN_BANK_MOVEMENT_QUERY" });
@@ -795,11 +794,10 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
       select: { id: true }
     });
     if (!manager && !dealer) return reply.code(403).send({ error: "AGENCY_MANAGER_OR_DEALER_REQUIRED" });
-    const skip = (query.data.page - 1) * query.data.limit;
     const [stockRequests, deliveries, dealerTransfers, inventory] = await Promise.all([
       manager ? prisma.agencyCoinStockRequest.findMany({
         where: { agencyId: query.data.agencyId },
-        orderBy: { createdAt: "desc" }, skip, take: query.data.limit,
+        orderBy: { createdAt: "desc" }, take: query.data.limit,
         select: { id: true, coinAmount: true, priceMinor: true, currency: true, status: true, requestedByUserId: true, reviewedByUserId: true, createdAt: true, reviewedAt: true }
       }) : Promise.resolve([]),
       prisma.agencyCoinBankDelivery.findMany({
@@ -836,7 +834,6 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
     ].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     return {
       agencyId: query.data.agencyId,
-      page: query.data.page,
       limit: query.data.limit,
       coinBalance: (inventory?.balance ?? 0n).toString(),
       inventoryUpdatedAt: inventory?.updatedAt.toISOString() ?? null,
