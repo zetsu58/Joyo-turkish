@@ -39,7 +39,7 @@ Status: prepared, not executed. This checklist is for a staging backend and Andr
 ## Additional checks before beta
 
 - Repeat tests 5–7 with the hidden user as host/moderator observer and confirm no hidden identity is revealed in any room-facing API response.
-- Verify rate-limit responses for token, roster, key lookup, promote, demote and leave endpoints.
+- Verify rate-limit responses for room discovery, room create/close, join, token, roster, key lookup, promote, demote and leave endpoints.
 - Verify a LiveKit permission-sync failure compensates the database seat/role change.
 - Confirm the room owner can close the room but a moderator cannot.
 - Capture API status, app version, Android version, device model and sanitized logs for each failed case.
