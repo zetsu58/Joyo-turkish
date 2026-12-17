@@ -255,6 +255,7 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
   app.post("/api/v1/rooms", { config: { rateLimit: { max: 5, timeWindow: "1 hour" } } }, async (req, reply) => {
     const userId = await requireVerifiedUser(req, reply);
     if (!userId) return;
+    if (!liveKitReady()) return reply.code(503).send({ error: "VOICE_MEDIA_NOT_CONFIGURED" });
     const parsed = z.object({
       title: z.string().trim().min(3).max(80),
       topic: z.string().trim().max(240).default(""),
