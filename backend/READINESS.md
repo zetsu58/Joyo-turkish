@@ -231,3 +231,11 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 - Added Retrofit/Moshi response DTOs and authenticated API interface methods for `GET /api/v1/agency/commissions` and `GET /api/v1/agency/coin-bank/movements`.
 - This is the network contract layer only. The Agency Hub UI and ViewModel do not yet display these responses; no fake/local fallback is presented as server data.
 - Kotlin compilation, Moshi adapter generation and live API authorization tests have not been run.
+
+## LiveKit Android join/leave integration (2026-12-17)
+
+- Android room entry now calls the authenticated backend join endpoint instead of trusting the local cached PIN. The backend response includes the room DTO, short-lived LiveKit credentials, granted role and server-derived microphone publish permission.
+- Android creates a LiveKit SDK Room and connects using only the returned participant URL/token. Microphone publication is disabled on entry; enabling it is gated by the server-issued permission and failures (including missing runtime microphone permission) are handled without crashing the ViewModel.
+- Android leave disconnects the LiveKit SDK session before calling the backend leave endpoint. Host leave now deactivates the room and clears all persisted room members. Host close uses the backend DELETE endpoint.
+- The room session keeps LiveKit microphone state separate from the global AudioManager mute path. Foreground microphone service starts only after the user enables their microphone in a live room.
+- These changes are source-level integration only. Android Gradle build, backend TypeScript build, Prisma validation, API authorization tests, and two-device audio tests have not been executed. Remote seat roster synchronization, automatic permission refresh after every seat/moderation change, heartbeat expiry for crashed clients, and verified LiveKit webhook-based session accounting remain open.
