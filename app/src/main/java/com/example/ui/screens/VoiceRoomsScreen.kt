@@ -116,6 +116,7 @@ import com.example.domain.model.RoomSeatMode
 import com.example.domain.model.SpeakerRequestItem
 import com.example.domain.model.UserEconomyProgress
 import com.example.domain.model.UserProfile
+import com.example.data.remote.VoiceRoomParticipantDto
 import com.example.domain.model.VoiceRoomCategory
 import com.example.domain.model.VoiceRoomMessage
 import com.example.domain.model.VoiceRoomSeat
@@ -539,6 +540,7 @@ fun ActiveVoiceRoomScreen(
     audioRoute: AudioOutputRoute = AudioOutputRoute.SPEAKER,
     speakerRequests: List<SpeakerRequestItem> = emptyList(),
     participants: List<RoomParticipantInfo> = emptyList(),
+    remoteParticipants: List<VoiceRoomParticipantDto>? = null,
     pkHistory: List<PkHistoryEntry> = emptyList(),
     giftHistory: List<GiftHistoryEntry> = emptyList(),
     giftLeaderboard: List<GiftLeaderboardRow> = emptyList(),
@@ -1069,6 +1071,7 @@ fun ActiveVoiceRoomScreen(
             isModerator = isCurrentUserMod,
             speakerRequests = speakerRequests,
             participants = participants,
+            remoteParticipants = remoteParticipants,
             seats = seats,
             onReviewRequest = onReviewSpeakerRequest,
             onSetRole = onSetMemberRole,
