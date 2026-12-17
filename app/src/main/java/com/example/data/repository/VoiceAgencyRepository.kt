@@ -1604,74 +1604,86 @@ class VoiceAgencyRepository(
         val actorName = featureDao.getUserById(actorId)?.username ?: "host"
 
         if (!approve) {
-            featureDao.updateSpeakerRequestStatus(requestId, "REJECTED")
+            val claimed = featureDao.claimPendingSpeakerRequest(requestId, roomId, "REJECTED")
+            if (claimed != 1) throw IllegalStateException("Konuşmacı isteği başka bir moderatör tarafından işlendi.")
             featureDao.insertRoomAuditLog(
                 RoomAuditLogEntity(
                     id = UUID.randomUUID().toString(),
                     roomId = roomId,
                     actorUsername = actorName,
-                    actionSummary = "@${req.username} mikrofon isteğini reddetti",
+                    actionSummary = "@\${req.username} mikrofon isteğini reddetti",
                     createdAtMillis = clock()
                 )
             )
-            return@runCatching "@${req.username} isteği reddedildi."
+            return@runCatching "@\${req.username} isteği reddedildi."
         }
 
-        val seats = featureDao.getRoomSeats(roomId)
-        val targetSeat = req.desiredSeatIndex?.let { idx ->
-            seats.firstOrNull { it.seatIndex == idx && it.occupantId == null && !it.isLocked }
-        } ?: seats.firstOrNull { !it.isHostSeat && it.occupantId == null && !it.isLocked }
-            ?: throw IllegalStateException("Uygun boş mikrofon koltuğu kalmadı.")
+        // Claim the pending request atomically so two moderators cannot approve/reject it together.
+        val claimed = featureDao.claimPendingSpeakerRequest(requestId, roomId, "PROCESSING")
+        if (claimed != 1) throw IllegalStateException("Konuşmacı isteği başka bir moderatör tarafından işlendi.")
 
-        // The account ID stays local; only a room-scoped opaque key is sent to moderation APIs.
-        if (!room.isSimulatedRoom && apiService != null) {
-            val participantKey = resolveRemoteParticipantKey(roomId, req.userId)
-            val resp = apiService.promoteSpeaker(
-                roomId = roomId,
-                body = SeatAuthorityActionRequestDto(participantKey = participantKey, seatIndex = targetSeat.seatIndex)
-            )
-            val result = resp.body()
-            if (!resp.isSuccessful || result?.accepted != true || result.seatIndex != targetSeat.seatIndex) {
-                throw IllegalStateException("Sunucu konuşmacı yükseltmesini onaylamadı veya koltuk eşleşmedi (HTTP ${resp.code()}).")
+        try {
+            val seats = featureDao.getRoomSeats(roomId)
+            val targetSeat = req.desiredSeatIndex?.let { idx ->
+                seats.firstOrNull { it.seatIndex == idx && it.occupantId == null && !it.isLocked }
+            } ?: seats.firstOrNull { !it.isHostSeat && it.occupantId == null && !it.isLocked }
+                ?: throw IllegalStateException("Uygun boş mikrofon koltuğu kalmadı.")
+
+            // The account ID stays local; only a room-scoped opaque key is sent to moderation APIs.
+            if (!room.isSimulatedRoom && apiService != null) {
+                val participantKey = resolveRemoteParticipantKey(roomId, req.userId)
+                val resp = apiService.promoteSpeaker(
+                    roomId = roomId,
+                    body = SeatAuthorityActionRequestDto(participantKey = participantKey, seatIndex = targetSeat.seatIndex)
+                )
+                val result = resp.body()
+                if (!resp.isSuccessful || result?.accepted != true || result.seatIndex != targetSeat.seatIndex) {
+                    throw IllegalStateException("Sunucu konuşmacı yükseltmesini onaylamadı veya koltuk eşleşmedi (HTTP \${resp.code()}).")
+                }
             }
-        }
 
-        val applicant = featureDao.getUserById(req.userId)
-        val now = clock()
-        runInTx {
-            featureDao.updateSpeakerRequestStatus(requestId, "APPROVED")
-            featureDao.upsertRoomSeat(
-                targetSeat.copy(
-                    occupantId = req.userId,
-                    occupantUsername = req.username,
-                    occupantAvatarUri = applicant?.avatarUri,
-                    isMuted = false,
-                    isVerifiedBiometric = applicant?.biometricVerified ?: false
+            val applicant = featureDao.getUserById(req.userId)
+            val now = clock()
+            runInTx {
+                val finalized = featureDao.finishSpeakerRequestProcessing(requestId, "APPROVED")
+                if (finalized != 1) throw IllegalStateException("Konuşmacı isteği onay durumu değişti.")
+                featureDao.upsertRoomSeat(
+                    targetSeat.copy(
+                        occupantId = req.userId,
+                        occupantUsername = req.username,
+                        occupantAvatarUri = applicant?.avatarUri,
+                        isMuted = false,
+                        isVerifiedBiometric = applicant?.biometricVerified ?: false
+                    )
                 )
-            )
-            featureDao.upsertRoomMemberState(
-                RoomMemberStateEntity(
-                    roomId = roomId,
-                    userId = req.userId,
-                    username = req.username,
-                    role = RoomAuthorityRole.SPEAKER.name,
-                    updatedAtMillis = now
+                featureDao.upsertRoomMemberState(
+                    RoomMemberStateEntity(
+                        roomId = roomId,
+                        userId = req.userId,
+                        username = req.username,
+                        role = RoomAuthorityRole.SPEAKER.name,
+                        updatedAtMillis = now
+                    )
                 )
-            )
-            featureDao.insertRoomAuditLog(
-                RoomAuditLogEntity(
-                    id = UUID.randomUUID().toString(),
-                    roomId = roomId,
-                    actorUsername = actorName,
-                    actionSummary = "@${req.username} konuşmacı olarak koltuk #${targetSeat.seatIndex + 1}'e alındı",
-                    createdAtMillis = now
+                featureDao.insertRoomAuditLog(
+                    RoomAuditLogEntity(
+                        id = UUID.randomUUID().toString(),
+                        roomId = roomId,
+                        actorUsername = actorName,
+                        actionSummary = "@\${req.username} konuşmacı olarak koltuk #\${targetSeat.seatIndex + 1}'e alındı",
+                        createdAtMillis = now
+                    )
                 )
-            )
+            }
+            val syncNote = if (apiService == null && !room.isSimulatedRoom) {
+                " (Not: Canlı LiveKit yayın izni için sunucu token senkronizasyonu gerekir)"
+            } else ""
+            "@\${req.username} koltuk #\${targetSeat.seatIndex + 1}'e konuşmacı olarak alındı.$syncNote"
+        } catch (error: Throwable) {
+            // Release the claim after a failed remote or local operation so it can be retried.
+            featureDao.finishSpeakerRequestProcessing(requestId, "PENDING")
+            throw error
         }
-        val syncNote = if (apiService == null && !room.isSimulatedRoom) {
-            " (Not: Canlı LiveKit yayın izni için sunucu token senkronizasyonu gerekir)"
-        } else ""
-        "@${req.username} koltuk #${targetSeat.seatIndex + 1}'e konuşmacı olarak alındı.$syncNote"
     }
 
     suspend fun demoteSeatToListener(roomId: String, actorId: String, seatIndex: Int): Result<String> = runCatching {
