@@ -155,7 +155,7 @@ fun MainShellScreen(
     LaunchedEffect(activeSubScreen) {
         when (activeSubScreen) {
             ShellSubScreen.WALLET -> joyoViewModel.refreshBillingAvailability()
-            ShellSubScreen.AGENCY -> profile.agencyId?.takeIf { it.isNotBlank() }?.let(joyoViewModel::refreshAgencyFinancialReports)
+            ShellSubScreen.AGENCY -> profile.agencyId?.takeIf { it.isNotBlank() }?.let { agencyId -> joyoViewModel.refreshAgencyFinancialReports(agencyId) }
             ShellSubScreen.BLOCKED_USERS -> joyoViewModel.refreshBlockedUsers()
             else -> Unit
         }
@@ -477,7 +477,7 @@ fun MainShellScreen(
                 coinBankReport = coinBankReport,
                 reportLoading = joyoState.isAgencyReportLoading,
                 reportError = joyoState.agencyReportError,
-                onRefreshFinancialReports = { profile.agencyId?.let(joyoViewModel::refreshAgencyFinancialReports) }
+                onRefreshFinancialReports = { profile.agencyId?.let { agencyId -> joyoViewModel.refreshAgencyFinancialReports(agencyId) } }
             )
             return
         }
