@@ -1151,6 +1151,13 @@ class VoiceAgencyRepository(
         )
     }
 
+    suspend fun setRoomSeatMuted(roomId: String, userId: String, isMuted: Boolean) {
+        val seat = featureDao.getRoomSeats(roomId).firstOrNull { it.occupantId == userId } ?: return
+        if (seat.isMuted != isMuted) {
+            featureDao.upsertRoomSeat(seat.copy(isMuted = isMuted))
+        }
+    }
+
     suspend fun toggleSeatMute(roomId: String, seatIndex: Int, actorId: String) {
         val room = featureDao.getVoiceRoomById(roomId) ?: return
         val seat = featureDao.getRoomSeats(roomId).firstOrNull { it.seatIndex == seatIndex } ?: return
