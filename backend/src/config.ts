@@ -11,6 +11,7 @@ const schema = z.object({
   GOOGLE_WEB_CLIENT_ID: z.string().optional(),
   RESEND_API_KEY: z.string().optional(),
   EMAIL_FROM: z.string().default("Joyo <no-reply@example.com>"),
+  REDIS_URL: z.preprocess(value => value === "" ? undefined : value, z.string().url().optional()),
   LIVEKIT_URL: z.preprocess(value => value === "" ? undefined : value, z.string().url().optional()),
   LIVEKIT_API_KEY: z.preprocess(value => value === "" ? undefined : value, z.string().min(1).optional()),
   LIVEKIT_API_SECRET: z.preprocess(value => value === "" ? undefined : value, z.string().min(32).optional())
