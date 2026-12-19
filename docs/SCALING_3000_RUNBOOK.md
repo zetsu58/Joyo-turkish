@@ -21,7 +21,7 @@
 - `backend/deploy/Caddyfile`: API alan adı için HTTPS reverse proxy.
 - `backend/deploy/.env.production.example`: sır içermeyen ortam değişkeni şablonu.
 
-Gerçek sunucuda `.env.production` oluşturulmalı ve yalnızca sunucuda tutulmalıdır. Örnek dosyadaki değerler kullanılabilir parola değildir.
+Gerçek sunucuda `.env.production` oluşturulmalı ve yalnızca sunucuda tutulmalıdır. Örnek dosyadaki değerler kullanılabilir parola değildir. Compose, veritabanı URL'sini parola ile birleştirdiği için DB ve Redis parolalarını URL-safe hex olarak üretin: `openssl rand -hex 32`. Her değişken için farklı bir değer kullanın.
 
 ## Önemli sınırlamalar
 
