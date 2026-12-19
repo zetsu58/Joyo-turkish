@@ -3,7 +3,7 @@ WORKDIR /app
 ENV DATABASE_URL=postgresql://build:build@localhost:5432/build?schema=public
 COPY package*.json ./
 COPY prisma ./prisma
-RUN npm ci && npx prisma generate
+RUN npm install && npx prisma generate
 COPY tsconfig.json ./
 COPY src ./src
 RUN npm run build
