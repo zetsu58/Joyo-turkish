@@ -30,6 +30,7 @@ Gerçek sunucuda `.env.production` oluşturulmalı ve yalnızca sunucuda tutulma
 3. LiveKit medya sunucuları bu compose dosyasında çalıştırılmaz. LiveKit Cloud veya ayrı, Redis destekli LiveKit dağıtımı seçilmelidir. UDP medya portları, bant genişliği ve oda başına katılımcı sınırları ayrıca planlanmalıdır.
 4. Tek PostgreSQL örneği ilk aşama içindir; yüksek erişilebilirlik, replikasyon ve PITR yedekleme daha sonraki üretim gereksinimleridir.
 5. Bu dosyalar henüz Docker/Compose üzerinde çalıştırılmamış veya gerçek sunucuda doğrulanmamıştır.
+6. `backend/package-lock.json` depoda bulunmadığından Docker imajı `npm install` ile bağımlılık aralıklarını build anında çözer. Üretim öncesi lockfile üretilip depoya eklenmeli ve imaj `npm ci` ile sabitlenmelidir.
 
 ## Migration prosedürü
 
