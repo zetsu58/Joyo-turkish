@@ -11,7 +11,7 @@
 - Kalıcı veri PostgreSQL'dedir.
 - Sesli oda medyası LiveKit üzerinden taşınır.
 - Prisma migration dizininde başlangıç ve devam migration'ları bulunmaktadır.
-- Mevcut API'de Redis istemcisi, Redis tabanlı dağıtık rate-limit deposu ve dağıtık oda-presence fanout'u henüz uygulanmış kabul edilmemelidir.
+- API, yapılandırılmış `REDIS_URL` üzerinden ioredis ile dağıtık rate-limit deposunu kullanabilir. Oda presence/event fanout ise henüz Redis üzerinden uygulanmış değildir.
 - Android oda katılımcı listesi için polling kullanır; gerçek zamanlı olay altyapısı tamamlanmış değildir.
 
 ## Eklenen deployment iskeleti
@@ -25,7 +25,7 @@ Gerçek sunucuda `.env.production` oluşturulmalı ve yalnızca sunucuda tutulma
 
 ## Önemli sınırlamalar
 
-1. Redis servisi compose içinde hazırlanmıştır; Fastify rate-limit ve oda olaylarının dağıtımı henüz Redis'e bağlanmış değildir. Bu bağlantı yapılmadan API'yi birden fazla örneğe ölçeklemek, istek limitlerinin örnek başına uygulanmasına ve oda durumunun örnekler arasında tutarsız kalmasına neden olabilir.
+1. Fastify rate-limit Redis üzerinden ortak sayaç kullanacak şekilde bağlanmıştır. Oda presence/event fanout henüz Redis'e bağlanmamıştır. Bu tamamlanmadan çoklu API örneğinde oda katılımcı durumunu ve olaylarını tutarlı dağıttığımızı varsayamayız.
 2. Compose başlangıçta tek API örneği çalıştırır. Çoklu API örneğine geçiş, dağıtık rate-limit, ortak presence/event fanout ve bağlantı davranışı tamamlandıktan sonra yapılmalıdır.
 3. LiveKit medya sunucuları bu compose dosyasında çalıştırılmaz. LiveKit Cloud veya ayrı, Redis destekli LiveKit dağıtımı seçilmelidir. UDP medya portları, bant genişliği ve oda başına katılımcı sınırları ayrıca planlanmalıdır.
 4. Tek PostgreSQL örneği ilk aşama içindir; yüksek erişilebilirlik, replikasyon ve PITR yedekleme daha sonraki üretim gereksinimleridir.
@@ -48,7 +48,7 @@ Bu komutlar yalnızca örnek prosedürdür; kullanıcı onayı olmadan çalışt
 
 ### Aşama 1 — Uygulama altyapısı
 - Redis istemcisi ve bağlantı yaşam döngüsü.
-- Dağıtık rate-limit deposu.
+- Dağıtık rate-limit deposunun staging ve yük testleriyle doğrulanması.
 - Oda presence ve event fanout.
 - WebSocket bağlantı kimlik doğrulaması, heartbeat ve yeniden bağlanma.
 - API'nin stateless davranışının doğrulanması.
@@ -82,7 +82,8 @@ Kabul metrikleri (hedef, ölçüm sonucu değildir):
 - [ ] Prisma validate ve migration status başarılı.
 - [ ] Migration staging ortamında uygulanıp geri yükleme denendi.
 - [ ] API health ve readiness kontrolleri ayrıldı.
-- [ ] Redis tabanlı dağıtık rate-limit ve oda olayları test edildi.
+- [ ] Redis tabanlı dağıtık rate-limit test edildi.
+- [ ] Redis tabanlı oda presence/event fanout test edildi.
 - [ ] Android gerçek cihaz giriş/çıkış ve yeniden bağlanma testleri geçti.
 - [ ] 3.000 istemci yük testi raporu mevcut.
 - [ ] LiveKit medya kapasitesi test edildi.
