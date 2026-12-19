@@ -3,6 +3,7 @@ import Fastify from "fastify";
 import cors from "@fastify/cors";
 import helmet from "@fastify/helmet";
 import rateLimit from "@fastify/rate-limit";
+import Redis from "ioredis";
 import { SignJWT, jwtVerify } from "jose";
 import { randomBytes, createHash } from "node:crypto";
 import argon2 from "argon2";
@@ -25,6 +26,13 @@ const app = Fastify({
   trustProxy: true
 });
 const accessKey = new TextEncoder().encode(config.JWT_ACCESS_SECRET);
+const redisClient = config.REDIS_URL
+  ? new Redis(config.REDIS_URL, {
+      connectTimeout: 10_000,
+      maxRetriesPerRequest: 1,
+      enableOfflineQueue: false
+    })
+  : undefined;
 const hash = (v: string) => createHash("sha256").update(v).digest("hex");
 const deviceFingerprint = (deviceId: string) => hash(config.JWT_ACCESS_SECRET + ":joyo-device:" + deviceId);
 async function isDeviceBanned(deviceId: string) {
@@ -59,7 +67,22 @@ const device=z.string().min(8).max(128);
 
 await app.register(helmet,{contentSecurityPolicy:false});
 await app.register(cors,{origin:config.origins.length?config.origins:config.NODE_ENV!=="production",credentials:true});
-await app.register(rateLimit,{max:120,timeWindow:"1 minute"});
+if (redisClient) {
+  // Do not silently fall back to per-process counters when Redis is configured.
+  await redisClient.ping();
+} else if (config.NODE_ENV === "production") {
+  app.log.warn("REDIS_URL is not configured; rate limiting is process-local and this API must not be horizontally scaled.");
+}
+await app.register(rateLimit, {
+  max: 120,
+  timeWindow: "1 minute",
+  ...(redisClient ? { redis: redisClient, nameSpace: "joyo-rate-limit:" } : {})
+});
+if (redisClient) {
+  app.addHook("onClose", async () => {
+    await redisClient.quit();
+  });
+}
 await registerVoiceRoutes(app);
 await registerSocialRoutes(app);
 await registerAgencyRoutes(app);
