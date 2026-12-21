@@ -261,24 +261,31 @@ class JoyoFeatureRepository(
             val token = sessionDataStore.sessionFlow.first().accessToken
                 ?.takeIf { it.isNotBlank() }
                 ?: throw IllegalStateException("Oturum süresi dolmuş. Gizlilik ayarları sunucuya kaydedilemedi.")
-            val response = service.updatePrivacySettings(
-                "Bearer $token",
-                com.example.data.remote.PrivacySettingsDto(
-                    anonymousEverywhere = settings.anonymousEverywhere,
-                    anonymousLeaderboard = settings.anonymousLeaderboard,
-                    invisibleRoomEntry = settings.invisibleRoomEntry,
-                    hideWinnerNotifications = settings.hideWinnerNotifications,
-                    protectProfile = settings.protectProfile,
-                    hideAge = settings.hideAge,
-                    messageCloudSyncEnabled = settings.messageCloudSyncEnabled,
-                    hideCharmLevel = settings.hideCharmLevel,
-                    hidePublisherBadge = settings.hidePublisherBadge,
-                    hideProfileViewHistory = settings.hideProfileViewHistory,
-                    disableGreeting = settings.disableGreeting
-                )
+            val previous = sessionDataStore.settingsFlow.first()
+            val privacyPatch = com.example.data.remote.PrivacySettingsDto(
+                anonymousEverywhere = settings.anonymousEverywhere.takeIf { it != previous.anonymousEverywhere },
+                anonymousLeaderboard = settings.anonymousLeaderboard.takeIf { it != previous.anonymousLeaderboard },
+                invisibleRoomEntry = settings.invisibleRoomEntry.takeIf { it != previous.invisibleRoomEntry },
+                hideWinnerNotifications = settings.hideWinnerNotifications.takeIf { it != previous.hideWinnerNotifications },
+                protectProfile = settings.protectProfile.takeIf { it != previous.protectProfile },
+                hideAge = settings.hideAge.takeIf { it != previous.hideAge },
+                messageCloudSyncEnabled = settings.messageCloudSyncEnabled.takeIf { it != previous.messageCloudSyncEnabled },
+                hideCharmLevel = settings.hideCharmLevel.takeIf { it != previous.hideCharmLevel },
+                hidePublisherBadge = settings.hidePublisherBadge.takeIf { it != previous.hidePublisherBadge },
+                hideProfileViewHistory = settings.hideProfileViewHistory.takeIf { it != previous.hideProfileViewHistory },
+                disableGreeting = settings.disableGreeting.takeIf { it != previous.disableGreeting }
             )
-            if (!response.isSuccessful) {
-                throw IllegalStateException("Gizlilik ayarları sunucuya kaydedilemedi (HTTP ${response.code()}).")
+            if (listOf(
+                privacyPatch.anonymousEverywhere, privacyPatch.anonymousLeaderboard,
+                privacyPatch.invisibleRoomEntry, privacyPatch.hideWinnerNotifications,
+                privacyPatch.protectProfile, privacyPatch.hideAge, privacyPatch.messageCloudSyncEnabled,
+                privacyPatch.hideCharmLevel, privacyPatch.hidePublisherBadge,
+                privacyPatch.hideProfileViewHistory, privacyPatch.disableGreeting
+            ).any { it != null }) {
+                val response = service.updatePrivacySettings("Bearer $token", privacyPatch)
+                if (!response.isSuccessful) {
+                    throw IllegalStateException("Gizlilik ayarları sunucuya kaydedilemedi (HTTP ${response.code()}).")
+                }
             }
         }
         sessionDataStore.saveSettings(settings)
