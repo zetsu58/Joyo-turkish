@@ -268,3 +268,14 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 - The message cloud-sync flag does not delete messages or disable server-side message storage; retention and cross-device retrieval semantics still need a product decision and implementation.
 - Profile screenshot prevention cannot be guaranteed on all Android devices or against external cameras. Android secure-window protection can only restrict supported in-app capture paths and must be implemented/tested separately.
 - No premium unlock thresholds have been assigned to these preferences yet; do not advertise tier-gated access until JOYO's entitlement rules are approved and enforced server-side.
+
+
+## Android privacy controls (2026-12-21)
+
+- Added 11 privacy preferences to the Android settings model and Preferences DataStore.
+- Added all 11 switches to the profile/settings screen with stable test tags.
+- Added Retrofit GET/PATCH contracts for `/api/v1/privacy/me`.
+- Preference changes are sent as a partial PATCH (only fields changed from the local snapshot) to avoid overwriting unrelated server-side privacy values when another setting changes.
+- The UI reports API save failures rather than silently claiming success.
+- The Android client does not yet hydrate these values from the server on login/new device. Cross-device preference restoration remains open.
+- The downstream public-profile, leaderboard, room entry notification, winner notification, publisher badge, charm display, profile-view history and greeting handlers still need to enforce these fields. The switches currently persist preferences; they are not proof that all user-facing surfaces already honor them.
