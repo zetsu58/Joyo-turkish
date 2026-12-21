@@ -607,6 +607,18 @@ fun ProfileAndSettingsTab(
                     onCheckedChange = { onToggleHiddenIdentity() },
                     testTag = "switch_hidden_identity"
                 )
+                Text("Gizlilik", style = MaterialTheme.typography.titleSmall)
+                SettingSwitchRow(title = "Her yerde anonim ol", subtitle = "Desteklenen profil ve sosyal alanlarda anonim görünüm kullanılır.", checked = settings.anonymousEverywhere, onCheckedChange = { onUpdateSettings(settings.copy(anonymousEverywhere = it)) }, testTag = "privacy_anonymous_everywhere")
+                SettingSwitchRow(title = "Sıralamada anonim ol", subtitle = "Liderlik tablolarında görünen adın gizlenir.", checked = settings.anonymousLeaderboard, onCheckedChange = { onUpdateSettings(settings.copy(anonymousLeaderboard = it)) }, testTag = "privacy_anonymous_leaderboard")
+                SettingSwitchRow(title = "Odaya girişini gizle", subtitle = "Oda giriş duyurusunu gizleme tercihi; mevcut Gizli Kişi kimliğinin yerine geçmez.", checked = settings.invisibleRoomEntry, onCheckedChange = { onUpdateSettings(settings.copy(invisibleRoomEntry = it)) }, testTag = "privacy_invisible_room_entry")
+                SettingSwitchRow(title = "Kazanan bildirimini gizle", subtitle = "Kazanan duyurularında adının gösterilmesini kapatır.", checked = settings.hideWinnerNotifications, onCheckedChange = { onUpdateSettings(settings.copy(hideWinnerNotifications = it)) }, testTag = "privacy_hide_winner")
+                SettingSwitchRow(title = "Profilini ve fotoğrafını koru", subtitle = "Profil koruma tercihini kaydeder; tüm cihazlarda ekran görüntüsünü engellemez.", checked = settings.protectProfile, onCheckedChange = { onUpdateSettings(settings.copy(protectProfile = it)) }, testTag = "privacy_protect_profile")
+                SettingSwitchRow(title = "Yaşını gizle", subtitle = "Yaşının herkese açık profil alanlarında gösterilmemesini tercih eder.", checked = settings.hideAge, onCheckedChange = { onUpdateSettings(settings.copy(hideAge = it)) }, testTag = "privacy_hide_age")
+                SettingSwitchRow(title = "Mesaj dolaşımı", subtitle = "Mesajların bulut üzerinden eşitlenmesine izin verir.", checked = settings.messageCloudSyncEnabled, onCheckedChange = { onUpdateSettings(settings.copy(messageCloudSyncEnabled = it)) }, testTag = "privacy_message_cloud_sync")
+                SettingSwitchRow(title = "Cazibe seviyesini gizle", subtitle = "Cazibe seviyesinin herkese açık alanlarda gösterilmesini kapatır.", checked = settings.hideCharmLevel, onCheckedChange = { onUpdateSettings(settings.copy(hideCharmLevel = it)) }, testTag = "privacy_hide_charm")
+                SettingSwitchRow(title = "Yayıncı simgesini gizle", subtitle = "Yayıncı rozetinin profil ve mini kartlarda gösterilmesini kapatır.", checked = settings.hidePublisherBadge, onCheckedChange = { onUpdateSettings(settings.copy(hidePublisherBadge = it)) }, testTag = "privacy_hide_publisher")
+                SettingSwitchRow(title = "Görüntüleme kaydını gizle", subtitle = "Profil görüntüleme geçmişi için gizlilik tercihi.", checked = settings.hideProfileViewHistory, onCheckedChange = { onUpdateSettings(settings.copy(hideProfileViewHistory = it)) }, testTag = "privacy_hide_view_history")
+                SettingSwitchRow(title = "Merhaba de seçeneğini kapat", subtitle = "Diğer kullanıcıların hızlı selam gönderme seçeneğini kapatır.", checked = settings.disableGreeting, onCheckedChange = { onUpdateSettings(settings.copy(disableGreeting = it)) }, testTag = "privacy_disable_greeting")
                 SettingSwitchRow(
                     title = "Görüşmede ekran görüntüsü koruması",
                     subtitle = "Görüşme sırasında ekran kaydını uygulama içinde kısıtlar",
