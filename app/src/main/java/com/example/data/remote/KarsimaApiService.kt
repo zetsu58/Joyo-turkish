@@ -381,17 +381,17 @@ data class HiddenIdentityUpdateRequestDto(val enabled: Boolean)
 
 @JsonClass(generateAdapter = true)
 data class PrivacySettingsDto(
-    val anonymousEverywhere: Boolean = false,
-    val anonymousLeaderboard: Boolean = false,
-    val invisibleRoomEntry: Boolean = false,
-    val hideWinnerNotifications: Boolean = false,
-    val protectProfile: Boolean = false,
-    val hideAge: Boolean = false,
-    val messageCloudSyncEnabled: Boolean = true,
-    val hideCharmLevel: Boolean = false,
-    val hidePublisherBadge: Boolean = false,
-    val hideProfileViewHistory: Boolean = false,
-    val disableGreeting: Boolean = false
+    val anonymousEverywhere: Boolean? = null,
+    val anonymousLeaderboard: Boolean? = null,
+    val invisibleRoomEntry: Boolean? = null,
+    val hideWinnerNotifications: Boolean? = null,
+    val protectProfile: Boolean? = null,
+    val hideAge: Boolean? = null,
+    val messageCloudSyncEnabled: Boolean? = null,
+    val hideCharmLevel: Boolean? = null,
+    val hidePublisherBadge: Boolean? = null,
+    val hideProfileViewHistory: Boolean? = null,
+    val disableGreeting: Boolean? = null
 )
 
 /**
