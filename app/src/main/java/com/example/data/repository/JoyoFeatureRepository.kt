@@ -256,6 +256,31 @@ class JoyoFeatureRepository(
         }
 
     suspend fun saveSettings(settings: UserSettingsPreferences, userId: String?) {
+        val service = apiService
+        if (service != null && !userId.isNullOrBlank()) {
+            val token = sessionDataStore.sessionFlow.first().accessToken
+                ?.takeIf { it.isNotBlank() }
+                ?: throw IllegalStateException("Oturum süresi dolmuş. Gizlilik ayarları sunucuya kaydedilemedi.")
+            val response = service.updatePrivacySettings(
+                "Bearer $token",
+                com.example.data.remote.PrivacySettingsDto(
+                    anonymousEverywhere = settings.anonymousEverywhere,
+                    anonymousLeaderboard = settings.anonymousLeaderboard,
+                    invisibleRoomEntry = settings.invisibleRoomEntry,
+                    hideWinnerNotifications = settings.hideWinnerNotifications,
+                    protectProfile = settings.protectProfile,
+                    hideAge = settings.hideAge,
+                    messageCloudSyncEnabled = settings.messageCloudSyncEnabled,
+                    hideCharmLevel = settings.hideCharmLevel,
+                    hidePublisherBadge = settings.hidePublisherBadge,
+                    hideProfileViewHistory = settings.hideProfileViewHistory,
+                    disableGreeting = settings.disableGreeting
+                )
+            )
+            if (!response.isSuccessful) {
+                throw IllegalStateException("Gizlilik ayarları sunucuya kaydedilemedi (HTTP ${response.code()}).")
+            }
+        }
         sessionDataStore.saveSettings(settings)
         if (!userId.isNullOrBlank()) {
             featureDao.getUserById(userId)?.let { user ->
