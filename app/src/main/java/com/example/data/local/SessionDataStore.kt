@@ -66,7 +66,18 @@ class SessionDataStore(private val context: Context) {
             voiceNoiseSuppressionEnabled = prefs[KEY_NOISE_SUPPRESSION] ?: true,
             themeMode = AppThemeMode.fromNameOrDefault(prefs[KEY_THEME_MODE]),
             languageCode = prefs[KEY_LANGUAGE_CODE] ?: "tr",
-            soundEffectsEnabled = prefs[KEY_SOUND_EFFECTS] ?: true
+            soundEffectsEnabled = prefs[KEY_SOUND_EFFECTS] ?: true,
+            anonymousEverywhere = prefs[KEY_PRIVACY_ANONYMOUS] ?: false,
+            anonymousLeaderboard = prefs[KEY_PRIVACY_LEADERBOARD] ?: false,
+            invisibleRoomEntry = prefs[KEY_PRIVACY_INVISIBLE_ENTRY] ?: false,
+            hideWinnerNotifications = prefs[KEY_PRIVACY_WINNER] ?: false,
+            protectProfile = prefs[KEY_PRIVACY_PROFILE] ?: false,
+            hideAge = prefs[KEY_PRIVACY_AGE] ?: false,
+            messageCloudSyncEnabled = prefs[KEY_PRIVACY_MESSAGE_SYNC] ?: true,
+            hideCharmLevel = prefs[KEY_PRIVACY_CHARM] ?: false,
+            hidePublisherBadge = prefs[KEY_PRIVACY_PUBLISHER] ?: false,
+            hideProfileViewHistory = prefs[KEY_PRIVACY_VIEW_HISTORY] ?: false,
+            disableGreeting = prefs[KEY_PRIVACY_GREETING] ?: false
         )
     }
 
@@ -117,6 +128,17 @@ class SessionDataStore(private val context: Context) {
             prefs[KEY_THEME_MODE] = settings.themeMode.name
             prefs[KEY_LANGUAGE_CODE] = settings.languageCode
             prefs[KEY_SOUND_EFFECTS] = settings.soundEffectsEnabled
+            prefs[KEY_PRIVACY_ANONYMOUS] = settings.anonymousEverywhere
+            prefs[KEY_PRIVACY_LEADERBOARD] = settings.anonymousLeaderboard
+            prefs[KEY_PRIVACY_INVISIBLE_ENTRY] = settings.invisibleRoomEntry
+            prefs[KEY_PRIVACY_WINNER] = settings.hideWinnerNotifications
+            prefs[KEY_PRIVACY_PROFILE] = settings.protectProfile
+            prefs[KEY_PRIVACY_AGE] = settings.hideAge
+            prefs[KEY_PRIVACY_MESSAGE_SYNC] = settings.messageCloudSyncEnabled
+            prefs[KEY_PRIVACY_CHARM] = settings.hideCharmLevel
+            prefs[KEY_PRIVACY_PUBLISHER] = settings.hidePublisherBadge
+            prefs[KEY_PRIVACY_VIEW_HISTORY] = settings.hideProfileViewHistory
+            prefs[KEY_PRIVACY_GREETING] = settings.disableGreeting
         }
     }
 
@@ -155,5 +177,16 @@ class SessionDataStore(private val context: Context) {
         val KEY_THEME_MODE = stringPreferencesKey("theme_mode")
         val KEY_LANGUAGE_CODE = stringPreferencesKey("language_code")
         val KEY_SOUND_EFFECTS = booleanPreferencesKey("sound_effects")
+        val KEY_PRIVACY_ANONYMOUS = booleanPreferencesKey("privacy_anonymous")
+        val KEY_PRIVACY_LEADERBOARD = booleanPreferencesKey("privacy_leaderboard")
+        val KEY_PRIVACY_INVISIBLE_ENTRY = booleanPreferencesKey("privacy_invisible_entry")
+        val KEY_PRIVACY_WINNER = booleanPreferencesKey("privacy_hide_winner")
+        val KEY_PRIVACY_PROFILE = booleanPreferencesKey("privacy_protect_profile")
+        val KEY_PRIVACY_AGE = booleanPreferencesKey("privacy_hide_age")
+        val KEY_PRIVACY_MESSAGE_SYNC = booleanPreferencesKey("privacy_message_sync")
+        val KEY_PRIVACY_CHARM = booleanPreferencesKey("privacy_hide_charm")
+        val KEY_PRIVACY_PUBLISHER = booleanPreferencesKey("privacy_hide_publisher")
+        val KEY_PRIVACY_VIEW_HISTORY = booleanPreferencesKey("privacy_hide_view_history")
+        val KEY_PRIVACY_GREETING = booleanPreferencesKey("privacy_disable_greeting")
     }
 }
