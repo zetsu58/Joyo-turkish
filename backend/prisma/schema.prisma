@@ -80,6 +80,17 @@ model Profile {
   interests String[] @default([])
   phoneVerified Boolean @default(false)
   hiddenRoomIdentity Boolean @default(false)
+  anonymousEverywhere Boolean @default(false)
+  anonymousLeaderboard Boolean @default(false)
+  invisibleRoomEntry Boolean @default(false)
+  hideWinnerNotifications Boolean @default(false)
+  protectProfile Boolean @default(false)
+  hideAge Boolean @default(false)
+  messageCloudSyncEnabled Boolean @default(true)
+  hideCharmLevel Boolean @default(false)
+  hidePublisherBadge Boolean @default(false)
+  hideProfileViewHistory Boolean @default(false)
+  disableGreeting Boolean @default(false)
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 model RefreshSession {
