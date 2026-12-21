@@ -257,3 +257,14 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 - Voice-room manual smoke checklist now has 20 cases, including legacy processing recovery, expired lease recovery, live-lease protection and concurrent moderator review. The checklist is prepared, not executed.
 
 - Added route-specific limits for room discovery (60/minute) and room closure (5/minute), complementing existing create, join, leave, token, roster and moderation limits. The Fastify rate-limit plugin is globally registered; limits are source-verified but not load-tested.
+
+
+## Privacy preferences (2026-12-21)
+
+- Added persistent per-profile privacy preferences and authenticated `GET /api/v1/privacy/me` / `PATCH /api/v1/privacy/me` endpoints.
+- The API stores anonymous display, leaderboard anonymity, invisible room entry, winner-notification suppression, profile protection, age hiding, message cloud-sync preference, charm-level hiding, publisher-badge hiding, profile-view-history hiding and greeting opt-out.
+- These are preference persistence endpoints only. Downstream public-profile, leaderboard, room-presence, notification, messaging and profile-view handlers must consume the corresponding flags before the options can be represented as fully enforced privacy features.
+- Existing hidden room identity remains governed by the separate progression endpoint and its server-side 40,000 wealth-XP gate. Do not treat the new anonymous display preference as a replacement for that LiveKit identity mechanism.
+- The message cloud-sync flag does not delete messages or disable server-side message storage; retention and cross-device retrieval semantics still need a product decision and implementation.
+- Profile screenshot prevention cannot be guaranteed on all Android devices or against external cameras. Android secure-window protection can only restrict supported in-app capture paths and must be implemented/tested separately.
+- No premium unlock thresholds have been assigned to these preferences yet; do not advertise tier-gated access until JOYO's entitlement rules are approved and enforced server-side.
