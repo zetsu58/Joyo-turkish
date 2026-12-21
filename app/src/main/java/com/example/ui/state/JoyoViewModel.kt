@@ -2007,14 +2007,15 @@ class JoyoViewModel(
 
     fun updateSettings(newSettings: UserSettingsPreferences) {
         viewModelScope.launch {
-            repository.saveSettings(newSettings, currentUserId)
-            _uiState.update {
-                it.copy(
-                    activeFilter = newSettings.defaultFilter,
-                    bannerMessage = "Tercihlerin kaydedildi.",
-                    bannerIsError = false
-                )
-            }
+            runCatching { repository.saveSettings(newSettings, currentUserId) }
+                .onSuccess {
+                    _uiState.update {
+                        it.copy(activeFilter = newSettings.defaultFilter, bannerMessage = "Tercihlerin kaydedildi.", bannerIsError = false)
+                    }
+                }
+                .onFailure { error ->
+                    _uiState.update { it.copy(bannerMessage = error.message ?: "Tercihler kaydedilemedi.", bannerIsError = true) }
+                }
         }
     }
 
