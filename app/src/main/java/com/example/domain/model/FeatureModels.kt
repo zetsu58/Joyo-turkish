@@ -379,5 +379,16 @@ data class UserSettingsPreferences(
     val voiceNoiseSuppressionEnabled: Boolean = true,
     val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
     val languageCode: String = "tr",
-    val soundEffectsEnabled: Boolean = true
+    val soundEffectsEnabled: Boolean = true,
+    val anonymousEverywhere: Boolean = false,
+    val anonymousLeaderboard: Boolean = false,
+    val invisibleRoomEntry: Boolean = false,
+    val hideWinnerNotifications: Boolean = false,
+    val protectProfile: Boolean = false,
+    val hideAge: Boolean = false,
+    val messageCloudSyncEnabled: Boolean = true,
+    val hideCharmLevel: Boolean = false,
+    val hidePublisherBadge: Boolean = false,
+    val hideProfileViewHistory: Boolean = false,
+    val disableGreeting: Boolean = false
 )
