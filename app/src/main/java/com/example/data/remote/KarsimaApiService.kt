@@ -379,6 +379,21 @@ data class ProgressionSnapshotDto(
 @JsonClass(generateAdapter = true)
 data class HiddenIdentityUpdateRequestDto(val enabled: Boolean)
 
+@JsonClass(generateAdapter = true)
+data class PrivacySettingsDto(
+    val anonymousEverywhere: Boolean = false,
+    val anonymousLeaderboard: Boolean = false,
+    val invisibleRoomEntry: Boolean = false,
+    val hideWinnerNotifications: Boolean = false,
+    val protectProfile: Boolean = false,
+    val hideAge: Boolean = false,
+    val messageCloudSyncEnabled: Boolean = true,
+    val hideCharmLevel: Boolean = false,
+    val hidePublisherBadge: Boolean = false,
+    val hideProfileViewHistory: Boolean = false,
+    val disableGreeting: Boolean = false
+)
+
 /**
  * Node.js / REST backend sözleşmesi.
  * KARSIMA_API_BASE_URL tanımlı değilken uzak onay çağrıları sahte 200 OK üretmez.
@@ -419,6 +434,15 @@ interface KarsimaApiService {
         @Header("Authorization") bearerToken: String,
         @Body body: HiddenIdentityUpdateRequestDto
     ): Response<ProgressionSnapshotDto>
+
+    @GET("api/v1/privacy/me")
+    suspend fun fetchPrivacySettings(@Header("Authorization") bearerToken: String): Response<PrivacySettingsDto>
+
+    @retrofit2.http.PATCH("api/v1/privacy/me")
+    suspend fun updatePrivacySettings(
+        @Header("Authorization") bearerToken: String,
+        @Body body: PrivacySettingsDto
+    ): Response<PrivacySettingsDto>
 
     @PUT("api/v1/users/me/profile")
     suspend fun updateProfile(
