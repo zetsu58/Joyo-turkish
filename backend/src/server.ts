@@ -19,6 +19,7 @@ import { registerAgencyRoutes } from "./agency.js";
 import { registerWalletRoutes } from "./wallet.js";
 import { registerMediaRoutes } from "./media.js";
 import { registerProgressionRoutes } from "./progression.js";
+import { registerPrivacyRoutes } from "./privacy.js";
 
 const app = Fastify({
   logger: { level: config.NODE_ENV === "production" ? "info" : "debug", redact: ["req.headers.authorization","req.body.password","req.body.idToken","req.body.refreshToken"] },
@@ -89,6 +90,7 @@ await registerAgencyRoutes(app);
 await registerWalletRoutes(app, authenticatedUser);
 await registerMediaRoutes(app, authenticatedUser);
 await registerProgressionRoutes(app, authenticatedUser);
+await registerPrivacyRoutes(app, authenticatedUser);
 
 app.get("/health",async(_req,reply)=>{
   try { await prisma.$queryRaw`SELECT 1`; return {status:"ok",database:"connected",timestamp:new Date().toISOString()}; }
