@@ -84,3 +84,9 @@ Endpoint: `GET /api/v1/profiles/:userId`
 39. `/api/v1/moments/:postId/comments` sends `Cache-Control: private, no-store, max-age=0`.
 40. All authenticated social responses include `Vary: Authorization`, `Pragma: no-cache` and `Expires: 0`, including auth failures.
 41. A response fetched under one account's token must not be reused for another account by browser, proxy or CDN cache.
+
+42. Compose `PublicProfileSummaryCard` renders the server-masked display name.
+43. Compose profile summary omits age when the API returns `age: null`.
+44. Compose profile summary renders age only when a non-null value is returned by the server.
+45. Profile summary does not display account ID, email, birth date or avatar object key.
+46. `PublicProfileSummaryCardTest` instrumentation tests are executed on an Android test target before release.
