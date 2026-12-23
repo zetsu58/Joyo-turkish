@@ -178,3 +178,8 @@ The friends and incoming-request projections now provide viewer-bound actor refe
 
 
 Friend-list hardening (2026-12-23): accepted-friend and incoming-request projections are now UUID-free. The Android list uses actorRef as a transient identifier and guards overlapping refreshes against stale-response replacement. The legacy local-only audio-call path is hidden/blocked for these actor-reference peers until a server-authoritative call invitation and session API is implemented. No tests or builds are claimed as executed.
+
+
+### Direct-call invitation phase 1
+
+Backend schema and authenticated APIs now define short-lived direct AUDIO invitations with accepted-friendship enforcement, block checks, 45-second expiry, duplicate-ringing protection, callee-only accept/decline, caller-only cancel, rate limits and masked caller names. Android Retrofit DTOs and repository methods are included. This is invitation signaling only: acceptance does not create a LiveKit 1:1 room or issue media credentials. Prisma migration/client generation, builds and tests remain outstanding.
