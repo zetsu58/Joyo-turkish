@@ -66,3 +66,10 @@ export function isPlayAccountBoundToUser(userId: unknown, obfuscatedExternalAcco
   const expected = getPlayObfuscatedAccountId(userId);
   return expected !== null && typeof obfuscatedExternalAccountId === "string" && obfuscatedExternalAccountId === expected;
 }
+
+export function isPlaySubscriptionAutoRenewing(lineItem: unknown): boolean {
+  if (!lineItem || typeof lineItem !== "object" || Array.isArray(lineItem)) return false;
+  const plan = (lineItem as Record<string, unknown>).autoRenewingPlan;
+  if (!plan || typeof plan !== "object" || Array.isArray(plan)) return false;
+  return (plan as Record<string, unknown>).autoRenewEnabled === true;
+}
