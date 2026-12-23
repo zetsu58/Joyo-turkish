@@ -60,3 +60,16 @@ Endpoint: `GET /api/v1/profiles/:userId`
 - The endpoint returns visibility booleans for charm and publisher badge rather than actual progression/agency values. It does not invent missing data.
 - Android has a Retrofit DTO and GET contract, but no public profile UI is wired to it yet.
 - This matrix is a test specification, not a passing test report.
+
+
+## Android public-profile repository contract
+
+26. Repository refuses the call when the API service is unavailable.
+27. Repository refuses the call when the access token is missing.
+28. Repository sends the bearer token and requested profile ID to the existing Retrofit endpoint.
+29. HTTP 401/403, 404 and 429 are mapped to user-safe messages.
+30. Successful HTTP response with an empty body is rejected rather than treated as a valid profile.
+31. UI does not render hidden age/charm/publisher values when the server visibility flags are false.
+32. UI displays `Gizli Kişi` as supplied by the server and does not substitute a locally cached username.
+33. The profile screen does not show the target account UUID or email.
+34. Avatar media is resolved only through the authenticated media URL flow; raw object keys are never exposed.
