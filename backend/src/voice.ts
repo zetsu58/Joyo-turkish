@@ -169,12 +169,17 @@ async function removeLiveKitParticipant(roomId: string, userId: string) {
   if (!liveKitReady()) return;
   const profile = await prisma.profile.findUnique({
     where: { userId },
-    select: { hiddenRoomIdentity: true }
+    select: { hiddenRoomIdentity: true, anonymousEverywhere: true }
   });
+  // Token creation treats either privacy setting as hidden identity. Removal
+  // must resolve the same identity or a kicked anonymous participant can stay
+  // connected in LiveKit after their database membership is deleted.
+  const hiddenIdentity = Boolean(profile?.hiddenRoomIdentity || profile?.anonymousEverywhere);
   const identities = new Set([
     userId,
+    liveKitIdentity(roomId, userId, false),
     liveKitIdentity(roomId, userId, true),
-    liveKitIdentity(roomId, userId, profile?.hiddenRoomIdentity ?? false)
+    liveKitIdentity(roomId, userId, hiddenIdentity)
   ]);
   const roomName = `joyo_${roomId}`;
   const token = await liveKitAdminToken(roomName);
@@ -843,11 +848,18 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
     if (!room) return reply.code(404).send({ error: "ROOM_NOT_FOUND" });
     const actor = await prisma.voiceRoomMember.findUnique({ where: { roomId_userId: { roomId: room.id, userId: actorId } }, select: { role: true } });
     if (room.hostId !== actorId && actor?.role !== "MODERATOR") return reply.code(403).send({ error: "ROOM_MODERATION_REQUIRED" });
-    const ban = await prisma.voiceRoomModerationAction.findFirst({
-      where: { id: body.data.actionId, roomId: room.id, action: "BAN", revokedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] }
+    const now = new Date();
+    const changed = await prisma.voiceRoomModerationAction.updateMany({
+      where: {
+        id: body.data.actionId,
+        roomId: room.id,
+        action: "BAN",
+        revokedAt: null,
+        OR: [{ expiresAt: null }, { expiresAt: { gt: now } }]
+      },
+      data: { revokedAt: now }
     });
-    if (!ban) return reply.code(404).send({ error: "ACTIVE_ROOM_BAN_NOT_FOUND" });
-    await prisma.voiceRoomModerationAction.update({ where: { id: ban.id }, data: { revokedAt: new Date() } });
+    if (changed.count !== 1) return reply.code(404).send({ error: "ACTIVE_ROOM_BAN_NOT_FOUND" });
     return { accepted: true };
   });
 
