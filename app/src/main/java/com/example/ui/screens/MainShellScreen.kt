@@ -141,6 +141,7 @@ fun MainShellScreen(
     val missions by joyoViewModel.missions.collectAsStateWithLifecycle()
     val momentPosts by joyoViewModel.momentPosts.collectAsStateWithLifecycle()
     val momentComments by joyoViewModel.momentComments.collectAsStateWithLifecycle()
+    val publicProfile by joyoViewModel.publicProfile.collectAsStateWithLifecycle()
     val agencies by joyoViewModel.agencies.collectAsStateWithLifecycle()
     val hostApplications by joyoViewModel.hostApplications.collectAsStateWithLifecycle()
     val diamondPayouts by joyoViewModel.diamondPayouts.collectAsStateWithLifecycle()
@@ -580,6 +581,9 @@ fun MainShellScreen(
                         onReportMoment = joyoViewModel::reportMomentPost,
                         onRefreshMoments = joyoViewModel::refreshMoments,
                         onOpenChatWithAuthor = joyoViewModel::openChatByAuthorId,
+                        publicProfile = publicProfile,
+                        onOpenPublicProfile = joyoViewModel::openPublicProfile,
+                        onDismissPublicProfile = joyoViewModel::dismissPublicProfile,
                         onEnterRoom = { roomId -> joyoViewModel.enterVoiceRoom(roomId) }
                     )
                     MainTab.MESSAGES -> MessagesTab(
