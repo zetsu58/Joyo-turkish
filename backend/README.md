@@ -286,5 +286,5 @@ Discovery UI follow-up: the profile card now exposes a confirmation step for blo
 Publisher quota audit endpoints:
 - Publishers can inspect their own paginated reward history at `GET /api/v1/publisher/quota/history?page=1&pageSize=20`. Responses are private/no-store and never accept a user ID from the client.
 - Allowlisted administrators can inspect paginated claim records at `GET /api/v1/admin/publisher/quota-claims?page=1&pageSize=25`. The response exposes only claim identifiers, publisher IDs, plan labels, week boundaries, reward amounts and timestamps.
-- Claim IDs are validated as UUIDs before database access. The wallet claim transaction credits the existing `WalletAccount.diamondBalance` and writes a matching `WalletLedgerEntry`; no parallel balance column is introduced.
+- Claim IDs are validated as UUIDs before database access. The wallet claim transaction first ensures a `WalletAccount` exists, then credits its existing `diamondBalance` and writes a matching `WalletLedgerEntry`; no parallel balance column is introduced.
 - Microphone session duration helpers reject invalid/reversed timestamps, floor partial seconds, and reject unsafe accumulated totals. They are preparatory primitives only: verified LiveKit webhook ingestion is not yet connected, so microphone seconds are not currently accrued from live rooms.
