@@ -276,7 +276,8 @@ async function flushRoomMicSessions(roomId: string, userIds?: string[]) {
         select: { micSince: true, micLastEventAt: true }
       });
       if (!current?.micSince) return;
-      const sessionEnd = current.micLastEventAt && current.micLastEventAt > endedAt
+      const sessionEnd = endedAt;
+      const lastEventAt = current.micLastEventAt && current.micLastEventAt > endedAt
         ? current.micLastEventAt : endedAt;
       if (sessionEnd > current.micSince) {
         for (const segment of splitMicSessionByUtcWeek(current.micSince, sessionEnd)) {
@@ -294,7 +295,7 @@ async function flushRoomMicSessions(roomId: string, userIds?: string[]) {
       }
       await tx.voiceRoomMember.update({
         where: { roomId_userId: { roomId, userId: member.userId } },
-        data: { micSince: null, micTrackSid: null, micLastEventAt: sessionEnd }
+        data: { micSince: null, micTrackSid: null, micLastEventAt: lastEventAt }
       });
     }, { isolationLevel: "Serializable" });
   }
