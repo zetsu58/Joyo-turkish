@@ -55,3 +55,8 @@ Do not call the voice-room flow beta-ready until all 20 cases pass on staging, b
 - [ ] A moderator can still manage seats after being demoted from a microphone seat.
 - [ ] If LiveKit permission sync fails during moderator promotion or demotion, the seat is rolled back without changing the MODERATOR role.
 - [ ] A listener promotion/demotion still changes effective audio permission and roster role as expected.
+
+- [ ] Moderator promotion update writes the same MODERATOR role plus the newly assigned seat index.
+- [ ] Moderator promotion compensation clears only the seat index and retains MODERATOR.
+- [ ] Moderator demotion clears only the seat index and retains MODERATOR.
+- [ ] Moderator demotion compensation restores the previous seat index and retains MODERATOR.
