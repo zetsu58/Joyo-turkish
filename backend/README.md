@@ -146,3 +146,8 @@ Room discovery hides rooms containing users blocked by the requester in either d
 ### Moments public profile preview
 
 The Moments feed includes a profile-preview action backed by `GET /api/v1/profiles/:userId`. It renders only the server-allowlisted public profile summary, honors protected-profile denials, shows a loading state, and discards stale profile responses. This does not yet resolve the separate raw account-ID exposure in Moment/comment DTOs.
+
+
+### Opaque social actor references
+
+The authenticated Moments and comment APIs now add viewer-bound, 12-hour encrypted `actorRef` values. New profile and direct-message routes accept these references and return allowlisted profile/message projections without account UUIDs. Android DTO, Retrofit and repository support is present. This is an additive migration: legacy `authorId` / `userId` fields are still returned because Room storage, feed filtering, profile actions and chat navigation still consume UUIDs. See `docs/SOCIAL_ACTOR_REFERENCE_CONTRACT.md`. No build or integration test has been run for this change.
