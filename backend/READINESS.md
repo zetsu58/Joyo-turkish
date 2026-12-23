@@ -568,3 +568,10 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 ## FCM registration/logout race follow-up
 
 Push-token registration and logout now use the same transaction-scoped PostgreSQL advisory lock for the exact account/device pair. Registration revalidates the access JWT's refresh-session ID after acquiring the lock; logout re-reads the refresh session after acquiring the lock before revoking it and deleting device tokens. The code is committed, but the concurrency behavior still requires Prisma-backed integration tests against PostgreSQL.
+
+
+## JOYO discovery and mutual matching — code added, not runtime-ready
+
+The backend now contains authenticated GET /api/v1/discover, POST /api/v1/discover/swipes and GET /api/v1/discover/matches routes, plus Prisma UserSwipe and UserMatch models. Discovery excludes the viewer, either side of a block, prior swipes, current matches and protected profiles; it enforces an adult age floor and honours hidden-age/anonymous-profile preferences. Mutual LIKE writes are serialized with a pair-scoped transaction advisory lock and a canonical unique pair key.
+
+Outstanding before deployment: review and generate a Prisma migration; regenerate Prisma Client; run prisma validate, discovery utility tests and TypeScript build; test concurrent reciprocal likes against disposable PostgreSQL; connect Android UI/repository; run privacy, pagination and device acceptance tests. No migration has been generated or applied, and these routes are not verified in a running environment.
