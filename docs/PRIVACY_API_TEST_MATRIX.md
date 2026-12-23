@@ -469,3 +469,16 @@ Execution status: cases 275–276 are test specifications only; no FCM emulator 
 285. Provider response bodies are not copied into thrown errors or application logs.
 
 Execution status: cases 277–285 are test specifications; no provider integration or unit test has been executed.
+
+
+## FCM token rotation and logout atomicity
+
+286. Registering a replacement FCM token removes older token records for the same authenticated user/device before upserting the current token.
+287. Token rotation for device A does not remove token records belonging to device B.
+288. Re-associating an identical token to a new authenticated owner/device updates the unique token record without leaving a duplicate hash.
+289. Logout revocation and deletion of that user's push tokens for the same device occur in one database transaction.
+290. A logout for device A preserves push registrations for the same user on device B.
+291. An invalid or already-revoked refresh session does not delete push tokens for an unrelated user/device.
+292. A database failure during logout rolls back both refresh-session revocation and device-token cleanup.
+
+Execution status: cases 286–292 are specifications; no Prisma-backed integration tests have been executed.
