@@ -25,7 +25,7 @@ import { registerPrivacyRoutes } from "./privacy.js";
 import { registerPublisherQuotaRoutes } from "./publisher-quota-routes.js";
 import { registerLiveKitWebhookRoutes } from "./livekit-webhook.js";
 import { getReadiness } from "./health.js";
-import { isSixDigitCode, normalizeAuthEmail } from "./auth-validation.js";
+import { isSixDigitCode, normalizeAuthEmail, canLinkGoogleIdentity } from "./auth-validation.js";
 
 const app = Fastify({
   logger: { level: config.NODE_ENV === "production" ? "info" : "debug", redact: ["req.headers.authorization","req.body.password","req.body.idToken","req.body.refreshToken","req.body.token"] },
@@ -164,8 +164,19 @@ app.post("/api/v1/auth/google", { config: { rateLimit: { max: 10, timeWindow: "1
   let claims;
   try { const ticket=await new OAuth2Client(config.GOOGLE_WEB_CLIENT_ID).verifyIdToken({idToken:p.data.idToken,audience:config.GOOGLE_WEB_CLIENT_ID}); claims=ticket.getPayload(); }
   catch { return reply.code(401).send({error:"INVALID_GOOGLE_TOKEN"}); }
-  if(typeof claims?.sub !== "string" || !/^[A-Za-z0-9_-]{1,255}$/.test(claims.sub) || typeof claims.email !== "string" || claims.email.length > 320 || !claims.email_verified) return reply.code(401).send({error:"UNVERIFIED_GOOGLE_ACCOUNT"});
-  let user=await prisma.user.findFirst({where:{OR:[{googleSubject:claims.sub},{email:normalizeAuthEmail(claims.email)}]}});
+  if(typeof claims?.sub !== "string" || !/^[A-Za-z0-9_-]{1,255}$/.test(claims.sub) || typeof claims.email !== "string" || claims.email.length > 320 || claims.email_verified !== true) return reply.code(401).send({error:"UNVERIFIED_GOOGLE_ACCOUNT"});
+  const normalizedGoogleEmail = normalizeAuthEmail(claims.email);
+  const [userBySubject, userByEmail] = await Promise.all([
+    prisma.user.findUnique({ where: { googleSubject: claims.sub } }),
+    prisma.user.findUnique({ where: { email: normalizedGoogleEmail } })
+  ]);
+  if (userBySubject && userByEmail && userBySubject.id !== userByEmail.id) {
+    return reply.code(409).send({ error: "GOOGLE_ACCOUNT_LINK_CONFLICT" });
+  }
+  if (userByEmail && !canLinkGoogleIdentity(userByEmail.googleSubject, claims.sub)) {
+    return reply.code(409).send({ error: "GOOGLE_ACCOUNT_LINK_CONFLICT" });
+  }
+  let user = userBySubject ?? userByEmail;
   if(!user) {
     if(!p.data.birthDateIso || !p.data.kvkkAccepted) return reply.code(428).send({error:"GOOGLE_REGISTRATION_DETAILS_REQUIRED"});
     const birth=new Date(`${p.data.birthDateIso}T00:00:00.000Z`);
