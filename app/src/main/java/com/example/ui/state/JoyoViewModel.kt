@@ -1688,6 +1688,10 @@ class JoyoViewModel(
         }
     }
 
+    fun openChatByReference(reference: String) {
+        if (reference.startsWith("v1.")) openChatByActorRef(reference) else openChatByAuthorId(reference)
+    }
+
     fun openChatByAuthorId(authorId: String) {
         if (authorId == currentUserId) return
         viewModelScope.launch {
