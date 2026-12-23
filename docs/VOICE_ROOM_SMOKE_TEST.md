@@ -78,3 +78,5 @@ Do not call the voice-room flow beta-ready until all 20 cases pass on staging, b
 - [ ] Revoking moderator authority preserves an existing microphone seat and restores SPEAKER role.
 - [ ] Revoking moderator authority without a seat restores LISTENER role.
 - [ ] Participant roster displays persisted mute state without exposing account IDs.
+
+- [ ] Ban response returns an opaque moderation `actionId`; unban accepts that ID and never requires a hidden account UUID.
