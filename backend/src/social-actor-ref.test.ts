@@ -18,8 +18,10 @@ test("actor reference round-trips only for its issuing viewer", () => {
 
 test("tampered actor references are rejected", () => {
   const ref = createSocialActorRef(target, viewerA, 1_000);
-  const last = ref.at(-1);
-  const tampered = ref.slice(0, -1) + (last === "A" ? "B" : "A");
+  const segments = ref.split(".");
+  const ciphertext = segments[3]!;
+  segments[3] = (ciphertext[0] === "A" ? "B" : "A") + ciphertext.slice(1);
+  const tampered = segments.join(".");
   assert.equal(readSocialActorRef(tampered, viewerA, 1_001), null);
 });
 
