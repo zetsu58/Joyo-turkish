@@ -648,3 +648,11 @@ Discovery UI follow-up: the profile card now exposes a confirmation step for blo
 - Participant roster now includes the mute state. Two additional pure tests cover moderator revocation with and without a seat.
 
 - Ban/unban API uses an opaque moderation action ID so the client can revoke a ban without receiving or submitting the hidden account UUID.
+
+### Android room moderation UI (2026-12-23)
+- Added Moshi DTOs and Retrofit calls for mute/unmute, kick, timed/permanent ban, unban, moderator grant/revoke and moderation history.
+- Added repository and ViewModel orchestration with server-result handling and remote roster refresh.
+- Participant sheet now displays server mute state, offers host/moderator actions, confirms kick/ban, shows active ban records and allows unban by opaque action ID.
+- Host-only moderator controls are exposed separately from moderator mute/kick/ban controls.
+- Added Android DTO parsing tests for mute-state compatibility, ban response, moderation history and opaque moderator request.
+- Android Gradle tests/build and live API integration are not run yet.
