@@ -598,6 +598,8 @@ fun MainShellScreen(
                         onReportMoment = joyoViewModel::reportMomentPost,
                         onRefreshMoments = joyoViewModel::refreshMoments,
                         onOpenChatWithReference = joyoViewModel::openChatByReference,
+                        onAddFriendByReference = joyoViewModel::sendFriendRequestByReference,
+                        onBlockActorByReference = joyoViewModel::blockActorByReference,
                         publicProfile = publicProfile,
                         publicProfileLoading = publicProfileLoading,
                         onOpenPublicProfile = joyoViewModel::openPublicProfileReference,
