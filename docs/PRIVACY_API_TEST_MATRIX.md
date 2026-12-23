@@ -448,3 +448,9 @@ Execution status: cases 260–266 are authored release checks; not executed on a
 274. Notification permission is never requested before the user sees the explanation and taps the explicit optional action.
 
 Execution status: cases 267–274 are test specifications only; they have not been executed on emulator or physical devices.
+
+
+275. FCM onNewToken uses goAsync and always calls PendingResult.finish(), including registration failure and timeout.
+276. Token-refresh registration is bounded to eight seconds; failure does not crash the messaging service and authenticated startup sync retries on the next app launch.
+
+Execution status: cases 275–276 are test specifications only; no FCM emulator or physical-device test has been run.
