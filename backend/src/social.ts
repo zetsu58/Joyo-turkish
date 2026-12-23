@@ -1,4 +1,5 @@
-import { jwtVerify } from "jose";
+import { SignJWT, jwtVerify } from "jose";
+import { createHmac } from "node:crypto";
 import { z } from "zod";
 import type { FastifyInstance } from "fastify";
 import { config } from "./config.js";
@@ -625,6 +626,54 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     const changed = await prisma.directCallInvite.updateMany({ where: { id: p.data.inviteId, callerId, status: "RINGING" }, data: { status: "CANCELLED", respondedAt: new Date() } });
     if (changed.count !== 1) return reply.code(404).send({ error: "CALL_INVITE_NOT_FOUND" });
     return { cancelled: true };
+  });
+
+
+  app.post("/api/v1/social/call-invites/:inviteId/media-token", { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } }, async (req, reply) => {
+    const userId = await requireVerifiedUser(req, reply); if (!userId) return;
+    if (!config.LIVEKIT_URL || !config.LIVEKIT_API_KEY || !config.LIVEKIT_API_SECRET) return reply.code(503).send({ error: "VOICE_MEDIA_NOT_CONFIGURED" });
+    const p = z.object({ inviteId: z.string().uuid() }).safeParse(req.params);
+    if (!p.success) return reply.code(400).send({ error: "INVALID_INPUT" });
+    const invite = await prisma.directCallInvite.findFirst({
+      where: { id: p.data.inviteId, status: "ACCEPTED", OR: [{ callerId: userId }, { calleeId: userId }] },
+      select: { id: true, callerId: true, calleeId: true, expiresAt: true }
+    });
+    if (!invite) return reply.code(404).send({ error: "ACCEPTED_CALL_NOT_FOUND" });
+    if (await hasBlockBetween(invite.callerId, invite.calleeId)) return reply.code(403).send({ error: "USER_BLOCKED" });
+    const [caller, callee] = await Promise.all([
+      prisma.user.findUnique({ where: { id: invite.callerId }, select: { status: true, profile: { select: { username: true, anonymousEverywhere: true } } } }),
+      prisma.user.findUnique({ where: { id: invite.calleeId }, select: { status: true, profile: { select: { username: true, anonymousEverywhere: true } } } })
+    ]);
+    if (!caller || !callee || caller.status !== "ACTIVE" || callee.status !== "ACTIVE") return reply.code(403).send({ error: "CALL_PARTICIPANT_UNAVAILABLE" });
+    const roomName = "joyo_call_" + invite.id.replace(/-/g, "");
+    const hidden = await prisma.profile.findUnique({ where: { userId }, select: { hiddenRoomIdentity: true } });
+    const identity = "call_" + createHmac("sha256", config.JWT_ACCESS_SECRET).update(invite.id + ":" + userId).digest("hex").slice(0, 40);
+    const displayProfile = userId === invite.callerId ? caller.profile : callee.profile;
+    const displayName = displayProfile?.anonymousEverywhere ? "Gizli Kişi" : (displayProfile?.username ?? "JOYO üyesi");
+    const token = await new SignJWT({
+      name: displayName,
+      video: { roomJoin: true, room: roomName, canPublish: true, canSubscribe: true, canPublishData: false, canPublishSources: ["MICROPHONE"] }
+    }).setProtectedHeader({ alg: "HS256" }).setIssuer(config.LIVEKIT_API_KEY).setSubject(identity).setIssuedAt().setExpirationTime("5m").sign(new TextEncoder().encode(config.LIVEKIT_API_SECRET));
+    return { url: config.LIVEKIT_URL, roomName, token, expiresAtMillis: Date.now() + 5 * 60_000, audioOnly: true };
+  });
+
+  app.post("/api/v1/social/call-invites/:inviteId/end", { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } }, async (req, reply) => {
+    const userId = await requireVerifiedUser(req, reply); if (!userId) return;
+    const p = z.object({ inviteId: z.string().uuid() }).safeParse(req.params);
+    if (!p.success) return reply.code(400).send({ error: "INVALID_INPUT" });
+    const invite = await prisma.directCallInvite.findFirst({ where: { id: p.data.inviteId, OR: [{ callerId: userId }, { calleeId: userId }] }, select: { id: true, status: true } });
+    if (!invite) return reply.code(404).send({ error: "CALL_NOT_FOUND" });
+    const changed = await prisma.directCallInvite.updateMany({ where: { id: invite.id, status: "ACCEPTED" }, data: { status: "ENDED", respondedAt: new Date() } });
+    if (changed.count === 1 && config.LIVEKIT_URL && config.LIVEKIT_API_KEY && config.LIVEKIT_API_SECRET) {
+      try {
+        const roomName = "joyo_call_" + invite.id.replace(/-/g, "");
+        const adminToken = await new SignJWT({ video: { room: roomName, roomAdmin: true } }).setProtectedHeader({ alg: "HS256" }).setIssuer(config.LIVEKIT_API_KEY).setSubject("joyo-api").setIssuedAt().setExpirationTime("60s").sign(new TextEncoder().encode(config.LIVEKIT_API_SECRET));
+        const base = config.LIVEKIT_URL.replace(/^wss:/, "https:").replace(/^ws:/, "http:").replace(/\/$/, "");
+        const response = await fetch(base + "/twirp/livekit.RoomService/DeleteRoom", { method: "POST", headers: { Authorization: "Bearer " + adminToken, "Content-Type": "application/json" }, body: JSON.stringify({ room: roomName }) });
+        if (!response.ok && response.status !== 404) req.log.warn({ status: response.status }, "LiveKit direct-call room cleanup failed");
+      } catch (error) { req.log.warn({ err: error }, "LiveKit direct-call room cleanup failed"); }
+    }
+    return { ended: true };
   });
 
 }
