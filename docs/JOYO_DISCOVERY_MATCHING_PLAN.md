@@ -21,11 +21,11 @@ JOYO uses the general social-discovery pattern (profiles, opt-in likes, mutual m
 | POST /api/v1/discover/swipes | Viewer-bound actorRef + LIKE/PASS. Mutual LIKE creates one match. |
 | GET /api/v1/discover/matches | Current active matches, masked and viewer-bound. |
 
-Discovery excludes self, blocked peers in either direction, prior swipes, existing matches, protected profiles, unverified accounts and accounts below 18. It respects hidden age and anonymous display preferences. No precise GPS coordinates or distance are collected or exposed by this API.
+Discovery excludes self, blocked peers in either direction, prior swipes, existing matches, protected profiles, unverified accounts and accounts below 18. It respects hidden age and anonymous display preferences. No precise GPS coordinates or distance are collected or exposed by this API. Avatar is exposed only as the existing avatarAssetId reference; clients must use the authenticated media resolver, never raw object keys.
 
 ## Data model
 
-- UserSwipe: unique (actorId, targetId), action LIKE or PASS, update timestamp and indexes for actor/target lookup.
+- UserSwipe: unique (actorId, targetId), action constrained by the Prisma enum LIKE or PASS, update timestamp and indexes for actor/target lookup.
 - UserMatch: canonical ordered (userAId, userBId) pair, unique constraint and match timestamp.
 - Reciprocal LIKE creation is serialized by a pair-scoped PostgreSQL transaction advisory lock, then upserted on the canonical pair.
 
