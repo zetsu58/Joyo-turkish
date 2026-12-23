@@ -276,7 +276,7 @@ app.post("/api/v1/auth/logout", async (req, reply) => {
 });
 
 
-app.get("/api/v1/profiles/:userId", async (req, reply) => {
+app.get("/api/v1/profiles/:userId", { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } }, async (req, reply) => {
   const viewerId = await authenticatedUser(req, reply);
   if (!viewerId) return;
   const params = z.object({ userId: z.string().uuid() }).safeParse(req.params);
