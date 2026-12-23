@@ -1,0 +1,47 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  decodeCanonicalPubSubData, getCoinProduct, getVipProduct, isValidPlayOrderId,
+  isValidPlayPackageName, isValidPlayPurchaseToken, isValidPubSubMessageId,
+  parseBoundedAdminLimit
+} from "./play-billing-validation.js";
+
+test("resolves an allowlisted coin product", () => assert.equal(getCoinProduct("joyo_coins_100"), 100));
+test("resolves an allowlisted VIP product", () => assert.equal(getVipProduct("joyo_vip_monthly"), "VIP"));
+test("rejects unknown coin product", () => assert.equal(getCoinProduct("unknown"), null));
+test("rejects unknown VIP product", () => assert.equal(getVipProduct("unknown"), null));
+test("rejects constructor as coin product prototype key", () => assert.equal(getCoinProduct("constructor"), null));
+test("rejects toString as coin product prototype key", () => assert.equal(getCoinProduct("toString"), null));
+test("rejects __proto__ as coin product prototype key", () => assert.equal(getCoinProduct("__proto__"), null));
+test("rejects constructor as VIP product prototype key", () => assert.equal(getVipProduct("constructor"), null));
+test("rejects toString as VIP product prototype key", () => assert.equal(getVipProduct("toString"), null));
+test("rejects non-string product identifiers", () => assert.equal(getCoinProduct({}), null));
+test("accepts PubSub message ID", () => assert.equal(isValidPubSubMessageId("1234567890"), true));
+test("accepts PubSub message ID with safe separators", () => assert.equal(isValidPubSubMessageId("message_abc-123"), true));
+test("rejects empty PubSub message ID", () => assert.equal(isValidPubSubMessageId(""), false));
+test("rejects whitespace in PubSub message ID", () => assert.equal(isValidPubSubMessageId("message id"), false));
+test("rejects control characters in PubSub message ID", () => assert.equal(isValidPubSubMessageId("id\nnext"), false));
+test("rejects overlong PubSub message ID", () => assert.equal(isValidPubSubMessageId("a".repeat(257)), false));
+test("decodes canonical base64 payload", () => assert.equal(decodeCanonicalPubSubData(Buffer.from("{\"ok\":true}").toString("base64")), "{\"ok\":true}"));
+test("rejects empty PubSub data", () => assert.equal(decodeCanonicalPubSubData(""), null));
+test("rejects non-base64 PubSub data", () => assert.equal(decodeCanonicalPubSubData("!!!!"), null));
+test("rejects non-canonical base64 padding", () => assert.equal(decodeCanonicalPubSubData("YQ="), null));
+test("rejects oversized PubSub data", () => assert.equal(decodeCanonicalPubSubData("A".repeat(900004)), null));
+test("accepts normal Play package name", () => assert.equal(isValidPlayPackageName("com.joyo.app"), true));
+test("rejects package name without a dot", () => assert.equal(isValidPlayPackageName("joyo"), false));
+test("rejects malformed package name", () => assert.equal(isValidPlayPackageName("com..joyo"), false));
+test("accepts bounded purchase token", () => assert.equal(isValidPlayPurchaseToken("token-abc_123"), true));
+test("rejects empty purchase token", () => assert.equal(isValidPlayPurchaseToken(""), false));
+test("rejects purchase token with newline", () => assert.equal(isValidPlayPurchaseToken("token\nabc"), false));
+test("rejects overlong purchase token", () => assert.equal(isValidPlayPurchaseToken("a".repeat(4097)), false));
+test("accepts Google Play order ID", () => assert.equal(isValidPlayOrderId("GPA.1234-5678-9012"), true));
+test("rejects order ID with spaces", () => assert.equal(isValidPlayOrderId("GPA 1234"), false));
+test("rejects overlong order ID", () => assert.equal(isValidPlayOrderId("A".repeat(129)), false));
+test("uses default admin list limit", () => assert.equal(parseBoundedAdminLimit(undefined), 50));
+test("accepts admin list limit 1", () => assert.equal(parseBoundedAdminLimit("1"), 1));
+test("accepts admin list limit 100", () => assert.equal(parseBoundedAdminLimit("100"), 100));
+test("rejects admin list limit 0", () => assert.equal(parseBoundedAdminLimit("0"), null));
+test("rejects admin list limit above 100", () => assert.equal(parseBoundedAdminLimit("101"), null));
+test("rejects fractional admin list limit", () => assert.equal(parseBoundedAdminLimit("1.5"), null));
+test("rejects signed admin list limit", () => assert.equal(parseBoundedAdminLimit("-1"), null));
+test("rejects non-string admin list limit", () => assert.equal(parseBoundedAdminLimit(10), null));
