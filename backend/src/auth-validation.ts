@@ -27,3 +27,8 @@ export function shouldIncrementVerificationAttempt(state: VerificationState, now
     && state.attempts < 5
     && state.expiresAt.getTime() > now.getTime();
 }
+
+export function canLinkGoogleIdentity(existingSubject: unknown, incomingSubject: unknown): boolean {
+  if (typeof incomingSubject !== "string" || incomingSubject.length < 1 || incomingSubject.length > 255) return false;
+  return existingSubject === null || existingSubject === undefined || existingSubject === "" || existingSubject === incomingSubject;
+}
