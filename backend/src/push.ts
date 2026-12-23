@@ -18,6 +18,19 @@ export function buildCallInviteMessage(token: string, inviteId: string) {
   return { message: { token, data: { type: "DIRECT_CALL_INVITE", inviteId }, android: { priority: "HIGH", ttl: "45s" } } };
 }
 
+export function isUnregisteredFcmTokenResponse(status: number, body: string): boolean {
+  if (status < 400) return false;
+  try {
+    const parsed = JSON.parse(body) as {
+      error?: { status?: string; details?: Array<{ errorCode?: string }> };
+    };
+    return parsed.error?.status === "NOT_FOUND" &&
+      parsed.error.details?.some(detail => detail.errorCode === "UNREGISTERED") === true;
+  } catch {
+    return false;
+  }
+}
+
 export function hashPushToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
@@ -60,22 +73,26 @@ export async function sendCallInvitePush(userId: string, inviteId: string): Prom
   const accessToken = typeof access === "string" ? access : access.token;
   if (!accessToken) throw new Error("FCM_ACCESS_TOKEN_UNAVAILABLE");
 
-  await Promise.all(devices.map(async device => {
+  const outcomes = await Promise.allSettled(devices.map(async device => {
     const token = decryptPushToken(device.encryptedToken);
     const response = await fetch(
       `https://fcm.googleapis.com/v1/projects/${encodeURIComponent(config.FIREBASE_PROJECT_ID!)}/messages:send`,
       {
         method: "POST",
         headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
-        body: JSON.stringify(buildCallInviteMessage(token, inviteId))
+        body: JSON.stringify(buildCallInviteMessage(token, inviteId)),
+        signal: AbortSignal.timeout(8_000)
       }
     );
     if (response.ok) return;
     const body = await response.text();
-    if (response.status === 404 || body.includes("UNREGISTERED")) {
+    if (isUnregisteredFcmTokenResponse(response.status, body)) {
       await prisma.pushDeviceToken.deleteMany({ where: { id: device.id } });
       return;
     }
+    // Do not include FCM response bodies: they may contain provider diagnostics.
     throw new Error(`FCM_SEND_FAILED_${response.status}`);
   }));
+  const failed = outcomes.filter(result => result.status === "rejected").length;
+  if (failed > 0) throw new Error(`FCM_SEND_FAILED_FOR_${failed}_DEVICE(S)`);
 }
