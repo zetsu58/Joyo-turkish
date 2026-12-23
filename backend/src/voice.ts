@@ -6,7 +6,7 @@ import type { FastifyInstance } from "fastify";
 import { config } from "./config.js";
 import { prisma } from "./db.js";
 import { splitMicSessionByUtcWeek } from "./publisher-quota.js";
-import { canMemberPublishAudio, canModerateTarget, canPublishRoomAudio, roomSeatDemotionPatch, roomSeatPromotionPatch, toRoomRosterRole, toRoomTokenRole } from "./voice-permissions.js";
+import { canMemberPublishAudio, canModerateTarget, roomSeatDemotionPatch, roomSeatPromotionPatch, toRoomRosterRole, toRoomTokenRole } from "./voice-permissions.js";
 
 const accessKey = new TextEncoder().encode(config.JWT_ACCESS_SECRET);
 const roomCapacities = [8, 10, 12, 14, 16, 17, 20, 24, 30, 48] as const;
@@ -730,17 +730,20 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
     if (changed.count !== 1) return reply.code(409).send({ error: "ROOM_MEMBER_STATE_CHANGED" });
     try {
       await syncLiveKitPublishPermission(room.id, target.userId, canMemberPublishAudio(target.role, target.seatIndex, body.data.muted));
+      await prisma.voiceRoomModerationAction.create({
+        data: { roomId: room.id, actorUserId: actorId, targetUserId: target.userId, action: body.data.muted ? "MUTE" : "UNMUTE", reason: body.data.reason }
+      });
     } catch (error) {
       await prisma.voiceRoomMember.updateMany({
         where: { id: target.id, isMuted: body.data.muted },
         data: { isMuted: target.isMuted }
       });
-      req.log.error({ err: error, roomId: room.id, targetUserId: target.userId }, "LiveKit mute sync failed");
+      await syncLiveKitPublishPermission(room.id, target.userId, canMemberPublishAudio(target.role, target.seatIndex, target.isMuted)).catch(rollbackError => {
+        req.log.error({ err: rollbackError, roomId: room.id, targetUserId: target.userId }, "LiveKit mute compensation failed");
+      });
+      req.log.error({ err: error, roomId: room.id, targetUserId: target.userId }, "Room mute state or audit write failed");
       return reply.code(503).send({ error: "VOICE_PERMISSION_SYNC_FAILED" });
     }
-    await prisma.voiceRoomModerationAction.create({
-      data: { roomId: room.id, actorUserId: actorId, targetUserId: target.userId, action: body.data.muted ? "MUTE" : "UNMUTE", reason: body.data.reason }
-    });
     return { accepted: true, muted: body.data.muted, participantKey: roomParticipantKey(room.id, target.userId) };
   });
 
