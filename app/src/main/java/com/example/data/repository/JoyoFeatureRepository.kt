@@ -1268,7 +1268,7 @@ class JoyoFeatureRepository(
                     id = outcome.transactionId,
                     userId = userId,
                     type = if (outcome.vipStatus != null) "PLAY_VIP_PURCHASE" else "COIN_PACK_RECHARGE",
-                    amount = (updatedCoins - current.coinBalance),
+                    amount = (updatedCoins - current.coinBalance).coerceAtLeast(0L),
                     description = "Google Play doğrulamalı satın alma ($productId)",
                     status = TransactionStatus.COMPLETED.name,
                     referenceCode = orderId ?: outcome.transactionId.take(10).uppercase(),
