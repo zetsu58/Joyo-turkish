@@ -29,6 +29,13 @@ This guide configures the existing JOYO Android push scaffold. It does not enabl
 17. Test foreground, background and terminated-app delivery; notification permission denial; token refresh; stale-token cleanup; notification tap; expired/cancelled invitations; and explicit accept/decline through the authenticated inbox.
 18. Confirm the push payload remains generic and never contains caller name, account ID, phone, message content or LiveKit credentials.
 
+## Android notification permission UX
+
+- Android 13+ requires the runtime `POST_NOTIFICATIONS` grant; declaring it in the manifest is not sufficient.
+- The onboarding permissions screen now presents a separate optional action for call notifications. It does not couple notification consent to microphone access or block onboarding when declined.
+- Android 12 and lower do not show the runtime notification prompt because the OS does not require this permission.
+- If the user declines, foreground authenticated inbox polling remains available. The app should provide a later route to Android app notification settings before production release.
+
 ## Current source-level state
 
 - Gradle application ID is `com.aistudio.karsima.mxtqzp`; Google Services plugin is configured with missing-config strategy `WARN`.
