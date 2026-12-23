@@ -2178,7 +2178,8 @@ class JoyoViewModel(
                             email = "",
                             username = peer.username?.takeIf { it.isNotBlank() } ?: peer.userId.take(8),
                             city = peer.city,
-                            country = peer.country
+                            country = peer.country,
+                            actorRef = peer.actorRef
                         )
                     }
                 }
@@ -2190,16 +2191,15 @@ class JoyoViewModel(
 
     fun unblockUser(targetId: String) {
         viewModelScope.launch {
-            repository.unblockUser(currentUserId, targetId)
-                .onSuccess {
-                    refreshBlockedUsers()
-                    _uiState.update {
-                        it.copy(bannerMessage = "Engel kaldırıldı.", bannerIsError = false)
-                    }
-                }
-                .onFailure { err ->
-                    _uiState.update { it.copy(bannerMessage = err.message ?: "Engel kaldırılamadı.", bannerIsError = true) }
-                }
+            val target = _blockedUsers.value.firstOrNull { it.actorRef == targetId || it.id == targetId }
+            val result = target?.actorRef?.let(repository::unblockActorByRef)
+                ?: repository.unblockUser(currentUserId, targetId)
+            result.onSuccess {
+                refreshBlockedUsers()
+                _uiState.update { it.copy(bannerMessage = "Engel kaldırıldı.", bannerIsError = false) }
+            }.onFailure { err ->
+                _uiState.update { it.copy(bannerMessage = err.message ?: "Engel kaldırılamadı.", bannerIsError = true) }
+            }
         }
     }
 
