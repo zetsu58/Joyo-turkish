@@ -3,7 +3,7 @@ import test from "node:test";
 import {
   decodeCanonicalPubSubData, getCoinProduct, getVipProduct, isValidPlayOrderId,
   isValidPlayPackageName, isValidPlayPurchaseToken, isValidPubSubMessageId,
-  parseAllowedStatus, parseBoundedAdminLimit
+  parseAllowedStatus, parseBoundedAdminLimit, getPlayObfuscatedAccountId
 } from "./play-billing-validation.js";
 
 test("resolves an allowlisted coin product", () => assert.equal(getCoinProduct("joyo_coins_100"), 100));
@@ -55,3 +55,31 @@ test("uses fallback for missing status filter", () => assert.equal(parseAllowedS
 test("accepts an allowlisted status filter", () => assert.equal(parseAllowedStatus("PAID", ["PENDING", "PAID"] as const, "PENDING"), "PAID"));
 test("rejects unknown status filter", () => assert.equal(parseAllowedStatus("FAILED", ["PENDING", "PAID"] as const, "PENDING"), null));
 test("rejects non-string status filter", () => assert.equal(parseAllowedStatus(1, ["PENDING", "PAID"] as const, "PENDING"), null));
+
+const playUserA = "123e4567-e89b-12d3-a456-426614174000";
+const playUserB = "123e4567-e89b-12d3-a456-426614174001";
+
+test("creates a stable obfuscated Play account reference", () => {
+  assert.equal(getPlayObfuscatedAccountId(playUserA), getPlayObfuscatedAccountId(playUserA));
+});
+test("creates different Play account references for different users", () => {
+  assert.notEqual(getPlayObfuscatedAccountId(playUserA), getPlayObfuscatedAccountId(playUserB));
+});
+test("returns a 64-character SHA-256 hex account reference", () => {
+  assert.match(getPlayObfuscatedAccountId(playUserA) ?? "", /^[0-9a-f]{64}$/);
+});
+test("normalizes UUID casing before Play account hashing", () => {
+  assert.equal(getPlayObfuscatedAccountId(playUserA), getPlayObfuscatedAccountId(playUserA.toUpperCase()));
+});
+test("rejects malformed account identifiers for Play binding", () => {
+  assert.equal(getPlayObfuscatedAccountId("not-a-uuid"), null);
+});
+test("rejects empty account identifiers for Play binding", () => {
+  assert.equal(getPlayObfuscatedAccountId(""), null);
+});
+test("rejects null account identifiers for Play binding", () => {
+  assert.equal(getPlayObfuscatedAccountId(null), null);
+});
+test("rejects non-string account identifiers for Play binding", () => {
+  assert.equal(getPlayObfuscatedAccountId(123), null);
+});
