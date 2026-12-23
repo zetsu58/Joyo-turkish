@@ -551,3 +551,11 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 - Regression scenarios 293–300 were authored, not executed.
 
 - Added a dedicated `test:fcm-config` command for optional/partial secret sets, key length/encoding and service-account project matching. It has not been executed.
+
+### Runtime health and shutdown hardening (2026-12-23)
+
+- Added dependency-free `/health/live` and dependency-aware `/health/ready`; the existing `/health` remains a readiness alias.
+- Readiness now checks PostgreSQL and configured Redis, uses HTTP 503 for unavailable dependencies, and sets Cache-Control: no-store.
+- SIGTERM/SIGINT now trigger idempotent Fastify shutdown. Retention timer cleanup and Redis/Prisma disconnects are lifecycle-managed.
+- Account retention begins after the HTTP listener is available and uses a PostgreSQL transaction advisory lock to avoid simultaneous cleanup by multiple replicas.
+- Added `test:health` and cases 307–317. They are authored but not executed.
