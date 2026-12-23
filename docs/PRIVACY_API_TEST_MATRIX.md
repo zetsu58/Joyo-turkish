@@ -392,3 +392,11 @@ Execution status: cases 220–229 are authored specifications only. No build, un
 240. FCM 404/UNREGISTERED responses remove stale device-token records; transient delivery failures do not roll back invitation creation.
 
 Execution status: cases 231–240 are specifications only. Firebase project credentials, encryption key, Android Firebase Messaging client integration, Prisma client generation/migration, backend build and real-device delivery tests are still outstanding.
+
+241. Caller cancellation after invitation expiry transitions an overdue RINGING invitation to EXPIRED rather than CANCELLED.
+242. A callee's incoming invitation inbox excludes callers blocked in either direction.
+243. Accepting a ringing invitation rechecks the accepted-friendship edge inside the same transaction as the state transition.
+244. A block detected during response atomically cancels the still-ringing invitation and denies acceptance.
+245. A simultaneous accept/decline/cancel race produces at most one successful terminal transition and never issues media credentials from a non-ACCEPTED state.
+
+Execution status: cases 241–245 are specifications only; no database concurrency test or API integration test has been run.
