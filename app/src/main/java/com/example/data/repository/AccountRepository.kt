@@ -27,6 +27,8 @@ import java.io.File
 import java.security.SecureRandom
 import java.util.UUID
 
+class GoogleRegistrationDetailsRequiredException : IllegalStateException("Google ile ilk kayıtta doğum tarihi ve KVKK onayı gereklidir.")
+
 class AuthRateLimitException(val retryAfterSeconds: Long) :
     IllegalStateException("Çok fazla deneme yaptınız. Lütfen $retryAfterSeconds saniye bekleyin.")
 
@@ -416,7 +418,7 @@ open class LocalAccountRepository(
             updated
         } else {
             val birth = birthDateIso
-                ?: throw IllegalArgumentException("İlk Google girişinde 18 yaş doğrulaması için doğum tarihi gereklidir.")
+                ?: throw GoogleRegistrationDetailsRequiredException()
             when (val ageCheck = AccountValidators.validateBirthDateAndAge(birth)) {
                 is ValidationResult.Invalid -> throw IllegalArgumentException(ageCheck.message)
                 ValidationResult.Valid -> Unit
