@@ -707,3 +707,10 @@ Discovery UI follow-up: the profile card now exposes a confirmation step for blo
 - Email inputs are normalized consistently to lowercase and trimmed in authentication lookup paths. Verification codes are constrained to six ASCII digits.
 - Password reset revokes every active refresh session in the same transaction as password update and code consumption.
 - Added pure auth validation regression tests and `test:auth-validation` / `test:auth` scripts. Tests and TypeScript build have not been run in this environment; database-level race behavior still requires disposable PostgreSQL integration tests.
+
+
+## Additional authentication safeguards (2026-12-23)
+
+- Google sign-in is rate-limited to 10 requests per 15 minutes; refresh and logout are limited to 30 per minute; email verification is limited to 8 per 15 minutes. Existing registration, login, resend and password-reset limits remain in place.
+- Password reset confirmation is restricted to ACTIVE accounts. Authentication email lookups use the same trim/lowercase normalization across registration, password login, Google account matching/creation, verification and reset flows.
+- These route-level limits are backed by the configured Fastify rate-limit store. In production without Redis, limits are process-local and cannot be relied on across multiple replicas; configure Redis before horizontal scaling.
