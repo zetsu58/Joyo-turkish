@@ -32,7 +32,7 @@ test("direct-call FCM payload has bounded high-priority delivery", () => {
   const payload = buildCallInviteMessage("fcm-token-test", "invite-123");
   assert.equal(payload.message.android.priority, "HIGH");
   assert.equal(payload.message.android.ttl, "45s");
-  assert.equal(payload.message.android.collapseKey, "joyo_direct_call_invites");
+  assert.equal("collapseKey" in payload.message.android, false);
 });
 test("direct-call FCM payload excludes caller identity and media credentials", () => {
   const serialized = JSON.stringify(buildCallInviteMessage("fcm-token-test", "invite-123"));
