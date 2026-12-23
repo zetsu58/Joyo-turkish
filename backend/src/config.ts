@@ -14,7 +14,10 @@ const schema = z.object({
   REDIS_URL: z.preprocess(value => value === "" ? undefined : value, z.string().url().optional()),
   LIVEKIT_URL: z.preprocess(value => value === "" ? undefined : value, z.string().url().optional()),
   LIVEKIT_API_KEY: z.preprocess(value => value === "" ? undefined : value, z.string().min(1).optional()),
-  LIVEKIT_API_SECRET: z.preprocess(value => value === "" ? undefined : value, z.string().min(32).optional())
+  LIVEKIT_API_SECRET: z.preprocess(value => value === "" ? undefined : value, z.string().min(32).optional()),
+  FIREBASE_PROJECT_ID: z.preprocess(value => value === "" ? undefined : value, z.string().min(1).optional()),
+  FIREBASE_SERVICE_ACCOUNT_JSON: z.preprocess(value => value === "" ? undefined : value, z.string().min(2).optional()),
+  FCM_TOKEN_ENCRYPTION_KEY: z.preprocess(value => value === "" ? undefined : value, z.string().optional())
 });
 const result = schema.safeParse(process.env);
 if (!result.success) throw new Error("Invalid environment configuration: " + result.error.issues.map(i => i.path.join(".")).join(", "));
