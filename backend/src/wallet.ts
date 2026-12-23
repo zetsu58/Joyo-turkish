@@ -3,6 +3,7 @@ import { GoogleAuth, OAuth2Client } from "google-auth-library";
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "./db.js";
+import { getRoomGiftDefinition, isValidGiftIdempotencyKey, roomGiftRequestSchema, roomIdSchema } from "./room-gifts.js";
 
 type AuthUser = (req: FastifyRequest, reply: FastifyReply, allowUnverified?: boolean) => Promise<string | null>;
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -115,29 +116,20 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
 
   // Server-authoritative room gift settlement. Prices and diamond rewards are
   // fixed here; client-supplied amounts are never accepted.
-  const roomGiftCatalog: Record<string, { coinCost: bigint; diamondReward: bigint; minVip: boolean }> = {
-    COFFEE: { coinCost: 15n, diamondReward: 12n, minVip: false },
-    MICROPHONE: { coinCost: 40n, diamondReward: 32n, minVip: false },
-    SPARK: { coinCost: 60n, diamondReward: 48n, minVip: false },
-    CROWN: { coinCost: 150n, diamondReward: 120n, minVip: false },
-    GALAXY_JET: { coinCost: 350n, diamondReward: 280n, minVip: true },
-    DIAMOND_HEART: { coinCost: 500n, diamondReward: 400n, minVip: false }
-  };
-
   app.post("/api/v1/rooms/:roomId/gifts", { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } }, async (req, reply) => {
     const senderId = await authenticate(req, reply); if (!senderId) return;
     const params = req.params as { roomId?: string };
-    const body = req.body as { recipientId?: string; giftType?: string };
-    const roomId = typeof params.roomId === "string" ? params.roomId : "";
-    const recipientId = typeof body?.recipientId === "string" ? body.recipientId : "";
-    const giftType = typeof body?.giftType === "string" ? body.giftType : "";
+    const parsedRoomId = roomIdSchema.safeParse(params.roomId);
+    const parsedBody = roomGiftRequestSchema.safeParse(req.body);
     const idempotencyKey = req.headers["x-idempotency-key"];
-    if (!/^[0-9a-f-]{36}$/i.test(roomId) || !/^[0-9a-f-]{36}$/i.test(recipientId) ||
-        recipientId === senderId || typeof idempotencyKey !== "string" ||
-        idempotencyKey.length < 8 || idempotencyKey.length > 128 || !roomGiftCatalog[giftType]) {
+    if (!parsedRoomId.success || !parsedBody.success || !isValidGiftIdempotencyKey(idempotencyKey)) {
       return reply.code(400).send({ error: "INVALID_GIFT_INPUT" });
     }
-    const gift = roomGiftCatalog[giftType];
+    const roomId = parsedRoomId.data;
+    const { recipientId, giftType } = parsedBody.data;
+    if (recipientId === senderId) return reply.code(400).send({ error: "SELF_GIFT_NOT_ALLOWED" });
+    const gift = getRoomGiftDefinition(giftType);
+    if (!gift) return reply.code(400).send({ error: "UNKNOWN_GIFT_TYPE" });
     try {
       const result = await prisma.$transaction(async (tx) => {
         const prior = await tx.roomGift.findUnique({ where: { idempotencyKey } });
