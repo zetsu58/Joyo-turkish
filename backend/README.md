@@ -183,3 +183,8 @@ Friend-list hardening (2026-12-23): accepted-friend and incoming-request project
 ### Direct-call invitation phase 1
 
 Backend schema and authenticated APIs now define short-lived direct AUDIO invitations with accepted-friendship enforcement, block checks, 45-second expiry, duplicate-ringing protection, callee-only accept/decline, caller-only cancel, rate limits and masked caller names. Android Retrofit DTOs and repository methods are included. This is invitation signaling only: acceptance does not create a LiveKit 1:1 room or issue media credentials. Prisma migration/client generation, builds and tests remain outstanding.
+
+
+### Direct-call LiveKit media authorization phase 2
+
+Accepted direct-call invitations now have a dedicated media-token endpoint. It issues five-minute, invite-scoped LiveKit tokens to either participant only, uses an opaque HMAC identity and deterministic private room name, masks anonymous display names and restricts publication to microphone sources. Either participant can end the call; backend state transitions to ENDED and LiveKit room deletion is attempted. Android API/repository transport is added, but UI SDK connection wiring, Prisma migration/client generation, builds and two-device tests remain outstanding.
