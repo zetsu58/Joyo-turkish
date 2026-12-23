@@ -1974,7 +1974,10 @@ class JoyoViewModel(
     fun reportActorByReference(actorRef: String, reason: ReportReason, details: String) {
         viewModelScope.launch {
             repository.reportActorByRef(actorRef, reason, details)
-                .onSuccess { _uiState.update { it.copy(bannerMessage = "Kullanıcı şikayetin alındı.", bannerIsError = false) } }
+                .onSuccess {
+                    refreshMoments()
+                    _uiState.update { it.copy(bannerMessage = "Kullanıcı şikayetin alındı ve engellendi.", bannerIsError = false) }
+                }
                 .onFailure { error -> _uiState.update { it.copy(bannerMessage = error.message ?: "Şikayet gönderilemedi.", bannerIsError = true) } }
         }
     }
