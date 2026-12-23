@@ -110,7 +110,9 @@ data class ActorFriendDto(
     val userId: String,
     val actorRef: String,
     val username: String?,
-    val status: String
+    val status: String,
+    val city: String = "",
+    val country: String = "TR"
 )
 
 @JsonClass(generateAdapter = true)
@@ -121,7 +123,9 @@ data class ActorFriendRequestDto(
     val userId: String,
     val actorRef: String,
     val username: String?,
-    val createdAt: String
+    val createdAt: String,
+    val city: String = "",
+    val country: String = "TR"
 )
 
 @JsonClass(generateAdapter = true)
