@@ -173,6 +173,22 @@ class JoyoFeatureRepository(
         response.body() ?: throw IllegalStateException("Mesaj sunucusu boş yanıt döndürdü.")
     }
 
+    suspend fun fetchActorFriends(): Result<List<com.example.data.remote.ActorFriendDto>> = runCatching {
+        val api = apiService ?: throw IllegalStateException("Arkadaş listesi için sunucu bağlantısı gerekli.")
+        val token = actorActionToken()
+        val response = api.fetchActorFriends("Bearer " + token)
+        if (!response.isSuccessful) throw IllegalStateException("Arkadaş listesi alınamadı (HTTP ${response.code()}).")
+        response.body()?.friends ?: throw IllegalStateException("Arkadaş listesi boş yanıt döndürdü.")
+    }
+
+    suspend fun fetchActorFriendRequests(): Result<List<com.example.data.remote.ActorFriendRequestDto>> = runCatching {
+        val api = apiService ?: throw IllegalStateException("Arkadaşlık istekleri için sunucu bağlantısı gerekli.")
+        val token = actorActionToken()
+        val response = api.fetchActorFriendRequests("Bearer " + token)
+        if (!response.isSuccessful) throw IllegalStateException("Arkadaşlık istekleri alınamadı (HTTP ${response.code()}).")
+        response.body()?.requests ?: throw IllegalStateException("Arkadaşlık istekleri boş yanıt döndürdü.")
+    }
+
     suspend fun fetchBlockedUsers(userId: String): Result<List<BlockedPeerDto>> = runCatching {
         if (apiService == null) {
             return@runCatching featureDao.observeBlockedUsers(userId).first().map { user ->
