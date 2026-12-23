@@ -101,3 +101,25 @@ Endpoint: `GET /api/v1/profiles/:userId`
 51. Closing the profile preview cancels the pending request and clears the displayed profile.
 52. The preview uses only `PublicProfileSummaryCard` and server-returned allowlisted fields.
 53. The profile preview has an explicit close action and supports system back/dismiss behavior.
+
+
+## Encrypted social actor-reference regression cases
+
+54. Moments feed issues an encrypted actorRef bound to the authenticated viewer and the post author.
+55. Moment creation response also includes an actorRef bound to the creator and requesting viewer.
+56. Comment list issues a viewer-bound actorRef for each comment author.
+57. Comment creation response includes a viewer-bound actorRef for its author.
+58. Actor reference payload is not readable as a clear-text UUID.
+59. A malformed, truncated, tampered or unsupported-version actorRef is rejected.
+60. An actorRef issued to viewer A is rejected when presented by viewer B.
+61. An expired actorRef is rejected and the client is instructed to refresh the feed/comments.
+62. An actorRef cannot be used for a different purpose or route family.
+63. Actor profile route rechecks active account status, block state and protected-profile access.
+64. Owner can still view their own protected profile through their own actorRef.
+65. Actor message GET rechecks block state and returns direction/body/timestamps without senderId or recipientId.
+66. Actor message POST rejects empty/oversized bodies, blocked peers, inactive peers and self-targeting.
+67. Actor message POST response contains no senderId or recipientId.
+68. Actor profile and message endpoints apply private no-store cache headers and rate limits.
+69. Existing UUID-based profile and messaging endpoints remain backward-compatible during the staged migration.
+70. Legacy UUIDs are not removed from Moments/comment DTOs until Android persistence and all consumer paths have migrated.
+71. Secret rotation invalidates actor references; verify expected 404 behavior and client feed refresh.
