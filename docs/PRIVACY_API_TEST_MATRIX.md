@@ -1,0 +1,55 @@
+# JOYO privacy API integration test matrix
+
+Status: test cases authored; none of these tests are claimed as executed.
+
+## Public profile endpoint
+
+Endpoint: `GET /api/v1/profiles/:userId`
+
+1. Missing bearer token returns 401.
+2. Expired or revoked session returns 401/403 according to the auth guard.
+3. Unverified account cannot read a public profile.
+4. Malformed UUID returns 400.
+5. Deleted, frozen or missing account returns 404.
+6. Missing profile row returns 404.
+7. Public profile returns display name, city, country, bio and avatar asset reference.
+8. `anonymousEverywhere=true` returns `Gizli Kişi` rather than username.
+9. Public response does not include account UUID, email or birth date.
+10. `hideAge=true` returns `age: null`.
+11. `hideAge=false` returns age calculated from birth date and current UTC date.
+12. Birthday boundary is calculated correctly before and on the birthday.
+13. `protectProfile=true` blocks a different authenticated viewer with 403.
+14. Profile owner can read their own protected profile.
+15. `hideCharmLevel=true` returns `charmLevelVisible=false`.
+16. `hidePublisherBadge=true` returns `publisherBadgeVisible=false`.
+17. Repeated profile reads are rate-limited after 60 requests/minute.
+18. Response includes `Cache-Control: private, no-store`.
+
+## Privacy settings endpoint
+
+19. GET returns only the authenticated account's 11 preference fields.
+20. GET and PATCH include `Cache-Control: private, no-store` and `Vary: Authorization`.
+21. PATCH rejects unknown keys.
+22. PATCH rejects an empty object.
+23. PATCH rejects non-boolean values.
+24. PATCH changes only supplied fields and preserves all other preferences.
+25. Unauthenticated requests cannot read or modify another account's settings.
+
+## Cross-surface regression tests still required
+
+26. Anonymous Moments and comments must not expose raw user IDs in public payloads; current DTOs still need a backward-compatible opaque action reference design.
+27. Leaderboard anonymization must be tested once a leaderboard API exists.
+28. Invisible room entry must be tested once room-presence announcement events exist.
+29. Winner notification suppression must be tested once winner notification producers exist.
+30. Greeting opt-out must be tested once the greeting action exists.
+31. Message cloud-sync semantics must be approved before enforcing retrieval suppression; it must not silently delete server messages.
+32. Profile view-history suppression must cover both event writes and history reads once those flows exist.
+33. Room roster and LiveKit identity anonymity must be tested with host, moderator and listener accounts.
+34. Blocked-user visibility and profile protection must be tested together.
+
+## Scope notes
+
+- The public profile endpoint currently blocks every non-owner when `protectProfile=true`; friend exceptions are not implemented.
+- The endpoint returns visibility booleans for charm and publisher badge rather than actual progression/agency values. It does not invent missing data.
+- Android has a Retrofit DTO and GET contract, but no public profile UI is wired to it yet.
+- This matrix is a test specification, not a passing test report.
