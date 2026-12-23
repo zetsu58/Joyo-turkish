@@ -47,3 +47,8 @@ export function canModerateTarget(input: {
   if (input.actorId === input.hostId) return true;
   return input.actorRole === "MODERATOR" && input.targetRole !== "MODERATOR";
 }
+
+/** Moderator revocation preserves the current microphone-seat entitlement. */
+export function roleAfterModeratorRevocation(seatIndex: number | null): "SPEAKER" | "LISTENER" {
+  return seatIndex !== null ? "SPEAKER" : "LISTENER";
+}
