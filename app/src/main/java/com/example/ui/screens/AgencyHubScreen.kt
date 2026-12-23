@@ -84,7 +84,7 @@ private enum class AgencyTab(val label: String) {
     CREATE("Ajans Kur"),
     DASHBOARD("Yayıncı & Kazanç"),
     WEEKLY_BONUS("Haftalık Bonus"),
-    FINANCIAL_REPORTS("Komisyon & Kasa")
+    FINANCIAL_REPORTS("Komisyon & Kasa"),\n    PUBLISHER_QUOTA("Yayıncı Kotası")
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -744,6 +744,101 @@ fun AgencyHubScreen(
                             }
                         }
                     }
+                    AgencyTab.PUBLISHER_QUOTA -> {
+                        item {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text("Haftalık yayıncı kotası", style = MaterialTheme.typography.titleMedium)
+                                    Text("Elmas kazancı ve mikrofon süresi birlikte değerlendirilir.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                IconButton(onClick = onRefreshPublisherQuota, enabled = !publisherQuotaLoading) {
+                                    Icon(Icons.Outlined.Refresh, contentDescription = "Kotayı yenile")
+                                }
+                            }
+                        }
+                        if (publisherQuotaLoading) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+                        if (publisherQuotaError != null) item { KarsimaMessageBanner(message = publisherQuotaError, isError = true) }
+                        if (publisherQuota == null) {
+                            item {
+                                KarsimaInfoCallout(
+                                    title = "Kota bilgisi bekleniyor",
+                                    body = "Sunucudan güncel kota bilgilerini almak için yenile düğmesine dokun."
+                                )
+                            }
+                        } else if (!publisherQuota.isActivePublisher) {
+                            item {
+                                KarsimaInfoCallout(
+                                    title = "Aktif yayıncı üyeliği gerekli",
+                                    body = "Haftalık kota ödülleri yalnızca aktif bir ajansa bağlı yayıncı hesapları içindir."
+                                )
+                            }
+                        } else {
+                            item {
+                                Surface(
+                                    color = MaterialTheme.colorScheme.surface,
+                                    shape = RoundedCornerShape(16.dp),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text("Bu haftanın ilerlemesi", style = MaterialTheme.typography.titleSmall)
+                                        Text("Dönem: ${publisherQuota.weekStartsAt.take(10)} – ${publisherQuota.weekEndsAt.take(10)}", style = MaterialTheme.typography.bodySmall)
+                                        Text("Kazanılan elmas: ${publisherQuota.diamonds}", style = MaterialTheme.typography.bodyMedium)
+                                        Text("Mikrofon süresi: ${publisherQuota.micMinutes} dakika", style = MaterialTheme.typography.bodyMedium)
+                                    }
+                                }
+                            }
+                            items(publisherQuota.plans, key = { it.id }) { plan ->
+                                val diamondTarget = plan.targetDiamonds.toLongOrNull() ?: Long.MAX_VALUE
+                                val diamondCurrent = publisherQuota.diamonds.toLongOrNull() ?: 0L
+                                val diamondProgress = if (diamondTarget <= 0L || diamondTarget == Long.MAX_VALUE) 0f else (diamondCurrent.toFloat() / diamondTarget.toFloat()).coerceIn(0f, 1f)
+                                val micProgress = if (plan.targetMicMinutes <= 0) 1f else (publisherQuota.micMinutes.toFloat() / plan.targetMicMinutes.toFloat()).coerceIn(0f, 1f)
+                                Surface(
+                                    color = MaterialTheme.colorScheme.surface,
+                                    shape = RoundedCornerShape(16.dp),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text(plan.name, style = MaterialTheme.typography.titleSmall)
+                                        Text("Ödül: +${plan.rewardDiamonds} Elmas", style = MaterialTheme.typography.titleMedium, color = KarsimaSuccess)
+                                        Text("Elmas: ${publisherQuota.diamonds} / ${plan.targetDiamonds}", style = MaterialTheme.typography.bodySmall)
+                                        LinearProgressIndicator(progress = { diamondProgress }, modifier = Modifier.fillMaxWidth())
+                                        Text("Mikrofon: ${publisherQuota.micMinutes} / ${plan.targetMicMinutes} dakika", style = MaterialTheme.typography.bodySmall)
+                                        LinearProgressIndicator(progress = { micProgress }, modifier = Modifier.fillMaxWidth())
+                                        when {
+                                            plan.claimed -> Text("Bu haftanın ödülü alındı.", color = KarsimaSuccess, style = MaterialTheme.typography.labelLarge)
+                                            plan.eligible -> KarsimaPrimaryButton(
+                                                text = if (publisherQuotaClaimingPlanId == plan.id) "İşleniyor…" else "Ödülü al",
+                                                leadingIcon = Icons.Outlined.Diamond,
+                                                enabled = publisherQuotaClaimingPlanId == null,
+                                                onClick = { onClaimPublisherQuota(plan.id) },
+                                                testTag = "publisher_quota_claim_${plan.id}"
+                                            )
+                                            else -> Text("Her iki koşul da tamamlandığında ödül açılır.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        publisherQuotaHistory?.claims?.takeIf { it.isNotEmpty() }?.let { history ->
+                            item { Text("Ödül geçmişi", style = MaterialTheme.typography.titleMedium) }
+                            items(history, key = { it.id }) { claim ->
+                                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Column {
+                                        Text(claim.planName, style = MaterialTheme.typography.bodyMedium)
+                                        Text(claim.createdAt.take(10), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    Text("+${claim.rewardDiamonds} Elmas", color = KarsimaSuccess, style = MaterialTheme.typography.labelLarge)
+                                }
+                            }
+                        }
+                    }
+
                     AgencyTab.WEEKLY_BONUS -> {
                         item {
                             Surface(
