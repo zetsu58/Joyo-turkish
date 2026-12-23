@@ -525,3 +525,8 @@ Execution status: cases 301–306 are test specifications; the dedicated config 
 317. Container healthcheck uses the liveness endpoint and does not fail solely because a dependency is temporarily unavailable.
 
 Execution status: cases 307–317 are authored specifications; no backend build, test suite, container build or live dependency test has been executed.
+
+
+318. Liveness and readiness endpoints bypass API rate limiting so infrastructure probes cannot consume user quotas or receive probe-induced 429 responses.
+319. PostgreSQL and Redis readiness probes execute concurrently to avoid serial dependency-check latency.
+320. Shutdown clears the retention timer as soon as signal handling begins, before Fastify drains active requests.
