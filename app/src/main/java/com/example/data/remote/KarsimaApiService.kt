@@ -528,6 +528,12 @@ interface KarsimaApiService {
         @Path("actorRef", encoded = true) actorRef: String
     ): Response<SocialActorActionResponseDto>
 
+    @POST("api/v1/social/actors/{actorRef}/friend-decline")
+    suspend fun declineFriendRequestByActorRef(
+        @Header("Authorization") bearerToken: String,
+        @Path("actorRef", encoded = true) actorRef: String
+    ): Response<SocialActorActionResponseDto>
+
     @POST("api/v1/social/actors/{actorRef}/block")
     suspend fun blockActorByReference(
         @Header("Authorization") bearerToken: String,
