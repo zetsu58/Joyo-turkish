@@ -5,7 +5,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "./db.js";
 import { getRoomGiftDefinition, isValidGiftIdempotencyKey, roomGiftRequestSchema, roomIdSchema } from "./room-gifts.js";
 import { isValidCanonicalUuid, isValidPayoutReference, isValidTurkishIban, isValidWalletIdempotencyKey, isValidWithdrawalAmount, normalizeTurkishIban } from "./wallet-validation.js";
-import { decodeCanonicalPubSubData, getCoinProduct, getVipProduct, isValidPlayOrderId, isValidPlayPackageName, isValidPlayPurchaseToken, isValidPubSubMessageId, parseAllowedStatus, parseBoundedAdminLimit, isPlayAccountBoundToUser } from "./play-billing-validation.js";
+import { decodeCanonicalPubSubData, getCoinProduct, getVipProduct, isValidPlayOrderId, isValidPlayPackageName, isValidPlayPurchaseToken, isValidPubSubMessageId, parseAllowedStatus, parseBoundedAdminLimit, isPlayAccountBoundToUser, isPlaySubscriptionAutoRenewing } from "./play-billing-validation.js";
 
 type AuthUser = (req: FastifyRequest, reply: FastifyReply, allowUnverified?: boolean) => Promise<string | null>;
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -252,7 +252,7 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
             req.log.warn({ err: ackError, productId }, "Play subscription acknowledgement retry failed");
           }
           const vip = effectiveVip(updatedWallet);
-          return { verified: true, transactionId: existing.ledgerEntryId, newCoinBalance: Number(updatedWallet.coinBalance), ...vip };
+          return { verified: true, transactionId: existing.ledgerEntryId, newCoinBalance: Number(updatedWallet.coinBalance), vipAutoRenewing: isPlaySubscriptionAutoRenewing(line), ...vip };
         } catch (refreshError) {
           req.log.error({ err: refreshError, productId }, "Play subscription renewal refresh failed");
           return reply.code(502).send({ error: "PLAY_SUBSCRIPTION_REFRESH_FAILED" });
@@ -269,7 +269,7 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
       }
       const wallet = await prisma.walletAccount.findUnique({ where: { userId } });
       const vip = effectiveVip(wallet);
-      return { verified: true, transactionId: existing.ledgerEntryId, newCoinBalance: wallet ? Number(wallet.coinBalance) : null, ...vip };
+      return { verified: true, transactionId: existing.ledgerEntryId, newCoinBalance: wallet ? Number(wallet.coinBalance) : null, vipAutoRenewing: null, ...vip };
     }
     try {
       let purchase: any;
@@ -291,7 +291,7 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
         if (!line || !expiry || expiry.getTime() <= Date.now() || !String(sub.subscriptionState ?? "").includes("ACTIVE")) {
           return reply.code(409).send({ error: "SUBSCRIPTION_NOT_ACTIVE" });
         }
-        purchase = { orderId: sub.latestOrderId ?? null, expiryTime: expiry.toISOString() };
+        purchase = { orderId: sub.latestOrderId ?? null, expiryTime: expiry.toISOString(), autoRenewing: isPlaySubscriptionAutoRenewing(line) };
       }
       const orderId = typeof purchase.orderId === "string" ? purchase.orderId : null;
       const ledger = await prisma.$transaction(async (tx) => {
@@ -332,7 +332,7 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
       }
       const wallet = await prisma.walletAccount.findUniqueOrThrow({ where: { userId } });
       const vip = effectiveVip(wallet);
-      return { verified: true, transactionId: ledger.id, newCoinBalance: Number(wallet.coinBalance), ...vip };
+      return { verified: true, transactionId: ledger.id, newCoinBalance: Number(wallet.coinBalance), vipAutoRenewing: vipTier ? purchase.autoRenewing === true : null, ...vip };
     } catch (error) {
       const message = error instanceof Error ? error.message : "";
       if (message.includes("PLAY_BILLING_NOT_CONFIGURED")) return reply.code(503).send({ error: "PLAY_BILLING_NOT_CONFIGURED" });
