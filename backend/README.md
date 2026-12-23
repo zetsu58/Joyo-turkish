@@ -131,3 +131,12 @@ This implements direct host gift settlement only. Agency commissions and weekly 
 ## Voice-room block enforcement
 
 Room discovery hides rooms containing users blocked by the requester in either direction. Join and token-refresh requests are rejected when a blocked peer is already a room member. This is an API admission guard; it does not forcibly disconnect participants already connected to LiveKit when a new block is created. The token endpoint respects the profile's hidden-room-identity setting for the participant display name and assigns hidden participants a room-scoped opaque LiveKit identity; the REST roster likewise returns `Gizli Kişi` and opaque participant keys rather than account UUIDs. Room discovery is limited to 60 requests/minute and room closure to 5 requests/minute; join, leave, token, roster and moderation endpoints have their own route limits.
+
+
+## Privacy-aware public profile
+
+- `GET /api/v1/profiles/{userId}` returns a deliberately limited public profile projection for an authenticated, email-verified viewer.
+- The response does not include the target account UUID, email address or birth date. When `anonymousEverywhere` is enabled, `displayName` is `Gizli Kişi`; when `hideAge` is enabled, `age` is null.
+- `protectProfile` currently denies every non-owner with HTTP 403; friend exceptions are not implemented. `hideCharmLevel` and `hidePublisherBadge` are exposed as visibility booleans only; the endpoint does not return progression or agency values.
+- Profile reads are rate-limited to 60/minute and responses use `Cache-Control: private, no-store`. Privacy preference GET/PATCH responses also disable caching and vary on Authorization.
+- Android has the Retrofit response contract, but the profile UI is not yet wired to this endpoint. See `docs/PRIVACY_API_TEST_MATRIX.md`; test cases are authored, not executed.
