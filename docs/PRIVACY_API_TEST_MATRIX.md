@@ -308,3 +308,21 @@ Execution status: cases 172–181 are specifications only; Android compilation, 
 186. Caller can explicitly cancel a pending invitation from the ViewModel.
 
 Execution status: cases 182–186 are specifications only; no Android UI, build or runtime test has been executed.
+
+
+## Incoming-call UI and notification regression cases
+
+187. Main shell refreshes the authenticated incoming-call inbox on a bounded five-second interval while active.
+188. Incoming invitation displays the server-masked caller display name and never a raw account identifier.
+189. User can accept an incoming invitation from the in-app call prompt.
+190. User can decline an incoming invitation and the prompt advances to the next pending invitation.
+191. Incoming call produces a local notification when Android notification permission is available.
+192. Notification denial does not block in-app incoming-call presentation.
+193. Outgoing caller sees a waiting state and can cancel a ringing invitation.
+194. Connected direct call exposes microphone mute/unmute and audio-route controls.
+195. Connected direct call can be ended from the call prompt.
+196. Accepting an invitation removes it from the local pending inbox.
+197. Incoming prompt is suppressed while another direct call is already active.
+198. Call controls remain unavailable before LiveKit connection succeeds.
+
+Execution status: cases 187–198 are authored specifications; Android build, UI instrumentation and real notification/device tests have not been run.
