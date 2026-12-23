@@ -260,3 +260,8 @@ FCM token registration and authenticated-device logout share a PostgreSQL transa
 
 
 Android incoming-call notification lifecycle: once the authenticated in-app incoming-call prompt is visible, the matching OS notification ID is cancelled to avoid a duplicate alert. The prompt and server-authoritative accept/decline flow remain available independently of notification permission. Android compilation and notification behavior still require device verification.
+
+
+## Legacy Express sample adaptation
+
+A review of the separately supplied Express/Socket.IO sample and its feature-by-feature mapping to JOYO's existing Fastify/Prisma/LiveKit architecture is documented in [`docs/LEGACY_EXPRESS_SERVER_ADAPTATION.md`](../docs/LEGACY_EXPRESS_SERVER_ADAPTATION.md). The sample is not a second backend to import; JOYO's existing discovery/matching routes are the target adaptation. Discovery remains disabled for production until migration, Prisma Client generation, build and integration validation are complete.
