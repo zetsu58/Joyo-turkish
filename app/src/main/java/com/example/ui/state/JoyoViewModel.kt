@@ -287,6 +287,7 @@ class JoyoViewModel(
     private var cooldownJob: Job? = null
     private var reconnectJob: Job? = null
     private var remoteRoomRosterJob: Job? = null
+    private var incomingDirectCallRefreshJob: Job? = null
 
     init {
         repository.setPlayPurchaseUpdateHandler { purchases ->
@@ -2230,7 +2231,8 @@ class JoyoViewModel(
     }
 
     fun refreshIncomingDirectCallInvites() {
-        viewModelScope.launch {
+        if (incomingDirectCallRefreshJob?.isActive == true) return
+        incomingDirectCallRefreshJob = viewModelScope.launch {
             repository.fetchIncomingCallInvites().onSuccess { invites ->
                 _uiState.update { it.copy(incomingDirectCallInvites = invites) }
             }.onFailure { error ->
@@ -2260,7 +2262,7 @@ class JoyoViewModel(
     fun acceptIncomingDirectCall(inviteId: String, callerLabel: String) {
         if (_uiState.value.activeDirectCallInviteId != null) return
         viewModelScope.launch {
-            _uiState.update { it.copy(directCallConnecting = true, directCallError = null) }
+            _uiState.update { it.copy(activeDirectCallInviteId = inviteId, directCallPeerLabel = callerLabel, directCallConnecting = true, directCallConnected = false, directCallError = null) }
             repository.respondToActorCallInvite(inviteId, accept = true).fold(
                 onSuccess = {
                     _uiState.update { state -> state.copy(incomingDirectCallInvites = state.incomingDirectCallInvites.filterNot { it.id == inviteId }) }
@@ -2270,7 +2272,7 @@ class JoyoViewModel(
                         stopAudioSessionIfIdle()
                     }
                 },
-                onFailure = { error -> _uiState.update { it.copy(directCallConnecting = false, directCallError = error.message ?: "Çağrı kabul edilemedi.", bannerIsError = true) } }
+                onFailure = { error -> _uiState.update { it.copy(activeDirectCallInviteId = null, directCallPeerLabel = null, directCallConnecting = false, directCallConnected = false, directCallError = error.message ?: "Çağrı kabul edilemedi.", bannerIsError = true) } }
             )
         }
     }
