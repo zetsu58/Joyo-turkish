@@ -643,3 +643,6 @@ Discovery UI follow-up: the profile card now exposes a confirmation step for blo
 - Kick/ban flush active microphone sessions before membership deletion.
 - Moderation responses use room-scoped participant keys; history omits actor and target account IDs.
 - Migration is committed but has not been applied. Backend typecheck, Prisma validation and endpoint tests remain pending.
+
+- Added owner-only moderator grant/revoke endpoint. Revocation preserves the microphone-seat entitlement; role updates are compare-and-set and compensated if LiveKit sync or audit persistence fails.
+- Participant roster now includes the mute state. Two additional pure tests cover moderator revocation with and without a seat.
