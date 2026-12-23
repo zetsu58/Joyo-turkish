@@ -31,6 +31,8 @@ model User {
   voiceRoomMemberships VoiceRoomMember[]
   sentFriendRequests Friendship[] @relation("FriendRequester")
   receivedFriendRequests Friendship[] @relation("FriendRecipient")
+  sentCallInvites DirectCallInvite[] @relation("CallInviteCaller")
+  receivedCallInvites DirectCallInvite[] @relation("CallInviteCallee")
   sentMessages DirectMessage[] @relation("MessageSender")
   receivedMessages DirectMessage[] @relation("MessageRecipient")
   moments MomentPost[]
@@ -705,4 +707,20 @@ model AgencyHierarchyRequest {
   reviewer User? @relation("HierarchyRequestReviewer", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
   @@index([childAgencyId, status, createdAt])
   @@index([parentAgencyId, status, createdAt])
+}
+
+model DirectCallInvite {
+  id String @id @default(uuid()) @db.Uuid
+  callerId String @db.Uuid
+  calleeId String @db.Uuid
+  mode String @default("AUDIO") @db.VarChar(12)
+  status String @default("RINGING") @db.VarChar(16)
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  respondedAt DateTime?
+  caller User @relation("CallInviteCaller", fields: [callerId], references: [id], onDelete: Cascade)
+  callee User @relation("CallInviteCallee", fields: [calleeId], references: [id], onDelete: Cascade)
+  @@index([calleeId, status, createdAt])
+  @@index([callerId, status, createdAt])
+  @@index([expiresAt, status])
 }
