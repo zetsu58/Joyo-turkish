@@ -34,7 +34,7 @@ export function validateIntegrationEnvironment(env: Env): void {
     }
     const value = credentials as Record<string, unknown>;
     if (value.type !== "service_account" || typeof value.client_email !== "string" ||
-        !/^[^\s@]+@[^\s@]+\.[^\s@]+$.test(value.client_email) ||
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.client_email) ||
         typeof value.private_key !== "string" || !value.private_key.includes("BEGIN PRIVATE KEY") ||
         typeof value.project_id !== "string" || !value.project_id.trim()) {
       throw new Error("GOOGLE_PLAY_SERVICE_ACCOUNT_JSON is missing valid service-account fields");
