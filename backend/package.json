@@ -14,7 +14,8 @@
     "db:push": "prisma db push",
     "db:migrate:deploy": "prisma migrate deploy",
     "db:validate": "prisma validate",
-    "test:social-actor-ref": "tsx --test src/social-actor-ref.test.ts"
+    "test:social-actor-ref": "tsx --test src/social-actor-ref.test.ts",
+    "test:push": "tsx --test src/push.test.ts"
   },
   "dependencies": {
     "@fastify/cors": "^10.0.2",
