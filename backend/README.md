@@ -268,3 +268,6 @@ A review of the separately supplied Express/Socket.IO sample and its feature-by-
 
 
 The Android navigation now includes a dedicated Keşfet tab. It uses the server's viewer-bound actorRef for LIKE/PASS, displays the latest mutual matches, and hands a match to the existing actor-reference chat flow. Profile avatars are not yet rendered in this first screen pass; the UI deliberately does not use raw media URLs. Compose tests are authored but no Gradle build or device test is claimed.
+
+
+Discovery UI follow-up: the profile card now exposes a confirmation step for blocking and a reason selector for reports. These actions reuse the existing actor-reference moderation endpoints; after success the ViewModel refreshes discovery and match lists so blocked/reported accounts disappear. Compose tests cover swipe dispatch, empty/error recovery and match-to-chat handoff; moderation dialog behavior still needs device/UI test execution.
