@@ -91,7 +91,7 @@ fun MomentsTab(
     onDeleteMoment: (String) -> Unit,
     onReportMoment: (String, String, String) -> Unit,
     onRefreshMoments: () -> Unit,
-    onOpenChatWithAuthor: (String) -> Unit,
+    onOpenChatWithReference: (String) -> Unit,
     publicProfile: PublicProfileDto?,
     publicProfileLoading: Boolean,
     onOpenPublicProfile: (String) -> Unit,
@@ -193,7 +193,7 @@ fun MomentsTab(
                         onComment = { commentTargetId = post.id; onLoadComments(post.id) },
                         onDelete = { deleteTargetId = post.id },
                         onReport = { reportTargetId = post.id },
-                        onOpenChat = { onOpenChatWithAuthor(post.actorRef ?: post.authorId) },
+                        onOpenChat = { onOpenChatWithReference(post.actorRef ?: post.authorId) },
                         onOpenProfile = { onOpenPublicProfile(post.actorRef ?: post.authorId) },
                         onEnterRoom = { post.activeRoomId?.let(onEnterRoom) }
                     )
