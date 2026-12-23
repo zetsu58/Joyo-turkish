@@ -155,3 +155,22 @@ Endpoint: `GET /api/v1/profiles/:userId`
 91. Android instrumentation tests are executed before release; authoring the test is not considered a pass.
 
 Current execution status: cases 80–91 are specifications only; no Android build or instrumentation run has been performed.
+
+
+## Actor-reference social action migration
+
+92. Friend-request endpoint resolves a valid viewer-bound actorRef and creates/reuses the correct friendship without accepting a raw peer UUID.
+93. A reference issued to viewer A is rejected for viewer B on friend-request, friend-accept, block, unblock and report routes.
+94. Friend-accept only accepts a pending request from the referenced actor to the authenticated viewer.
+95. Block-by-reference creates the viewer→target block and removes either-direction friendship rows atomically.
+96. Unblock-by-reference deletes only the authenticated viewer's block edge.
+97. Report-by-reference validates the reason/details, records the report and creates the reporter's block in one transaction.
+98. Expired, malformed, tampered and self-target actor references are rejected without revealing the target UUID.
+99. Rate limits apply to friend-request, friend-accept, block and report actions.
+100. Friend-list and incoming-request projections include viewer-bound actorRef values for client migration.
+101. Cached Moments without actorRef do not display actor-only friend/block controls.
+102. Android friend/block actions on a fresh Moment use actor-reference Retrofit methods, not legacy UUID endpoints.
+103. Android actor-reference report method is available; a user-facing reason-selection dialog is still required before UI rollout.
+104. All backend action-route integration tests and Android tests must run before release; these cases are specifications only.
+
+Execution status: cases 92–104 have not been executed. No production database changes or deployments were performed.
