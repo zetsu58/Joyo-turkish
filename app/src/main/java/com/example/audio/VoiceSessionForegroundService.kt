@@ -3,7 +3,6 @@ package com.example.audio
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -25,12 +24,6 @@ class VoiceSessionForegroundService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
-            return START_NOT_STICKY
-        }
-
         val title = intent?.getStringExtra(EXTRA_TITLE)?.ifBlank { null } ?: "Joyo Sesli Oturum"
         val subtitle = intent?.getStringExtra(EXTRA_SUBTITLE)?.ifBlank { null } ?: "Sesli sohbet arka planda devam ediyor"
 
@@ -44,13 +37,6 @@ class VoiceSessionForegroundService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val stopIntent = PendingIntent.getService(
-            this,
-            1002,
-            Intent(this, VoiceSessionForegroundService::class.java).apply { action = ACTION_STOP },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(title)
@@ -58,8 +44,9 @@ class VoiceSessionForegroundService : Service() {
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setCategory(NotificationCompat.CATEGORY_CALL)
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setOnlyAlertOnce(true)
             .setContentIntent(openAppIntent)
-            .addAction(0, "Oturumu Kapat", stopIntent)
             .build()
 
         runCatching {
@@ -98,7 +85,6 @@ class VoiceSessionForegroundService : Service() {
     companion object {
         private const val CHANNEL_ID = "joyo_voice_session_channel"
         private const val NOTIFICATION_ID = 4401
-        private const val ACTION_STOP = "com.example.audio.ACTION_STOP_VOICE_SESSION"
         private const val EXTRA_TITLE = "extra_title"
         private const val EXTRA_SUBTITLE = "extra_subtitle"
 
