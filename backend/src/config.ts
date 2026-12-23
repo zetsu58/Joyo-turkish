@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { validateIntegrationEnvironment } from "./integration-config-validation.js";
 const schema = z.object({
   NODE_ENV: z.enum(["development","test","production"]).default("development"),
   PORT: z.coerce.number().int().positive().default(8080),
@@ -53,4 +54,5 @@ export function validateFcmEnvironment(settings: FcmEnvironment): void {
 }
 
 validateFcmEnvironment(result.data);
+validateIntegrationEnvironment(process.env);
 export const config = { ...result.data, origins: result.data.APP_ORIGINS.split(",").map(v => v.trim()).filter(Boolean) };
