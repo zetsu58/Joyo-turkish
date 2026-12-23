@@ -102,3 +102,13 @@ test("host can moderate members but cannot target self", () => {
   assert.equal(canModerateTarget(base), true);
   assert.equal(canModerateTarget({ ...base, targetId: "host", targetRole: "HOST" }), false);
 });
+
+import { roleAfterModeratorRevocation } from "./voice-permissions.js";
+
+test("revoking moderator role preserves an occupied microphone seat", () => {
+  assert.equal(roleAfterModeratorRevocation(4), "SPEAKER");
+});
+
+test("revoking moderator role without a seat returns listener role", () => {
+  assert.equal(roleAfterModeratorRevocation(null), "LISTENER");
+});
