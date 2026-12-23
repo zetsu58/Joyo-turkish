@@ -615,6 +615,8 @@ fun MainShellScreen(
                         onRefresh = joyoViewModel::refreshDiscovery,
                         onLike = { actorRef -> joyoViewModel.swipeDiscovery(actorRef, true) },
                         onPass = { actorRef -> joyoViewModel.swipeDiscovery(actorRef, false) },
+                        onBlock = joyoViewModel::blockActorByReference,
+                        onReport = { actorRef, reason -> joyoViewModel.reportActorByReference(actorRef, reason, "") },
                         onDismissMatch = joyoViewModel::dismissDiscoveryMatch,
                         onOpenChat = joyoViewModel::openDiscoveryMatchChat
                     )
