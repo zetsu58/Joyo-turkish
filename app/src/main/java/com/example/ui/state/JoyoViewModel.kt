@@ -2006,6 +2006,29 @@ class JoyoViewModel(
         }
     }
 
+    fun acceptFriendRequestByReference(actorRef: String) {
+        viewModelScope.launch {
+            repository.acceptFriendRequestByActorRef(actorRef)
+                .onSuccess {
+                    _uiState.update { it.copy(bannerMessage = "Arkadaşlık isteği kabul edildi.", bannerIsError = false) }
+                }
+                .onFailure { error ->
+                    _uiState.update { it.copy(bannerMessage = error.message ?: "Arkadaşlık isteği kabul edilemedi.", bannerIsError = true) }
+                }
+        }
+    }
+
+    fun refreshActorFriendLists() {
+        viewModelScope.launch {
+            val friendsResult = repository.fetchActorFriends()
+            val requestsResult = repository.fetchActorFriendRequests()
+            val failures = listOfNotNull(friendsResult.exceptionOrNull(), requestsResult.exceptionOrNull())
+            if (failures.isNotEmpty()) {
+                _uiState.update { it.copy(bannerMessage = failures.first().message ?: "Arkadaş listesi yenilenemedi.", bannerIsError = true) }
+            }
+        }
+    }
+
     fun respondToFriendRequest(friendshipId: String, accept: Boolean) {
         viewModelScope.launch {
             repository.respondToFriendRequest(friendshipId, accept)
