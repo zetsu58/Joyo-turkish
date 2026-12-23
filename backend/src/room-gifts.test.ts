@@ -31,3 +31,14 @@ test("short idempotency key is rejected", () => assert.equal(isValidGiftIdempote
 test("non-string idempotency key is rejected", () => assert.equal(isValidGiftIdempotencyKey(42), false));
 test("idempotency key with path characters is rejected", () => assert.equal(isValidGiftIdempotencyKey("../gift"), false));
 test("uppercase UUID idempotency key is accepted", () => assert.equal(isValidGiftIdempotencyKey(validKey.toUpperCase()), true));
+
+test("gift type with leading whitespace is rejected by catalog lookup", () => assert.equal(getRoomGiftDefinition(" COFFEE"), null));
+test("gift type with trailing whitespace is rejected by catalog lookup", () => assert.equal(getRoomGiftDefinition("COFFEE "), null));
+test("gift type with different casing is rejected", () => assert.equal(getRoomGiftDefinition("coffee"), null));
+test("gift type beyond schema maximum is rejected", () => assert.equal(roomGiftRequestSchema.safeParse({ recipientId: validUserId, giftType: "X".repeat(41) }).success, false));
+test("gift type containing only whitespace is not a known catalog item", () => assert.equal(getRoomGiftDefinition("   "), null));
+test("nil UUID cannot be used as idempotency key", () => assert.equal(isValidGiftIdempotencyKey("00000000-0000-0000-0000-000000000000"), false));
+test("UUID with invalid variant is rejected as idempotency key", () => assert.equal(isValidGiftIdempotencyKey("123e4567-e89b-42d3-7456-426614174002"), false));
+test("UUID with invalid version is rejected as idempotency key", () => assert.equal(isValidGiftIdempotencyKey("123e4567-e89b-02d3-a456-426614174002"), false));
+test("gift request rejects null recipient", () => assert.equal(roomGiftRequestSchema.safeParse({ recipientId: null, giftType: "COFFEE" }).success, false));
+test("gift request rejects extra client reward field", () => assert.equal(roomGiftRequestSchema.safeParse({ recipientId: validUserId, giftType: "COFFEE", diamondReward: 999999 }).success, false));
