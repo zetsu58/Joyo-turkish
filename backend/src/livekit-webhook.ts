@@ -47,9 +47,9 @@ async function resolveMember(roomId: string, identity: string) {
   if (!ids.length) return null;
   const profiles = await prisma.profile.findMany({
     where: { userId: { in: ids } },
-    select: { userId: true, hiddenRoomIdentity: true }
+    select: { userId: true, hiddenRoomIdentity: true, anonymousEverywhere: true }
   });
-  const hidden = new Map(profiles.map(profile => [profile.userId, profile.hiddenRoomIdentity]));
+  const hidden = new Map(profiles.map(profile => [profile.userId, Boolean(profile.hiddenRoomIdentity || profile.anonymousEverywhere)]));
   for (const member of members) {
     if (identityFor(roomId, member.userId, false) === identity ||
         identityFor(roomId, member.userId, Boolean(hidden.get(member.userId))) === identity) {
