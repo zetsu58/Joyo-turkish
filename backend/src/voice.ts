@@ -6,7 +6,7 @@ import type { FastifyInstance } from "fastify";
 import { config } from "./config.js";
 import { prisma } from "./db.js";
 import { splitMicSessionByUtcWeek } from "./publisher-quota.js";
-import { canMemberPublishAudio, canModerateTarget, roleAfterModeratorRevocation, roomSeatDemotionPatch, roomSeatPromotionPatch, toRoomRosterRole, toRoomTokenRole } from "./voice-permissions.js";
+import { canMemberPublishAudio, canModerateTarget, roleAfterModeratorRevocation, roomSeatDemotionPatch, roomSeatPromotionPatch, shouldUseHiddenRoomIdentity, toRoomRosterRole, toRoomTokenRole } from "./voice-permissions.js";
 
 const accessKey = new TextEncoder().encode(config.JWT_ACCESS_SECRET);
 const roomCapacities = [8, 10, 12, 14, 16, 17, 20, 24, 30, 48] as const;
@@ -137,7 +137,7 @@ async function syncLiveKitPublishPermission(roomId: string, userId: string, canP
     userId,
     liveKitIdentity(roomId, userId, false),
     liveKitIdentity(roomId, userId, true),
-    liveKitIdentity(roomId, userId, Boolean(profile?.hiddenRoomIdentity || profile?.anonymousEverywhere))
+    liveKitIdentity(roomId, userId, shouldUseHiddenRoomIdentity(profile?.hiddenRoomIdentity, profile?.anonymousEverywhere))
   ]);
   const roomName = `joyo_${roomId}`;
   const token = await liveKitAdminToken(roomName);
@@ -428,7 +428,7 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
     const liveKit = await createLiveKitToken(
       userId,
       room.id,
-      (profile?.hiddenRoomIdentity || profile?.anonymousEverywhere) ? "Gizli Kişi" : profile?.username ?? "Joyo user",
+      shouldUseHiddenRoomIdentity(profile?.hiddenRoomIdentity, profile?.anonymousEverywhere) ? "Gizli Kişi" : profile?.username ?? "Joyo user",
       canPublishAudio,
       Boolean(profile?.hiddenRoomIdentity || profile?.anonymousEverywhere)
     );
@@ -536,7 +536,7 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
       roomId: room.id,
       participants: visibleMembers.map(member => {
         const profile = profileByUser.get(member.userId);
-        const hidden = Boolean(profile?.hiddenRoomIdentity || profile?.anonymousEverywhere);
+        const hidden = shouldUseHiddenRoomIdentity(profile?.hiddenRoomIdentity, profile?.anonymousEverywhere);
         return {
           participantKey: roomParticipantKey(room.id, member.userId),
           displayName: hidden ? "Gizli Kişi" : profile?.username ?? "Joyo üyesi",
