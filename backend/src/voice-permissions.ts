@@ -20,3 +20,12 @@ export function toRoomTokenRole(role: string, seatIndex: number | null): RoomTok
   if (role === "HOST") return "HOST";
   return canPublishRoomAudio(role, seatIndex) ? "SPEAKER" : "LISTENER";
 }
+
+/** Seat transitions preserve the member's persisted authority role. */
+export function roomSeatPromotionPatch(role: string, seatIndex: number) {
+  return { role, seatIndex };
+}
+
+export function roomSeatDemotionPatch(role: string) {
+  return { role, seatIndex: null };
+}
