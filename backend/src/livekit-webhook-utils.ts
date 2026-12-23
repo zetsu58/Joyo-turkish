@@ -20,3 +20,17 @@ export async function verifyLiveKitWebhookSignature(
   }
   return verified.payload;
 }
+
+/**
+ * LiveKit createdAt timestamps have second-level precision. Exact-equal timestamps
+ * are therefore processed in arrival order; only strictly older events are stale.
+ * Payload-hash deduplication still rejects exact webhook replays.
+ */
+export function isStaleLiveKitEvent(eventAt: Date, previousEventAt: Date | null): boolean {
+  const eventTime = eventAt.getTime();
+  if (!Number.isFinite(eventTime)) return true;
+  if (previousEventAt === null) return false;
+  const previousTime = previousEventAt.getTime();
+  if (!Number.isFinite(previousTime)) return true;
+  return eventTime < previousTime;
+}
