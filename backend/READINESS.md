@@ -679,5 +679,5 @@ Discovery UI follow-up: the profile card now exposes a confirmation step for blo
 - Google Play receipt verification and withdrawal creation share a bounded printable idempotency-key policy; admin payout references reject control characters and invalid withdrawal IDs use canonical UUID validation.
 - Admin withdrawal approve/reject now conditionally claims only a PENDING row inside the serializable transaction before changing the ledger or refunding diamonds. Concurrent duplicate decisions cannot both pass the state transition.
 - Mark-paid now conditionally transitions only APPROVED rows before completing the ledger entry, preventing duplicate settlement confirmations.
-- Added 27 pure wallet validation regression cases and `npm run test:wallet-validation` / `npm run test:wallet`.
+- Added 28 pure wallet validation regression cases and `npm run test:wallet-validation` / `npm run test:wallet`.
 - **Not executed:** wallet validation tests, backend TypeScript build, Prisma validation, PostgreSQL concurrent withdrawal review/settlement tests, or deployment.
