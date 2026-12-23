@@ -345,3 +345,6 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 - Android Room schema advanced 6→7 with `MIGRATION_6_7`, adding nullable `actorRef` to `moment_posts`; existing rows and the 5→6 speaker-request lease migration are preserved.
 - `MomentPostEntity` and `MomentPostItem` carry the optional reference. Remote feed and create responses persist it; cached legacy rows retain null and use the UUID profile endpoint as a temporary fallback.
 - Moments profile preview now chooses the actor-reference profile endpoint for newly refreshed posts. Direct-message actor-reference repository methods exist, but the current chat screen is not yet migrated to use them.
+
+
+- Added four Node test cases in `backend/src/social-actor-ref.test.ts` and `npm run test:social-actor-ref` for viewer binding, ciphertext tampering, expiry and malformed references. The command is authored but has not been executed.
