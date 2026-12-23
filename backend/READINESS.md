@@ -490,3 +490,11 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 - Added a best-effort Firebase Cloud Messaging HTTP v1 sender for new direct-call invitations. Lock-screen text is generic; data payload contains only the event type and invitation ID. Unregistered tokens are deleted. FCM delivery failure does not prevent invitation creation or foreground inbox polling.
 - Required hosting secrets: `FIREBASE_PROJECT_ID`, `FIREBASE_SERVICE_ACCOUNT_JSON`, and `FCM_TOKEN_ENCRYPTION_KEY` (base64-encoded 32-byte AES key). Do not commit service-account JSON or encryption keys.
 - Outstanding before this can be enabled: generate Prisma client, review/apply the additive PushDeviceToken migration in a controlled database, add Android Firebase Messaging service/dependency and token registration/unregistration, configure Firebase app package/SHA as required, then run backend/Android builds and real-device push tests. No credentials, migration, build, or delivery test has been performed.
+
+
+### Direct-call invite authorization follow-up
+
+- Incoming invite inbox excludes peers blocked in either direction.
+- Callee response now checks current block state and, for ACCEPT, accepted friendship within the same transaction as the RINGING state transition.
+- Caller cancellation is limited to unexpired RINGING invitations; an overdue invitation is marked EXPIRED instead of being mislabeled CANCELLED.
+- These changes are source-level only. Concurrency behavior, Prisma client compatibility and API responses still require database-backed integration tests.
