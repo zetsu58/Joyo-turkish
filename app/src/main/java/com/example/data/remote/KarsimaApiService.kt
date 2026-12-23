@@ -151,6 +151,47 @@ data class SocialActorActionResponseDto(
     val blocked: Boolean? = null
 )
 
+@JsonClass(generateAdapter = true)
+data class DiscoveryUserDto(
+    val actorRef: String,
+    val username: String?,
+    val bio: String = "",
+    val gender: String = "UNSPECIFIED",
+    val city: String = "",
+    val country: String = "TR",
+    val interests: List<String> = emptyList(),
+    val age: Int? = null,
+    val avatarAssetId: String? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class DiscoveryUsersResponseDto(val users: List<DiscoveryUserDto>, val page: Int, val limit: Int)
+
+@JsonClass(generateAdapter = true)
+data class DiscoverySwipeRequestDto(val actorRef: String, val action: String)
+
+@JsonClass(generateAdapter = true)
+data class DiscoverySwipeResponseDto(
+    val action: String,
+    val matched: Boolean,
+    val matchedAt: String? = null,
+    val actorRef: String? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class DiscoveryMatchDto(
+    val actorRef: String,
+    val username: String?,
+    val age: Int? = null,
+    val city: String = "",
+    val country: String = "TR",
+    val avatarAssetId: String? = null,
+    val matchedAt: String
+)
+
+@JsonClass(generateAdapter = true)
+data class DiscoveryMatchesResponseDto(val matches: List<DiscoveryMatchDto>)
+
 
 @JsonClass(generateAdapter = true)
 data class MediaAssetAttachRequestDto(val assetId: String)
@@ -519,6 +560,30 @@ interface KarsimaApiService {
         @Header("Authorization") bearerToken: String,
         @Body body: HiddenIdentityUpdateRequestDto
     ): Response<ProgressionSnapshotDto>
+
+    @GET("api/v1/discover")
+    suspend fun fetchDiscoveryUsers(
+        @Header("Authorization") bearerToken: String,
+        @Query("page") page: Int = 1,
+        @Query("limit") limit: Int = 20,
+        @Query("gender") gender: String? = null,
+        @Query("country") country: String? = null,
+        @Query("city") city: String? = null,
+        @Query("interest") interest: String? = null,
+        @Query("minAge") minAge: Int? = null,
+        @Query("maxAge") maxAge: Int? = null
+    ): Response<DiscoveryUsersResponseDto>
+
+    @POST("api/v1/discover/swipes")
+    suspend fun submitDiscoverySwipe(
+        @Header("Authorization") bearerToken: String,
+        @Body body: DiscoverySwipeRequestDto
+    ): Response<DiscoverySwipeResponseDto>
+
+    @GET("api/v1/discover/matches")
+    suspend fun fetchDiscoveryMatches(
+        @Header("Authorization") bearerToken: String
+    ): Response<DiscoveryMatchesResponseDto>
 
     @GET("api/v1/social/actors/{actorRef}/profile")
     suspend fun fetchPublicProfileByActorRef(
