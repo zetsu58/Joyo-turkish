@@ -535,3 +535,10 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 - Multi-device delivery attempts settle independently; aggregate errors are surfaced after all sends finish.
 - FCM HTTP requests have an eight-second abort timeout and provider response bodies are not logged.
 - Unit regression tests and matrix cases 277–285 were authored but not executed.
+
+
+### FCM token lifecycle consistency (2026-12-23)
+
+- Registering a rotated token transactionally removes older token rows for the same authenticated user/device before upserting the current token.
+- Logout now transactionally revokes the matching refresh session and removes push tokens for that user/device pair, preventing a partially completed logout.
+- These are source-level changes; Prisma generation and database-backed concurrency/rollback tests remain outstanding.
