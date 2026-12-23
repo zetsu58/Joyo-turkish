@@ -2003,7 +2003,16 @@ class JoyoViewModel(
         viewModelScope.launch {
             repository.fetchMessagesByActorRef(actorRef).fold(
                 onSuccess = { messages -> _uiState.update { if (it.activeActorChatRef == actorRef) it.copy(actorChatMessages = messages, actorChatError = null) else it } },
-                onFailure = { error -> _uiState.update { if (it.activeActorChatRef == actorRef) it.copy(actorChatError = error.message ?: "Mesajlar yenilenemedi.") else it } }
+                onFailure = { error ->
+                    val message = error.message ?: "Mesajlar yenilenemedi."
+                    if (message.contains("referansının süresi dolmuş", ignoreCase = true)) {
+                        closeChat()
+                        refreshMoments()
+                        _uiState.update { it.copy(bannerMessage = "Moment akışı yenilendi. Sohbeti yeniden aç.", bannerIsError = false) }
+                    } else {
+                        _uiState.update { if (it.activeActorChatRef == actorRef) it.copy(actorChatError = message) else it }
+                    }
+                }
             )
         }
     }
