@@ -323,8 +323,7 @@ class JoyoViewModel(
                             }
                         }
                         Purchase.PurchaseState.PURCHASED -> {
-                            purchase.productsList.forEach { purchasedProduct ->
-                                val productId = purchasedProduct.productId
+                            purchase.products.forEach { productId ->
                                 val outcome = repository.verifyCompletedPlayPurchase(
                                     userId = currentUserId,
                                     productId = productId,
