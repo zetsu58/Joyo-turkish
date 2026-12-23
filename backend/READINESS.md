@@ -670,5 +670,5 @@ Discovery UI follow-up: the profile card now exposes a confirmation step for blo
 - Extracted the server-owned gift catalog into a pure module; lookup now requires an own catalog property, so JavaScript prototype keys such as `constructor`, `toString` and `__proto__` cannot be interpreted as gifts.
 - Gift request bodies now use a strict Zod schema: recipient must be a UUID, gift type must be a bounded string, and client-supplied price/reward fields are rejected.
 - Room IDs are validated as UUIDs and idempotency keys must be canonical UUIDs; malformed keys and malformed identifiers fail with HTTP 400 before Prisma access.
-- Added a dedicated `npm run test:room-gifts` script and 24 pure validation/catalog regression cases.
+- Added dedicated `npm run test:room-gifts` and combined `npm run test:voice-economy` scripts with 35 pure validation/catalog regression cases.
 - **Not executed:** room gift unit tests, backend TypeScript build, Prisma validation, or transactional PostgreSQL concurrency tests.
