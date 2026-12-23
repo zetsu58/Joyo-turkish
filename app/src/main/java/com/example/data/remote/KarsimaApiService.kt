@@ -46,6 +46,7 @@ data class MomentCreateRequestDto(
 data class MomentPostDto(
     val id: String,
     val authorId: String,
+    val actorRef: String? = null,
     val authorUsername: String?,
     val authorCity: String = "",
     val body: String,
@@ -77,6 +78,7 @@ data class MomentCommentDto(
     val id: String,
     val postId: String,
     val userId: String,
+    val actorRef: String? = null,
     val username: String?,
     val body: String,
     val createdAt: String
@@ -84,6 +86,22 @@ data class MomentCommentDto(
 
 @JsonClass(generateAdapter = true)
 data class MomentCommentsResponseDto(val comments: List<MomentCommentDto>)
+
+@JsonClass(generateAdapter = true)
+data class SocialActorMessageDto(
+    val id: String,
+    val direction: String,
+    val body: String,
+    val createdAt: String,
+    val readAt: String? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class SocialActorMessagesResponseDto(val messages: List<SocialActorMessageDto>)
+
+@JsonClass(generateAdapter = true)
+data class SocialActorMessageCreateRequestDto(val body: String)
+
 
 @JsonClass(generateAdapter = true)
 data class MediaAssetAttachRequestDto(val assetId: String)
@@ -446,6 +464,25 @@ interface KarsimaApiService {
         @Header("Authorization") bearerToken: String,
         @Body body: HiddenIdentityUpdateRequestDto
     ): Response<ProgressionSnapshotDto>
+
+    @GET("api/v1/social/actors/{actorRef}/profile")
+    suspend fun fetchPublicProfileByActorRef(
+        @Header("Authorization") bearerToken: String,
+        @Path("actorRef", encoded = true) actorRef: String
+    ): Response<PublicProfileDto>
+
+    @GET("api/v1/social/actors/{actorRef}/messages")
+    suspend fun fetchMessagesByActorRef(
+        @Header("Authorization") bearerToken: String,
+        @Path("actorRef", encoded = true) actorRef: String
+    ): Response<SocialActorMessagesResponseDto>
+
+    @POST("api/v1/social/actors/{actorRef}/messages")
+    suspend fun sendMessageByActorRef(
+        @Header("Authorization") bearerToken: String,
+        @Path("actorRef", encoded = true) actorRef: String,
+        @Body body: SocialActorMessageCreateRequestDto
+    ): Response<SocialActorMessageDto>
 
     @GET("api/v1/profiles/{userId}")
     suspend fun fetchPublicProfile(
