@@ -112,3 +112,35 @@ test("revoking moderator role preserves an occupied microphone seat", () => {
 test("revoking moderator role without a seat returns listener role", () => {
   assert.equal(roleAfterModeratorRevocation(null), "LISTENER");
 });
+
+
+// Authorization matrix: room moderators may act on ordinary members but
+// cannot target themselves, the host, or another moderator.
+const moderationCases = [
+  ["moderator -> listener", "mod", "MODERATOR", "host", "listener", "LISTENER", true],
+  ["moderator -> speaker", "mod", "MODERATOR", "host", "speaker", "SPEAKER", true],
+  ["moderator -> host", "mod", "MODERATOR", "host", "host", "HOST", false],
+  ["moderator -> moderator", "mod", "MODERATOR", "host", "mod-2", "MODERATOR", false],
+  ["moderator -> self", "mod", "MODERATOR", "host", "mod", "MODERATOR", false],
+  ["host -> listener", "host", "HOST", "host", "listener", "LISTENER", true],
+  ["host -> speaker", "host", "HOST", "host", "speaker", "SPEAKER", true],
+  ["host -> moderator", "host", "HOST", "host", "mod", "MODERATOR", true],
+  ["host -> self", "host", "HOST", "host", "host", "HOST", false],
+  ["listener -> listener", "listener", "LISTENER", "host", "other", "LISTENER", false],
+  ["speaker -> listener", "speaker", "SPEAKER", "host", "other", "LISTENER", false],
+  ["null role -> listener", "guest", null, "host", "other", "LISTENER", false],
+  ["unknown role -> listener", "guest", "UNKNOWN", "host", "other", "LISTENER", false],
+  ["moderator -> unknown role", "mod", "MODERATOR", "host", "other", "UNKNOWN", true],
+  ["moderator -> host-role target", "mod", "MODERATOR", "host", "other", "HOST", false],
+  ["non-host moderator cannot target host ID", "mod", "MODERATOR", "host", "host", "LISTENER", false],
+  ["host can target former moderator", "host", "HOST", "host", "former-mod", "LISTENER", true],
+  ["different moderator cannot target actor alias", "mod", "MODERATOR", "host", "mod", "LISTENER", false],
+  ["moderator cannot target host despite listener target role", "mod", "MODERATOR", "host", "host", "LISTENER", false],
+  ["host cannot target account with HOST role", "host", "HOST", "host", "other", "HOST", false]
+] as const;
+
+for (const [label, actorId, actorRole, hostId, targetId, targetRole, expected] of moderationCases) {
+  test("moderation policy: " + label, () => {
+    assert.equal(canModerateTarget({ actorId, actorRole, hostId, targetId, targetRole }), expected);
+  });
+}
