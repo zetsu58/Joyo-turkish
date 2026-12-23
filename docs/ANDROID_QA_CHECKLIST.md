@@ -92,3 +92,8 @@ Record device model, Android version, app version, test date, result, and defect
 - [ ] A duplicate claim does not credit the wallet twice and is presented as already claimed.
 - [ ] HTTP 403, 404, 409, offline and unconfigured-backend states remain understandable and do not show a simulated reward.
 - [ ] Narrow screens and 1.3x/1.5x font scaling keep quota cards and progress labels readable.
+
+
+## Google authentication and Play Billing
+
+Before marking the Android build ready for a connected test, complete every item in [`GOOGLE_INTEGRATION_TEST_PLAN.md`](GOOGLE_INTEGRATION_TEST_PLAN.md). In particular, use the same Web OAuth client ID in Android and backend, confirm the Play package ID and signing certificate, create all five exact Play products, and run license-test purchases from an Internal testing install. A source-level test of product IDs is not a substitute for Play Store runtime verification.
