@@ -22,8 +22,9 @@ Bu belge, mevcut Android ve backend entegrasyonunu Google Console ayarlarıyla b
 4. Aynı Cloud projesinde **Web application OAuth client** oluşturun; Web Client ID'yi kopyalayın. Android kodunda Android Client ID değil, bu Web Client ID kullanılmalıdır.
 5. `GOOGLE_WEB_CLIENT_ID` değerini Android AI Studio Secrets / Gradle secrets alanına ve backend hosting secrets alanına aynı şekilde girin.
 6. Backend'de `GOOGLE_WEB_CLIENT_ID` ayarlı değilken Google girişinin `503 GOOGLE_SIGN_IN_NOT_CONFIGURED` ile güvenli biçimde kapandığını doğrulayın.
-7. Yeni Google hesabıyla girişte ilk kayıt için doğum tarihi ve KVKK onayının istendiğini; 18 yaş altının reddedildiğini doğrulayın.
-8. Var olan doğrulanmış e-posta ile Google hesabı eşleşmesini, yasaklı/dondurulmuş hesapları ve refresh token yenilemeyi gerçek test hesabıyla deneyin.
+7. Uygulamanın önce backend'e ID token gönderdiğini; mevcut Google hesabının gereksiz yere doğum tarihi/KVKK formuna düşmeden giriş yaptığını doğrulayın.
+8. Yeni Google hesabında backend'in 428 kayıt ayrıntısı yanıtı verdiğini, doğum tarihi ve KVKK onayından sonra 18+ kontrolünün uygulandığını doğrulayın. Aynı e-postanın farklı Google subject ile eşleşmesi halinde girişin güvenlik nedeniyle reddedildiğini test edin.
+
 
 ### Google Play Billing — 9–16
 
