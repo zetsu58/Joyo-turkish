@@ -453,3 +453,16 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 - Accepting an invitation immediately sets the active connecting state; failed acceptance clears that state.
 - Polling is hosted by MainShell composition and therefore stops when that shell leaves composition.
 - Test matrix now includes cases 199–203; none of the new UI/API cases have been executed.
+
+
+## Direct-call Android lifecycle hardening (2026-12-23)
+
+- Outgoing invitation creation now reserves the local call slot synchronously before launching network work, preventing rapid-tap duplicate requests.
+- Incoming acceptance reserves the same slot before the network request, preventing concurrent accept jobs.
+- Outgoing acceptance polling is represented by a cancellable job; user cancellation and call end cancel the job before teardown.
+- Failed LiveKit connection attempts attempt local SDK disconnect before server-side call termination.
+- Direct-call microphone controls are unavailable until the LiveKit session is connected.
+- Notification taps open the JOYO activity. Notification text is generic and lock-screen visibility is private.
+- The foreground audio notification no longer advertises a stop action that only stopped the Android service without ending the LiveKit/server call.
+- FCM is not configured. The current incoming-call notification mechanism is foreground/in-app polling and does not provide reliable delivery while the app process is closed.
+- Verification remains pending: Android compile, Android 13+ notification permission, process/lifecycle behavior, Bluetooth routing, and two-device LiveKit audio.
