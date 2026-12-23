@@ -75,4 +75,4 @@ The Android client test matrix, accessibility checks, supported-device coverage,
 
 ## Android room moderation controls
 
-The active voice-room participant sheet now consumes the server roster's persisted mute state and offers remote mute/unmute, kick, 24-hour ban, permanent ban, owner-only moderator grant/revoke, moderation history refresh and ban revocation. Kick and ban require a confirmation dialog. Android sends only the room-scoped opaque `participantKey`; it does not send a hidden participant's account UUID to moderation endpoints. The Android DTO parsing tests are added but have not been run.
+The active voice-room participant sheet now consumes the server roster's persisted mute state and offers remote mute/unmute, kick, 24-hour ban, permanent ban, owner-only moderator grant/revoke, moderation history refresh and ban revocation. Kick and ban require a confirmation dialog. Android sends only the room-scoped opaque `participantKey`; it does not send a hidden participant's account UUID to moderation endpoints. Five Android DTO parsing tests are added but have not been run. The active-ban date filter uses an API 24-compatible parser.
