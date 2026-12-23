@@ -542,3 +542,10 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 - Registering a rotated token transactionally removes older token rows for the same authenticated user/device before upserting the current token.
 - Logout now transactionally revokes the matching refresh session and removes push tokens for that user/device pair, preventing a partially completed logout.
 - These are source-level changes; Prisma generation and database-backed concurrency/rollback tests remain outstanding.
+
+### FCM release safety follow-up (2026-12-23)
+
+- Provider fan-out is bounded to ten concurrent sends per batch while preserving all registered devices.
+- FCM configuration now fails fast on partial credentials, malformed/non-32-byte base64 encryption keys, invalid service-account JSON, or project-ID mismatch.
+- Docker startup no longer runs `prisma db push`; schema changes must be explicit and reviewed.
+- Regression scenarios 293–300 were authored, not executed.
