@@ -410,3 +410,16 @@ Execution status: cases 241–245 are specifications only; no database concurren
 252. A push token registered on another device for the same account is not deleted when the current device logs out.
 
 Execution status: cases 246–252 are authored specifications only. Android build, Firebase app initialization, notification permission behavior, logout integration and physical-device push delivery have not been executed.
+
+
+## FCM setup and device-isolation release gates
+
+253. Firebase Android app package exactly matches Gradle `applicationId` `com.aistudio.karsima.mxtqzp`, not the Kotlin namespace.
+254. Missing `google-services.json` does not crash startup or prevent the foreground call-inbox fallback.
+255. Backend FCM service account and AES token-encryption key exist only in the hosting secret manager and are never included in Android assets or Git.
+256. Prisma client generation and the reviewed additive `PushDeviceToken` migration complete before push endpoints are enabled against the target database.
+257. Android registration sends the same persisted device ID in `X-Device-Id` that logout sends in its body.
+258. A token refresh/reassociation updates the token owner/device pair without leaving a duplicate active association.
+259. Foreground, background and terminated-app notification delivery, permission denial and two-device logout isolation pass on physical devices.
+
+Execution status: cases 253–259 are release-gate specifications only; they have not been executed.
