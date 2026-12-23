@@ -463,7 +463,11 @@ export async function registerSocialRoutes(app: FastifyInstance) {
       prisma.userBlock.upsert({
         where: { blockerId_blockedId: { blockerId: viewerId, blockedId: peerId } },
         create: { blockerId: viewerId, blockedId: peerId }, update: {}
-      })
+      }),
+      prisma.friendship.deleteMany({ where: { OR: [
+        { requesterId: viewerId, recipientId: peerId },
+        { requesterId: peerId, recipientId: viewerId }
+      ] } })
     ]);
     return { accepted: true, blocked: true };
   });
