@@ -580,3 +580,6 @@ Outstanding before deployment: review and generate a Prisma migration; regenerat
 ## Android discovery client — code added, not build-verified
 
 The Android app now contains discovery DTOs, Retrofit calls for list/swipe/matches, repository validation/error mapping, ViewModel loading and stale-request guards, a dedicated Compose Keşfet tab, LIKE/PASS actions, a match dialog, a recent-match list and handoff to the existing actor-reference chat flow. `DiscoveryTabTest` covers actorRef swipe dispatch and match-to-chat handoff. These changes are source-only until Gradle compilation, Compose tests, backend migration/client generation and two-account PostgreSQL integration tests pass. AvatarAssetId is retained as an opaque reference; the first UI pass intentionally does not fetch or render raw media URLs.
+
+
+Discovery UI follow-up: the profile card now exposes a confirmation step for blocking and a reason selector for reports. These actions reuse the existing actor-reference moderation endpoints; after success the ViewModel refreshes discovery and match lists so blocked/reported accounts disappear. Compose tests cover swipe dispatch, empty/error recovery and match-to-chat handoff; moderation dialog behavior still needs device/UI test execution.
