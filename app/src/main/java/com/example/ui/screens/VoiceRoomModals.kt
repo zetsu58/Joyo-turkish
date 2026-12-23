@@ -103,6 +103,7 @@ fun SpeakerQueueAndParticipantsSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var selectedTab by remember { mutableIntStateOf(if (speakerRequests.isNotEmpty()) 0 else 1) }
+    var pendingRemoteAction by remember { mutableStateOf<Triple<String, String, Int?>?>(null) }
     val canModerate = isHost || isModerator
 
     ModalBottomSheet(
@@ -262,19 +263,19 @@ fun SpeakerQueueAndParticipantsSheet(
                                             )
                                             FilterChip(
                                                 selected = false,
-                                                onClick = { onRemoteModeration(member.participantKey, "KICK", null) },
+                                                onClick = { pendingRemoteAction = Triple(member.participantKey, "KICK", null) },
                                                 label = { Text("Odadan çıkar") },
                                                 leadingIcon = { Icon(Icons.Outlined.PersonRemove, contentDescription = null, modifier = Modifier.size(16.dp)) }
                                             )
                                             FilterChip(
                                                 selected = false,
-                                                onClick = { onRemoteModeration(member.participantKey, "BAN", 24) },
+                                                onClick = { pendingRemoteAction = Triple(member.participantKey, "BAN", 24) },
                                                 label = { Text("24 saat yasakla") },
                                                 leadingIcon = { Icon(Icons.Outlined.Block, contentDescription = null, modifier = Modifier.size(16.dp)) }
                                             )
                                             FilterChip(
                                                 selected = false,
-                                                onClick = { onRemoteModeration(member.participantKey, "BAN", null) },
+                                                onClick = { pendingRemoteAction = Triple(member.participantKey, "BAN", null) },
                                                 label = { Text("Kalıcı yasakla") }
                                             )
                                             if (isHost) {
@@ -467,6 +468,32 @@ fun SpeakerQueueAndParticipantsSheet(
             }
             Spacer(modifier = Modifier.height(12.dp))
         }
+    }
+    val pendingAction = pendingRemoteAction
+    if (pendingAction != null) {
+        val isBan = pendingAction.second == "BAN"
+        AlertDialog(
+            onDismissRequest = { pendingRemoteAction = null },
+            title = { Text(if (isBan) "Oda yasağını onayla" else "Katılımcıyı odadan çıkar") },
+            text = {
+                Text(
+                    when {
+                        isBan && pendingAction.third == null -> "Bu katılımcı odadan kalıcı olarak çıkarılacak ve tekrar katılamayacak. Devam edilsin mi?"
+                        isBan -> "Bu katılımcı 24 saat boyunca odaya katılamayacak. Devam edilsin mi?"
+                        else -> "Katılımcı mevcut odadan çıkarılacak. Devam edilsin mi?"
+                    }
+                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    onRemoteModeration(pendingAction.first, pendingAction.second, pendingAction.third)
+                    pendingRemoteAction = null
+                }) { Text(if (isBan) "Yasağı uygula" else "Odadan çıkar") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingRemoteAction = null }) { Text("Vazgeç") }
+            }
+        )
     }
 }
 
