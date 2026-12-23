@@ -134,3 +134,6 @@ Endpoint: `GET /api/v1/profiles/:userId`
 76. A stale actorRef returns a safe refresh message; the user can refresh the feed and obtain a new reference.
 77. Room migration 5→6→7 runs sequentially and retains the speaker-request lease column.
 78. New actor-reference message repository methods do not deserialize sender or recipient UUIDs.
+
+
+79. Run `npm run test:social-actor-ref`; viewer binding, ciphertext tampering, expiry and malformed-input unit tests pass.
