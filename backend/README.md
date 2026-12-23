@@ -224,3 +224,10 @@ FCM is not yet production-enabled: Prisma client generation, a reviewed additive
 - Declining notifications does not block onboarding or authenticated in-app incoming-call polling.
 - Firebase token refresh uses `goAsync()`, finishes its pending result in a `finally` block, and limits the best-effort registration attempt to eight seconds. If it fails, the authenticated app-start token sync retries on the next launch.
 - This is source-level behavior only until Android builds and device-level FCM tests pass.
+
+### FCM sender concurrency and configuration
+
+- FCM sends are processed in batches of at most ten concurrent device requests; all devices are retained across batches.
+- If FCM is enabled, project ID, service-account JSON and a valid base64 AES-256-GCM key are required together. The service-account project ID must match the configured Firebase project.
+- FCM configuration is validated at backend startup; do not place service-account credentials or encryption keys in source control.
+- Container startup no longer runs `prisma db push`. Schema changes must be applied as a separately reviewed release step.
