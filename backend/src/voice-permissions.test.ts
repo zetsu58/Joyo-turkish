@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { canPublishRoomAudio, toRoomRosterRole, toRoomTokenRole } from "./voice-permissions.js";
+import { canPublishRoomAudio, shouldUseHiddenRoomIdentity, toRoomRosterRole, toRoomTokenRole } from "./voice-permissions.js";
 
 test("host can publish without a numbered seat", () => {
   assert.equal(canPublishRoomAudio("HOST", 0), true);
@@ -144,3 +144,20 @@ for (const [label, actorId, actorRole, hostId, targetId, targetRole, expected] o
     assert.equal(canModerateTarget({ actorId, actorRole, hostId, targetId, targetRole }), expected);
   });
 }
+
+
+test("hidden room identity is enabled by the room-only privacy switch", () => {
+  assert.equal(shouldUseHiddenRoomIdentity(true, false), true);
+});
+
+test("hidden room identity is enabled by account-wide anonymity", () => {
+  assert.equal(shouldUseHiddenRoomIdentity(false, true), true);
+});
+
+test("either privacy switch disabled keeps the public identity", () => {
+  assert.equal(shouldUseHiddenRoomIdentity(false, false), false);
+});
+
+test("missing legacy privacy values default to public identity", () => {
+  assert.equal(shouldUseHiddenRoomIdentity(undefined, undefined), false);
+});
