@@ -95,6 +95,68 @@ export async function registerPublisherQuotaRoutes(app: FastifyInstance, authent
     }
   });
 
+  app.get("/api/v1/admin/publisher/quota-claims", { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } }, async (req, reply) => {
+    const adminId = await requireQuotaAdmin(req, reply);
+    if (!adminId) return;
+    const query = z.object({
+      page: z.coerce.number().int().min(1).max(10000).default(1),
+      pageSize: z.coerce.number().int().min(1).max(100).default(25)
+    }).safeParse(req.query);
+    if (!query.success) return reply.code(400).send({ error: "INVALID_QUOTA_CLAIM_QUERY" });
+    const where = {};
+    const [total, claims] = await Promise.all([
+      prisma.publisherQuotaClaim.count({ where }),
+      prisma.publisherQuotaClaim.findMany({
+        where, orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        skip: (query.data.page - 1) * query.data.pageSize, take: query.data.pageSize,
+        select: {
+          id: true, userId: true, planId: true, weekStartsAt: true, weekEndsAt: true,
+          rewardDiamonds: true, createdAt: true, plan: { select: { name: true } }
+        }
+      })
+    ]);
+    return {
+      page: query.data.page, pageSize: query.data.pageSize, total,
+      claims: claims.map(claim => ({
+        id: claim.id, userId: claim.userId, planId: claim.planId, planName: claim.plan.name,
+        weekStartsAt: claim.weekStartsAt.toISOString(), weekEndsAt: claim.weekEndsAt.toISOString(),
+        rewardDiamonds: claim.rewardDiamonds.toString(), createdAt: claim.createdAt.toISOString()
+      }))
+    };
+  });
+
+  app.get("/api/v1/publisher/quota/history", { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } }, async (req, reply) => {
+    reply.header("Cache-Control", "private, no-store, max-age=0");
+    reply.header("Vary", "Authorization");
+    const userId = await authenticate(req, reply);
+    if (!userId) return;
+    const query = z.object({
+      page: z.coerce.number().int().min(1).max(10000).default(1),
+      pageSize: z.coerce.number().int().min(1).max(50).default(20)
+    }).safeParse(req.query);
+    if (!query.success) return reply.code(400).send({ error: "INVALID_QUOTA_HISTORY_QUERY" });
+    const where = { userId };
+    const [total, claims] = await Promise.all([
+      prisma.publisherQuotaClaim.count({ where }),
+      prisma.publisherQuotaClaim.findMany({
+        where, orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        skip: (query.data.page - 1) * query.data.pageSize, take: query.data.pageSize,
+        select: {
+          id: true, planId: true, weekStartsAt: true, weekEndsAt: true,
+          rewardDiamonds: true, createdAt: true, plan: { select: { name: true } }
+        }
+      })
+    ]);
+    return {
+      page: query.data.page, pageSize: query.data.pageSize, total,
+      claims: claims.map(claim => ({
+        id: claim.id, planId: claim.planId, planName: claim.plan.name,
+        weekStartsAt: claim.weekStartsAt.toISOString(), weekEndsAt: claim.weekEndsAt.toISOString(),
+        rewardDiamonds: claim.rewardDiamonds.toString(), createdAt: claim.createdAt.toISOString()
+      }))
+    };
+  });
+
   app.get("/api/v1/publisher/quota", { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } }, async (req, reply) => {
     reply.header("Cache-Control", "private, no-store, max-age=0");
     reply.header("Vary", "Authorization");
@@ -169,7 +231,7 @@ export async function registerPublisherQuotaRoutes(app: FastifyInstance, authent
         if (!membership) throw new Error("ACTIVE_PUBLISHER_REQUIRED");
         const plan = await tx.publisherQuotaPlan.findFirst({
           where: {
-            id: params.planId, isActive: true,
+            id: params.data.planId, isActive: true,
             OR: [{ agencyId: null }, { agencyId: membership.agencyId }]
           }
         });
@@ -219,7 +281,7 @@ export async function registerPublisherQuotaRoutes(app: FastifyInstance, authent
         });
         if (claim) return { claimed: true, duplicate: true, rewardDiamonds: claim.rewardDiamonds.toString() };
       }
-      req.log.error({ err: error, userId, planId: params.planId }, "publisher quota claim failed");
+      req.log.error({ err: error, userId, planId: params.data.planId }, "publisher quota claim failed");
       return reply.code(409).send({ error: "QUOTA_CLAIM_CONFLICT" });
     }
   });
