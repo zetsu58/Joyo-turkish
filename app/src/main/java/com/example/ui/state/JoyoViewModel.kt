@@ -2061,6 +2061,7 @@ class JoyoViewModel(
         viewModelScope.launch {
             repository.acceptFriendRequestByActorRef(actorRef)
                 .onSuccess {
+                    refreshActorFriendLists()
                     _uiState.update { it.copy(bannerMessage = "Arkadaşlık isteği kabul edildi.", bannerIsError = false) }
                 }
                 .onFailure { error ->
