@@ -81,3 +81,14 @@ Do not publish a production build until:
 5. Store listing, age rating, data-safety declarations, signing, and crash reporting are reviewed.
 
 Record device model, Android version, app version, test date, result, and defect link for every manual test. A checklist entry is not evidence of a passed test until a result is recorded.
+
+
+## Publisher weekly quota
+- [ ] A non-publisher account sees the active-publisher requirement and cannot claim a reward.
+- [ ] An active publisher sees server-provided week boundaries, diamond totals and microphone minutes.
+- [ ] Each plan shows separate diamond and microphone progress; client values never determine eligibility.
+- [ ] An eligible plan exposes one claim action; repeated taps are disabled while the request is in flight.
+- [ ] A successful claim refreshes the quota snapshot and claim history and shows the server reward amount.
+- [ ] A duplicate claim does not credit the wallet twice and is presented as already claimed.
+- [ ] HTTP 403, 404, 409, offline and unconfigured-backend states remain understandable and do not show a simulated reward.
+- [ ] Narrow screens and 1.3x/1.5x font scaling keep quota cards and progress labels readable.
