@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { FastifyInstance } from "fastify";
 import { config } from "./config.js";
 import { prisma } from "./db.js";
+import { createSocialActorRef, readSocialActorRef } from "./social-actor-ref.js";
 
 const accessKey = new TextEncoder().encode(config.JWT_ACCESS_SECRET);
 async function requireVerifiedUser(req: any, reply: any): Promise<string | null> {
@@ -108,7 +109,7 @@ export async function registerSocialRoutes(app: FastifyInstance) {
       }
     });
     return { moments: posts.map(post => ({
-      id: post.id, authorId: post.authorId, authorUsername: post.author.profile?.anonymousEverywhere ? "Gizli Kişi" : (post.author.profile?.username ?? null),
+      id: post.id, authorId: post.authorId, actorRef: createSocialActorRef(post.authorId, userId), authorUsername: post.author.profile?.anonymousEverywhere ? "Gizli Kişi" : (post.author.profile?.username ?? null),
       authorCity: post.author.profile?.city ?? "",
       body: post.body, mediaAssetId: post.mediaAssetId, activeRoomId: post.activeRoomId,
       isLikedByMe: post.likes.length > 0,
@@ -144,7 +145,7 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     });
     const profile = await prisma.profile.findUnique({ where: { userId }, select: { username: true, city: true, anonymousEverywhere: true } });
     return reply.code(201).send({
-      id: post.id, authorId: post.authorId, authorUsername: profile?.anonymousEverywhere ? "Gizli Kişi" : (profile?.username ?? null),
+      id: post.id, authorId: post.authorId, actorRef: createSocialActorRef(post.authorId, userId), authorUsername: profile?.anonymousEverywhere ? "Gizli Kişi" : (profile?.username ?? null),
       authorCity: profile?.city ?? "", body: post.body, mediaAssetId: post.mediaAssetId,
       activeRoomId: post.activeRoomId, isLikedByMe: false,
       likesCount: 0, commentsCount: 0, createdAt: post.createdAt.toISOString()
@@ -314,7 +315,7 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     const comment = await prisma.momentComment.create({ data: { postId: post.id, userId, body } });
     const profile = await prisma.profile.findUnique({ where: { userId }, select: { username: true, anonymousEverywhere: true } });
     return reply.code(201).send({
-      id: comment.id, postId: comment.postId, userId, username: profile?.anonymousEverywhere ? "Gizli Kişi" : (profile?.username ?? null),
+      id: comment.id, postId: comment.postId, userId, actorRef: createSocialActorRef(userId, userId), username: profile?.anonymousEverywhere ? "Gizli Kişi" : (profile?.username ?? null),
       body: comment.body, createdAt: comment.createdAt.toISOString()
     });
   });
@@ -334,6 +335,7 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     });
     return { comments: comments.map(comment => ({
       id: comment.id, postId: comment.postId, userId: comment.userId,
+      actorRef: createSocialActorRef(comment.userId, userId),
       username: comment.user.profile?.anonymousEverywhere ? "Gizli Kişi" : (comment.user.profile?.username ?? null), body: comment.body,
       createdAt: comment.createdAt.toISOString()
     })) };
@@ -367,4 +369,83 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     });
     return { accepted: true };
   });
+
+  // Opaque social actor routes. References are encrypted, viewer-bound and expire after 12 hours.
+  app.get("/api/v1/social/actors/:actorRef/profile", { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } }, async (req, reply) => {
+    const viewerId = await requireVerifiedUser(req, reply); if (!viewerId) return;
+    const p = z.object({ actorRef: z.string().min(20).max(2048) }).safeParse(req.params);
+    if (!p.success) return reply.code(400).send({ error: "INVALID_ACTOR_REF" });
+    const targetId = readSocialActorRef(p.data.actorRef, viewerId);
+    if (!targetId || targetId === viewerId) return reply.code(404).send({ error: "ACTOR_NOT_FOUND" });
+    if (await hasBlockBetween(viewerId, targetId)) return reply.code(403).send({ error: "USER_BLOCKED" });
+    const target = await prisma.user.findUnique({
+      where: { id: targetId, status: "ACTIVE" },
+      select: {
+        birthDate: true,
+        profile: { select: {
+          username: true, city: true, country: true, bio: true, avatarAssetId: true,
+          anonymousEverywhere: true, protectProfile: true, hideAge: true,
+          hideCharmLevel: true, hidePublisherBadge: true
+        } }
+      }
+    });
+    if (!target?.profile) return reply.code(404).send({ error: "PROFILE_NOT_FOUND" });
+    if (target.profile.protectProfile) return reply.code(403).send({ error: "PROFILE_PROTECTED" });
+    let age: number | null = null;
+    if (!target.profile.hideAge) {
+      const today = new Date();
+      age = today.getUTCFullYear() - target.birthDate.getUTCFullYear();
+      if (today.getUTCMonth() < target.birthDate.getUTCMonth()
+        || (today.getUTCMonth() === target.birthDate.getUTCMonth() && today.getUTCDate() < target.birthDate.getUTCDate())) age -= 1;
+      if (age < 18) age = null;
+    }
+    return {
+      displayName: target.profile.anonymousEverywhere ? "Gizli Kişi" : (target.profile.username ?? "JOYO üyesi"),
+      city: target.profile.city, country: target.profile.country, bio: target.profile.bio,
+      avatarAssetId: target.profile.avatarAssetId, age,
+      charmLevelVisible: !target.profile.hideCharmLevel,
+      publisherBadgeVisible: !target.profile.hidePublisherBadge
+    };
+  });
+
+  app.get("/api/v1/social/actors/:actorRef/messages", { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } }, async (req, reply) => {
+    const viewerId = await requireVerifiedUser(req, reply); if (!viewerId) return;
+    const p = z.object({ actorRef: z.string().min(20).max(2048) }).safeParse(req.params);
+    if (!p.success) return reply.code(400).send({ error: "INVALID_ACTOR_REF" });
+    const peerId = readSocialActorRef(p.data.actorRef, viewerId);
+    if (!peerId || peerId === viewerId) return reply.code(404).send({ error: "ACTOR_NOT_FOUND" });
+    if (await hasBlockBetween(viewerId, peerId)) return reply.code(403).send({ error: "USER_BLOCKED" });
+    const messages = await prisma.directMessage.findMany({
+      where: { OR: [{ senderId: viewerId, recipientId: peerId }, { senderId: peerId, recipientId: viewerId }] },
+      orderBy: { createdAt: "desc" }, take: 100
+    });
+    await prisma.directMessage.updateMany({
+      where: { senderId: peerId, recipientId: viewerId, readAt: null }, data: { readAt: new Date() }
+    });
+    return { messages: messages.reverse().map(message => ({
+      id: message.id, direction: message.senderId === viewerId ? "OUTGOING" : "INCOMING",
+      body: message.body, createdAt: message.createdAt.toISOString(),
+      readAt: message.readAt?.toISOString() ?? null
+    })) };
+  });
+
+  app.post("/api/v1/social/actors/:actorRef/messages", { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } }, async (req, reply) => {
+    const viewerId = await requireVerifiedUser(req, reply); if (!viewerId) return;
+    const p = z.object({ actorRef: z.string().min(20).max(2048) }).safeParse(req.params);
+    const b = z.object({ body: z.string().min(1).max(500) }).safeParse(req.body);
+    if (!p.success || !b.success) return reply.code(400).send({ error: "INVALID_INPUT" });
+    const peerId = readSocialActorRef(p.data.actorRef, viewerId);
+    if (!peerId || peerId === viewerId) return reply.code(404).send({ error: "ACTOR_NOT_FOUND" });
+    if (await hasBlockBetween(viewerId, peerId)) return reply.code(403).send({ error: "USER_BLOCKED" });
+    const peer = await prisma.user.findUnique({ where: { id: peerId }, select: { status: true } });
+    if (!peer || peer.status !== "ACTIVE") return reply.code(404).send({ error: "RECIPIENT_NOT_FOUND" });
+    const body = cleanText(b.data.body).slice(0, 500);
+    if (!body) return reply.code(400).send({ error: "EMPTY_CONTENT" });
+    const message = await prisma.directMessage.create({ data: { senderId: viewerId, recipientId: peerId, body } });
+    return reply.code(201).send({
+      id: message.id, direction: "OUTGOING", body: message.body,
+      createdAt: message.createdAt.toISOString(), readAt: null
+    });
+  });
+
 }
