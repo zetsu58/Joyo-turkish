@@ -288,3 +288,12 @@ Publisher quota audit endpoints:
 - Allowlisted administrators can inspect paginated claim records at `GET /api/v1/admin/publisher/quota-claims?page=1&pageSize=25`. The response exposes only claim identifiers, publisher IDs, plan labels, week boundaries, reward amounts and timestamps.
 - Claim IDs are validated as UUIDs before database access. The wallet claim transaction first ensures a `WalletAccount` exists, then credits its existing `diamondBalance` and writes a matching `WalletLedgerEntry`; no parallel balance column is introduced.
 - Microphone session duration helpers reject invalid/reversed timestamps, floor partial seconds, and reject unsafe accumulated totals. They are preparatory primitives only: verified LiveKit webhook ingestion is not yet connected, so microphone seconds are not currently accrued from live rooms.
+
+
+### LiveKit publisher microphone accounting
+
+- Configure the LiveKit webhook URL as `/api/v1/webhooks/livekit` and send the `application/webhook+json` content type. The endpoint verifies the Bearer JWT issuer/signature and SHA-256 digest of the exact raw request body.
+- Only `track_published`, `track_unpublished` and `participant_disconnected` are processed. Microphone source is required for track events; room-scoped opaque participant identities are resolved against current room membership.
+- Webhook payload hashes are stored under a unique constraint for duplicate delivery protection. Member-level advisory locks, event timestamps and active track SIDs protect against replay, stale ordering and unrelated track-unpublish events.
+- Completed sessions are split at UTC Monday boundaries before incrementing `PublisherMicTime`; client-submitted microphone duration is never accepted.
+- Apply the new migration `202612230002_livekit_mic_webhooks` only after review in a disposable database. The migration is committed but not applied.
