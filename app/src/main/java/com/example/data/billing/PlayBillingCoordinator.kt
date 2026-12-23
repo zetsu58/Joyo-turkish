@@ -342,7 +342,7 @@ class PlayBillingCoordinator(
                 labelTr = if (tier == "VIP_PLUS") "JOYO PLUS+" else "JOYO PLUS",
                 isActive = true,
                 expiresAtMillis = body.vipExpiresAtMillis,
-                autoRenewing = true,
+                autoRenewing = body.vipAutoRenewing ?: false,
                 billingSource = "PLAY_BILLING"
             )
         }
