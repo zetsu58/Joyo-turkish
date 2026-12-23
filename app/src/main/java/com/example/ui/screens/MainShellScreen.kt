@@ -134,12 +134,6 @@ fun MainShellScreen(
         firstIncomingDirectCall?.let { invite ->
             // The authenticated in-app prompt is now visible; remove the matching OS alert.
             JoyoNotificationHelper.cancelNotification(localContext, invite.id.hashCode())
-            JoyoNotificationHelper.postLocalNotification(
-                context = localContext,
-                notificationId = invite.id.hashCode(),
-                title = "Gelen JOYO sesli araması",
-                body = "Bir arkadaşın seni sesli görüşmeye davet ediyor. Uygulamayı açarak yanıtla."
-            )
         }
     }
     val billingActivity = remember(localContext) {
