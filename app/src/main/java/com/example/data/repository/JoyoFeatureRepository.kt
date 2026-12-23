@@ -1322,3 +1322,12 @@ class JoyoFeatureRepository(
         val response = api.endDirectCall("Bearer $token", inviteId)
         if (!response.isSuccessful) throw IllegalStateException("Çağrı sonlandırılamadı (HTTP ${response.code()}).")
     }
+
+
+    suspend fun fetchDirectCallInviteStatus(inviteId: String): Result<DirectCallInviteStatusDto> = runCatching {
+        require(runCatching { UUID.fromString(inviteId) }.isSuccess) { "Geçersiz çağrı kimliği." }
+        val token = actorActionToken()
+        val response = api.fetchDirectCallInviteStatus("Bearer $token", inviteId)
+        if (!response.isSuccessful) throw IllegalStateException("Çağrı durumu alınamadı (HTTP ${response.code()}).")
+        response.body() ?: throw IllegalStateException("Çağrı durumu yanıtı boş.")
+    }
