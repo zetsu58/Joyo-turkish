@@ -6,7 +6,7 @@ process.env.DATABASE_URL ??= "postgresql://joyo:joyo@localhost:5432/joyo_test";
 process.env.JWT_ACCESS_SECRET ??= "test-secret-that-is-at-least-32-characters-long";
 process.env.FCM_TOKEN_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString("base64");
 
-const { buildCallInviteMessage, encryptPushToken, hashPushToken, isUnregisteredFcmTokenResponse } = await import("./push.js");
+const { buildCallInviteMessage, encryptPushToken, hashPushToken, isUnregisteredFcmTokenResponse, splitPushDeviceBatches } = await import("./push.js");
 
 test("push token hash is deterministic and fixed length", () => {
   const token = "fcm-registration-token-for-automated-test-1234567890";
@@ -73,4 +73,20 @@ test("FCM successful responses are never stale-token signals", () => {
 test("FCM unregistered classification requires both NOT_FOUND and UNREGISTERED detail", () => {
   assert.equal(isUnregisteredFcmTokenResponse(404, JSON.stringify({ error: { status: "NOT_FOUND", details: [{ errorCode: "INVALID_ARGUMENT" }] } })), false);
   assert.equal(isUnregisteredFcmTokenResponse(400, JSON.stringify({ error: { status: "INVALID_ARGUMENT", details: [{ errorCode: "UNREGISTERED" }] } })), false);
+});
+
+test("FCM device batches cap concurrency at ten without dropping devices", () => {
+  const devices = Array.from({ length: 23 }, (_, index) => index);
+  const batches = splitPushDeviceBatches(devices, 10);
+  assert.deepEqual(batches.map(batch => batch.length), [10, 10, 3]);
+  assert.deepEqual(batches.flat(), devices);
+});
+test("FCM batching handles empty and exact-boundary device lists", () => {
+  assert.deepEqual(splitPushDeviceBatches([]), []);
+  assert.deepEqual(splitPushDeviceBatches(Array.from({ length: 20 }, (_, i) => i)).map(x => x.length), [10, 10]);
+});
+test("FCM batching rejects invalid concurrency limits", () => {
+  assert.throws(() => splitPushDeviceBatches([1], 0), /INVALID_PUSH_BATCH_SIZE/);
+  assert.throws(() => splitPushDeviceBatches([1], 51), /INVALID_PUSH_BATCH_SIZE/);
+  assert.throws(() => splitPushDeviceBatches([1], 1.5), /INVALID_PUSH_BATCH_SIZE/);
 });
