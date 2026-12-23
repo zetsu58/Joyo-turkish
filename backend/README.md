@@ -249,3 +249,6 @@ FCM is not yet production-enabled: Prisma client generation, a reviewed additive
 ### Push-token logout race protection
 
 FCM token registration and authenticated-device logout share a PostgreSQL transaction advisory lock keyed by account and installation. Registration rechecks the exact access-token refresh-session ID after acquiring the lock. This closes the late-token-refresh race: a registration that runs after logout sees the revoked session and is rejected; a registration that wins the lock first is removed by the following logout transaction. The lock is transaction-scoped and does not serialize unrelated devices. This change is code-only until backend build and concurrent PostgreSQL integration tests pass.
+
+
+Android incoming-call notification lifecycle: once the authenticated in-app incoming-call prompt is visible, the matching OS notification ID is cancelled to avoid a duplicate alert. The prompt and server-authoritative accept/decline flow remain available independently of notification permission. Android compilation and notification behavior still require device verification.
