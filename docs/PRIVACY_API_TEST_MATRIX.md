@@ -359,3 +359,19 @@ Execution status: cases 199–203 are specifications only and have not been exec
 219. Direct-call microphone mute/unmute is controlled by the LiveKit participant and does not toggle Android's global `AudioManager.isMicrophoneMute` state.
 
 Execution status: cases 204–218 are authored specifications only. No Android build, instrumentation test, FCM delivery test or two-device audio test has been executed. FCM is not configured in this repository; incoming-call notifications currently depend on the active app polling the authenticated inbox.
+
+
+## Direct-call foreground polling, backend authorization and connection timeout
+
+220. Incoming invitation polling starts immediately on Android lifecycle RESUMED.
+221. Incoming invitation polling is suspended when the app leaves RESUMED and resumes on foreground return.
+222. The foreground polling loop is cancelled with the lifecycle coroutine when the screen is disposed.
+223. A friendship accepted in either requester/recipient direction authorizes the direct-call invitation.
+224. A pending reverse-direction invitation prevents a second simultaneous cross-invitation.
+225. Outgoing invitation polling stops before processing a response if the active invite ID has changed.
+226. LiveKit connection handshake has a 20-second timeout and cleans up the temporary Room on failure.
+227. Caller cancellation clears the local call only after the backend confirms cancellation.
+228. If the callee accepts while caller cancellation is in flight, status polling remains active rather than silently dropping the accepted call.
+229. A killed Android process does not restart a microphone service that no longer owns a LiveKit Room.
+
+Execution status: cases 220–229 are authored specifications only. No build, unit/instrumentation test or backend integration test has been run.
