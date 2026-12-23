@@ -223,6 +223,10 @@ class JoyoViewModel(
 
     private val _publicProfile = MutableStateFlow<PublicProfileDto?>(null)
     val publicProfile: StateFlow<PublicProfileDto?> = _publicProfile.asStateFlow()
+    private val _publicProfileLoading = MutableStateFlow(false)
+    val publicProfileLoading: StateFlow<Boolean> = _publicProfileLoading.asStateFlow()
+    private var publicProfileRequestId = 0L
+    private var publicProfileLoadJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -1619,17 +1623,31 @@ class JoyoViewModel(
 
     fun openPublicProfile(userId: String) {
         if (userId.isBlank() || userId == currentUserId) return
-        viewModelScope.launch {
-            _publicProfile.value = null
-            repository.fetchPublicProfile(userId)
-                .onSuccess { _publicProfile.value = it }
-                .onFailure { err ->
-                    _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) }
-                }
+        publicProfileRequestId += 1
+        val requestId = publicProfileRequestId
+        publicProfileLoadJob?.cancel()
+        _publicProfile.value = null
+        _publicProfileLoading.value = true
+        publicProfileLoadJob = viewModelScope.launch {
+            try {
+                repository.fetchPublicProfile(userId)
+                    .onSuccess { if (requestId == publicProfileRequestId) _publicProfile.value = it }
+                    .onFailure { err ->
+                        if (requestId == publicProfileRequestId) {
+                            _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) }
+                        }
+                    }
+            } finally {
+                if (requestId == publicProfileRequestId) _publicProfileLoading.value = false
+            }
         }
     }
 
     fun dismissPublicProfile() {
+        publicProfileRequestId += 1
+        publicProfileLoadJob?.cancel()
+        publicProfileLoadJob = null
+        _publicProfileLoading.value = false
         _publicProfile.value = null
     }
 
