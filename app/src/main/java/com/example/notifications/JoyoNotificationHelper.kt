@@ -36,6 +36,10 @@ object JoyoNotificationHelper {
         }
     }
 
+    fun cancelNotification(context: Context, notificationId: Int) {
+        NotificationManagerCompat.from(context).cancel(notificationId)
+    }
+
     fun postLocalNotification(
         context: Context,
         notificationId: Int,
