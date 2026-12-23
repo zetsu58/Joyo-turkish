@@ -230,20 +230,25 @@ app.post("/api/v1/auth/password-reset/request", { config: { rateLimit: { max: 5,
 });
 
 app.post("/api/v1/auth/password-reset/confirm", { config: { rateLimit: { max: 8, timeWindow: "15 minutes" } } }, async (req, reply) => {
-  const p = z.object({ email: z.string().trim().email().max(320), code: z.string().regex(/^\d{6}$/), newPassword: z.string().min(10).max(128) }).safeParse(req.body);
+  const p = z.object({ email: z.string().trim().email().max(320), code: z.string().regex(/^[0-9]{6}$/), newPassword: z.string().min(10).max(128) }).safeParse(req.body);
   if (!p.success) return reply.code(400).send({ error: "INVALID_INPUT" });
-  const user = await prisma.user.findUnique({ where: { email: p.data.email.toLowerCase() } });
-  if (!user) return reply.code(400).send({ error: "INVALID_OR_EXPIRED_CODE" });
-  const record = await prisma.verificationCode.findFirst({ where: { userId: user.id, purpose: "PASSWORD_RESET", consumedAt: null, expiresAt: { gt: new Date() } }, orderBy: { createdAt: "desc" } });
-  if (!record || record.attempts >= 5 || record.codeHash !== hash(p.data.code)) {
-    if (record) await prisma.verificationCode.update({ where: { id: record.id }, data: { attempts: { increment: 1 } } });
+  const user = await prisma.user.findUnique({ where: { email: normalizeAuthEmail(p.data.email) } });
+  if (!user || !isSixDigitCode(p.data.code)) return reply.code(400).send({ error: "INVALID_OR_EXPIRED_CODE" });
+  const now = new Date();
+  const record = await prisma.verificationCode.findFirst({ where: { userId: user.id, purpose: "PASSWORD_RESET", consumedAt: null, expiresAt: { gt: now }, attempts: { lt: 5 } }, orderBy: { createdAt: "desc" } });
+  if (!record || record.codeHash !== hash(p.data.code)) {
+    if (record) await prisma.verificationCode.updateMany({ where: { id: record.id, consumedAt: null, expiresAt: { gt: now }, attempts: { lt: 5 } }, data: { attempts: { increment: 1 } } });
     return reply.code(400).send({ error: "INVALID_OR_EXPIRED_CODE" });
   }
-  await prisma.$transaction([
-    prisma.verificationCode.update({ where: { id: record.id }, data: { consumedAt: new Date() } }),
-    prisma.user.update({ where: { id: user.id }, data: { passwordHash: await argon2.hash(p.data.newPassword, { type: argon2.argon2id }) } }),
-    prisma.refreshSession.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } })
-  ]);
+  const passwordHash = await argon2.hash(p.data.newPassword, { type: argon2.argon2id });
+  const reset = await prisma.$transaction(async tx => {
+    const claimed = await tx.verificationCode.updateMany({ where: { id: record.id, purpose: "PASSWORD_RESET", codeHash: hash(p.data.code), consumedAt: null, expiresAt: { gt: now }, attempts: { lt: 5 } }, data: { consumedAt: now } });
+    if (claimed.count !== 1) return false;
+    await tx.user.update({ where: { id: user.id }, data: { passwordHash } });
+    await tx.refreshSession.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: now } });
+    return true;
+  });
+  if (!reset) return reply.code(400).send({ error: "INVALID_OR_EXPIRED_CODE" });
   return { reset: true };
 });
 
