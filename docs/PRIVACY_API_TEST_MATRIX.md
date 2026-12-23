@@ -530,3 +530,8 @@ Execution status: cases 307–317 are authored specifications; no backend build,
 318. Liveness and readiness endpoints bypass API rate limiting so infrastructure probes cannot consume user quotas or receive probe-induced 429 responses.
 319. PostgreSQL and Redis readiness probes execute concurrently to avoid serial dependency-check latency.
 320. Shutdown clears the retention timer as soon as signal handling begins, before Fastify drains active requests.
+
+
+321. A stalled PostgreSQL readiness probe times out and returns degraded readiness rather than hanging indefinitely.
+322. A stalled Redis readiness probe times out and returns degraded readiness rather than hanging indefinitely.
+323. PostgreSQL and Redis probes both start before either is awaited, preventing serial dependency-check latency.
