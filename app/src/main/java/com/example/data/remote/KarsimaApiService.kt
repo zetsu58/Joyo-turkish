@@ -102,6 +102,16 @@ data class SocialActorMessagesResponseDto(val messages: List<SocialActorMessageD
 @JsonClass(generateAdapter = true)
 data class SocialActorMessageCreateRequestDto(val body: String)
 
+@JsonClass(generateAdapter = true)
+data class SocialActorReportRequestDto(val reason: String, val details: String = "")
+
+@JsonClass(generateAdapter = true)
+data class SocialActorActionResponseDto(
+    val sent: Boolean? = null,
+    val accepted: Boolean? = null,
+    val blocked: Boolean? = null
+)
+
 
 @JsonClass(generateAdapter = true)
 data class MediaAssetAttachRequestDto(val assetId: String)
@@ -483,6 +493,37 @@ interface KarsimaApiService {
         @Path("actorRef", encoded = true) actorRef: String,
         @Body body: SocialActorMessageCreateRequestDto
     ): Response<SocialActorMessageDto>
+
+    @POST("api/v1/social/actors/{actorRef}/friend-request")
+    suspend fun sendFriendRequestByActorRef(
+        @Header("Authorization") bearerToken: String,
+        @Path("actorRef", encoded = true) actorRef: String
+    ): Response<SocialActorActionResponseDto>
+
+    @POST("api/v1/social/actors/{actorRef}/friend-accept")
+    suspend fun acceptFriendRequestByActorRef(
+        @Header("Authorization") bearerToken: String,
+        @Path("actorRef", encoded = true) actorRef: String
+    ): Response<SocialActorActionResponseDto>
+
+    @POST("api/v1/social/actors/{actorRef}/block")
+    suspend fun blockActorByReference(
+        @Header("Authorization") bearerToken: String,
+        @Path("actorRef", encoded = true) actorRef: String
+    ): Response<SocialActorActionResponseDto>
+
+    @DELETE("api/v1/social/actors/{actorRef}/block")
+    suspend fun unblockActorByReference(
+        @Header("Authorization") bearerToken: String,
+        @Path("actorRef", encoded = true) actorRef: String
+    ): Response<SocialActorActionResponseDto>
+
+    @POST("api/v1/social/actors/{actorRef}/report")
+    suspend fun reportActorByReference(
+        @Header("Authorization") bearerToken: String,
+        @Path("actorRef", encoded = true) actorRef: String,
+        @Body body: SocialActorReportRequestDto
+    ): Response<SocialActorActionResponseDto>
 
     @GET("api/v1/profiles/{userId}")
     suspend fun fetchPublicProfile(
