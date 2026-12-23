@@ -19,6 +19,7 @@ enum class MomentFilter(val labelTr: String) {
 data class MomentPostItem(
     val id: String,
     val authorId: String,
+    val actorRef: String? = null,
     val authorUsername: String,
     val authorCity: String,
     val authorVipLevel: Int,
