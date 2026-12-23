@@ -276,6 +276,54 @@ app.post("/api/v1/auth/logout", async (req, reply) => {
 });
 
 
+app.get("/api/v1/profiles/:userId", async (req, reply) => {
+  const viewerId = await authenticatedUser(req, reply, true);
+  if (!viewerId) return;
+  const params = z.object({ userId: z.string().uuid() }).safeParse(req.params);
+  if (!params.success) return reply.code(400).send({ error: "INVALID_PROFILE_ID" });
+
+  const target = await prisma.user.findUnique({
+    where: { id: params.data.userId, status: "ACTIVE" },
+    select: {
+      id: true,
+      birthDate: true,
+      profile: {
+        select: {
+          username: true, city: true, country: true, bio: true,
+          avatarAssetId: true, anonymousEverywhere: true, protectProfile: true,
+          hideAge: true, hideCharmLevel: true, hidePublisherBadge: true
+        }
+      }
+    }
+  });
+  if (!target?.profile) return reply.code(404).send({ error: "PROFILE_NOT_FOUND" });
+  if (target.id !== viewerId && target.profile.protectProfile) {
+    return reply.code(403).send({ error: "PROFILE_PROTECTED" });
+  }
+
+  const profile = target.profile;
+  const today = new Date();
+  let age: number | null = null;
+  if (!profile.hideAge) {
+    age = today.getUTCFullYear() - target.birthDate.getUTCFullYear();
+    const beforeBirthday = today.getUTCMonth() < target.birthDate.getUTCMonth()
+      || (today.getUTCMonth() === target.birthDate.getUTCMonth() && today.getUTCDate() < target.birthDate.getUTCDate());
+    if (beforeBirthday) age -= 1;
+  }
+
+  reply.header("Cache-Control", "private, no-store");
+  return {
+    displayName: profile.anonymousEverywhere ? "Gizli Kişi" : (profile.username ?? "JOYO üyesi"),
+    city: profile.city,
+    country: profile.country,
+    bio: profile.bio,
+    avatarAssetId: profile.avatarAssetId,
+    age,
+    charmLevelVisible: !profile.hideCharmLevel,
+    publisherBadgeVisible: !profile.hidePublisherBadge
+  };
+});
+
 app.get("/api/v1/users/me",async(req,reply)=>{
   const userId=await authenticatedUser(req,reply,true); if(!userId) return;
   const user=await prisma.user.findUnique({where:{id:userId},include:{profile:true}});
