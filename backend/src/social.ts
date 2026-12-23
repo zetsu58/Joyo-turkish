@@ -6,6 +6,7 @@ import { config } from "./config.js";
 import { prisma } from "./db.js";
 import { createSocialActorRef, readSocialActorRef } from "./social-actor-ref.js";
 import { encryptPushToken, hashPushToken, sendCallInvitePush } from "./push.js";
+import { lockPushDevice } from "./push-device-lock.js";
 
 const accessKey = new TextEncoder().encode(config.JWT_ACCESS_SECRET);
 async function requireVerifiedUser(req: any, reply: any): Promise<string | null> {
@@ -33,6 +34,7 @@ async function requireVerifiedUser(req: any, reply: any): Promise<string | null>
     if (!user.emailVerifiedAt) {
       reply.code(403).send({ error: "EMAIL_NOT_VERIFIED" }); return null;
     }
+    (req as any).authSessionId = sessionId;
     return userId;
   } catch {
     reply.code(401).send({ error: "INVALID_ACCESS_TOKEN" }); return null;
@@ -69,7 +71,16 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     try { encryptedToken = encryptPushToken(body.data.token); }
     catch { return reply.code(503).send({ error: "PUSH_TOKEN_STORAGE_NOT_CONFIGURED" }); }
     const tokenHash = hashPushToken(body.data.token);
-    await prisma.$transaction(async tx => {
+    const sessionId = (req as any).authSessionId;
+    const registered = await prisma.$transaction(async tx => {
+      // This lock is shared with logout: either registration commits before logout deletes,
+      // or logout revokes first and this registration is rejected after the lock is acquired.
+      await lockPushDevice(tx, userId, deviceId);
+      const activeSession = await tx.refreshSession.findFirst({
+        where: { id: sessionId, userId, deviceId, revokedAt: null, expiresAt: { gt: new Date() } },
+        select: { id: true }
+      });
+      if (!activeSession) return false;
       // A rotated FCM token replaces the previous token for this user/device.
       await tx.pushDeviceToken.deleteMany({
         where: { userId, deviceId, tokenHash: { not: tokenHash } }
@@ -79,7 +90,9 @@ export async function registerSocialRoutes(app: FastifyInstance) {
         create: { userId, deviceId, tokenHash, encryptedToken, platform: body.data.platform },
         update: { userId, deviceId, encryptedToken, platform: body.data.platform }
       });
+      return true;
     });
+    if (!registered) return reply.code(401).send({ error: "SESSION_REVOKED" });
     return reply.code(204).send();
   });
 
