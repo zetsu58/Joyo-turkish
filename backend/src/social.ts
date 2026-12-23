@@ -399,6 +399,20 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     return { sent: true };
   });
 
+  app.post("/api/v1/social/actors/:actorRef/friend-decline", { config: { rateLimit: { max: 20, timeWindow: "1 hour" } } }, async (req, reply) => {
+    const viewerId = await requireVerifiedUser(req, reply); if (!viewerId) return;
+    const p = z.object({ actorRef: z.string().min(20).max(2048) }).safeParse(req.params);
+    if (!p.success) return reply.code(400).send({ error: "INVALID_ACTOR_REF" });
+    const peerId = readSocialActorRef(p.data.actorRef, viewerId);
+    if (!peerId || peerId === viewerId) return reply.code(404).send({ error: "ACTOR_NOT_FOUND" });
+    const result = await prisma.friendship.updateMany({
+      where: { requesterId: peerId, recipientId: viewerId, status: "PENDING" },
+      data: { status: "DECLINED" }
+    });
+    if (!result.count) return reply.code(404).send({ error: "REQUEST_NOT_FOUND" });
+    return { declined: true };
+  });
+
   app.post("/api/v1/social/actors/:actorRef/friend-accept", { config: { rateLimit: { max: 20, timeWindow: "1 hour" } } }, async (req, reply) => {
     const viewerId = await requireVerifiedUser(req, reply); if (!viewerId) return;
     const p = z.object({ actorRef: z.string().min(20).max(2048) }).safeParse(req.params);
