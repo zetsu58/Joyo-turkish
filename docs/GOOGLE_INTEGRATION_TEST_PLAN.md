@@ -8,7 +8,7 @@ Bu belge, mevcut Android ve backend entegrasyonunu Google Console ayarlarıyla b
 - Android Google Credential Manager ve backend aynı **Web OAuth Client ID** değerini kullanır: `GOOGLE_WEB_CLIENT_ID`.
 - Jeton paketleri (tek seferlik ürün / INAPP): `joyo_coins_100`, `joyo_coins_300`, `joyo_coins_750`.
 - Abonelikler (SUBS): `joyo_vip_monthly`, `joyo_vip_plus_monthly`.
-- Backend Play ürün kimliklerini kendi sunucu kataloğunda doğrular; Android'den gelen fiyat veya jeton miktarı güvenilir kabul edilmez.
+- Backend Play ürün kimliklerini kendi sunucu kataloğunda doğrular; Android'den gelen fiyat veya jeton miktarı güvenilir kabul edilmez. Satın alma başlatılırken JOYO kullanıcı UUID'si SHA-256 ile obfuscate edilerek Play'e gönderilir; backend aynı değeri fiş yanıtında doğrular ve başka JOYO hesabına ait fişi reddeder.
 - Play satın alma doğrulama endpoint'i: `POST /api/v1/billing/play/verify`.
 - Abonelik olay endpoint'i: `POST /api/v1/billing/play/rtdn`.
 
@@ -34,7 +34,7 @@ Bu belge, mevcut Android ve backend entegrasyonunu Google Console ayarlarıyla b
 13. Hizmet hesabını Play Console > Kullanıcılar ve izinler bölümünden davet edin; satın alma doğrulama için gerekli finansal veri/sipariş görüntüleme ve sipariş/abonelik yönetme izinlerini verin. JSON anahtarını yalnızca backend secret manager'a koyun.
 14. Backend secrets içine `GOOGLE_PLAY_PACKAGE_NAME=com.aistudio.karsima.mxtqzp` ve `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` değerlerini girin. JSON dosyasını GitHub'a veya Android APK'ya koymayın.
 15. Uygulamayı Internal testing kanalına yükleyin; lisans test kullanıcılarını ekleyip Play Store opt-in bağlantısından kurun. Sideload edilen sıradan debug APK ile gerçek Play ödeme akışını varsaymayın.
-16. Lisans testinde başarılı jeton alımını, abonelik alımını, iptal edilen ödeme akışını, bekleyen ödemeyi, uygulama yeniden açıldığında bekleyen satın alımın yeniden sorgulanmasını ve aynı fişin ikinci kez kredi vermemesini deneyin.
+16. Lisans testinde başarılı jeton alımını, abonelik alımını, iptal edilen ödeme akışını, bekleyen ödemeyi, uygulama yeniden açıldığında bekleyen satın alımın yeniden sorgulanmasını, aynı fişin ikinci kez kredi vermemesini ve başka JOYO hesabına ait fişin reddedilmesini deneyin.
 
 ### Abonelik olayları ve denetim — 17–20
 
