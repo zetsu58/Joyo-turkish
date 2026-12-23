@@ -559,3 +559,5 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 - SIGTERM/SIGINT now trigger idempotent Fastify shutdown. Retention timer cleanup and Redis/Prisma disconnects are lifecycle-managed.
 - Account retention begins after the HTTP listener is available and uses a PostgreSQL transaction advisory lock to avoid simultaneous cleanup by multiple replicas.
 - Added `test:health` and cases 307–317. They are authored but not executed.
+
+- Health probes bypass API rate limiting, and PostgreSQL/Redis readiness checks run concurrently. Shutdown stops the retention timer immediately before draining active requests.
