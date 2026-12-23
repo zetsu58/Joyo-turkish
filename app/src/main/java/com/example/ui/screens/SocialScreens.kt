@@ -59,6 +59,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.example.data.remote.PublicProfileDto
+import com.example.data.remote.SocialActorMessageDto
 import com.example.domain.model.DirectMessage
 import com.example.domain.model.FriendItem
 import com.example.domain.model.FriendshipStatus
@@ -760,6 +762,125 @@ private fun FriendAvatar(
                     .align(Alignment.BottomEnd)
                     .background(KarsimaSuccess, CircleShape)
             )
+        }
+    }
+}
+
+
+/**
+ * Chat opened from an encrypted, viewer-bound social actor reference.
+ * This screen deliberately has no account UUID or legacy peer model.
+ */
+@Composable
+fun ActorReferenceChatScreen(
+    profile: PublicProfileDto?,
+    messages: List<SocialActorMessageDto>,
+    isLoading: Boolean,
+    error: String?,
+    onRefresh: () -> Unit,
+    onSendMessage: suspend (String) -> Boolean,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    BackHandler(onBack = onBack)
+    var inputText by remember { mutableStateOf("") }
+    var isSending by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    Surface(
+        color = Color(0xFF120F20),
+        contentColor = Color.White,
+        modifier = modifier.fillMaxSize().imePadding().testTag("joyo_actor_reference_chat_screen")
+    ) {
+        Column(
+            modifier = Modifier.background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(
+                    listOf(Color(0xFF120F20), Color(0xFF1D142B), Color(0xFF120F20))
+                )
+            ).fillMaxSize()
+        ) {
+            Surface(color = Color(0xFF21172F), border = BorderStroke(1.dp, Color(0xFF493458))) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = onBack, modifier = Modifier.testTag("actor_chat_back")) {
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Geri")
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(profile?.displayName ?: if (isLoading) "Profil yükleniyor..." else "JOYO üyesi",
+                            style = MaterialTheme.typography.titleMedium)
+                        Text("Güvenli sohbet", style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    TextButton(onClick = onRefresh) { Text("Yenile") }
+                }
+            }
+            if (error != null) {
+                Text(error, color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
+            }
+            LazyColumn(
+                modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp),
+                contentPadding = PaddingValues(vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (isLoading && messages.isEmpty()) {
+                    item { KarsimaInfoCallout(title = "Sohbet yükleniyor", body = "Güvenli sohbet bağlantısı hazırlanıyor.") }
+                } else if (messages.isEmpty()) {
+                    item { KarsimaInfoCallout(title = "Yeni sohbet", body = "İlk mesajını göndererek sohbeti başlatabilirsin.") }
+                }
+                items(messages, key = { it.id }) { message ->
+                    val mine = message.direction == "OUTGOING"
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start
+                    ) {
+                        Surface(
+                            color = if (mine) Color(0xFF75418D) else Color(0xFF292035),
+                            shape = RoundedCornerShape(16.dp),
+                            border = if (mine) null else BorderStroke(1.dp, Color(0xFF493458)),
+                            modifier = Modifier.widthIn(max = 280.dp)
+                        ) {
+                            Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                                Text(message.body, color = Color(0xFFF0E8F5))
+                                Text(message.createdAt.take(16).replace("T", " "),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color(0xFFD2C4DB))
+                            }
+                        }
+                    }
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = inputText,
+                    onValueChange = { if (it.length <= 500) inputText = it },
+                    modifier = Modifier.weight(1f).testTag("actor_chat_input"),
+                    placeholder = { Text("Mesaj yaz...") },
+                    maxLines = 4
+                )
+                IconButton(
+                    enabled = inputText.isNotBlank() && !isSending,
+                    onClick = {
+                        val body = inputText.trim()
+                        if (body.isNotEmpty()) {
+                            isSending = true
+                            scope.launch {
+                                if (onSendMessage(body)) inputText = ""
+                                isSending = false
+                            }
+                        }
+                    },
+                    modifier = Modifier.testTag("actor_chat_send")
+                ) {
+                    Icon(Icons.AutoMirrored.Outlined.Send, contentDescription = "Mesaj gönder")
+                }
+            }
         }
     }
 }
