@@ -1,11 +1,100 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { Prisma } from "@prisma/client";
+import { z } from "zod";
 import { prisma } from "./db.js";
 import { calculateQuotaProgress, getUtcWeekWindow } from "./publisher-quota.js";
 
 type AuthUser = (req: FastifyRequest, reply: FastifyReply, allowUnverified?: boolean) => Promise<string | null>;
 
 export async function registerPublisherQuotaRoutes(app: FastifyInstance, authenticate: AuthUser) {
+  const quotaAdmins = new Set(
+    (process.env.WALLET_RECONCILIATION_ADMIN_USER_IDS ?? "").split(",").map(value => value.trim()).filter(Boolean)
+  );
+  const requireQuotaAdmin = async (req: FastifyRequest, reply: FastifyReply) => {
+    const userId = await authenticate(req, reply);
+    if (!userId) return null;
+    if (!quotaAdmins.has(userId)) {
+      reply.code(403).send({ error: "ADMIN_ACCESS_REQUIRED" });
+      return null;
+    }
+    return userId;
+  };
+
+  app.get("/api/v1/admin/publisher/quota-plans", async (req, reply) => {
+    const adminId = await requireQuotaAdmin(req, reply);
+    if (!adminId) return;
+    const plans = await prisma.publisherQuotaPlan.findMany({ orderBy: [{ isActive: "desc" }, { name: "asc" }] });
+    return plans.map(plan => ({
+      id: plan.id, name: plan.name, agencyId: plan.agencyId,
+      targetDiamonds: plan.targetDiamonds.toString(), targetMicMinutes: plan.targetMicMinutes,
+      rewardDiamonds: plan.rewardDiamonds.toString(), isActive: plan.isActive
+    }));
+  });
+
+  app.post("/api/v1/admin/publisher/quota-plans", async (req, reply) => {
+    const adminId = await requireQuotaAdmin(req, reply);
+    if (!adminId) return;
+    const body = z.object({
+      name: z.string().trim().min(2).max(80),
+      targetDiamonds: z.string().regex(/^[1-9][0-9]{0,17}$/),
+      targetMicMinutes: z.number().int().min(0).max(100000),
+      rewardDiamonds: z.string().regex(/^[1-9][0-9]{0,17}$/),
+      agencyId: z.string().uuid().nullable().optional()
+    }).safeParse(req.body);
+    if (!body.success) return reply.code(400).send({ error: "INVALID_QUOTA_PLAN" });
+    if (body.data.agencyId && !(await prisma.agency.findUnique({ where: { id: body.data.agencyId }, select: { id: true } }))) {
+      return reply.code(404).send({ error: "AGENCY_NOT_FOUND" });
+    }
+    try {
+      const plan = await prisma.publisherQuotaPlan.create({ data: {
+        name: body.data.name, targetDiamonds: BigInt(body.data.targetDiamonds),
+        targetMicMinutes: body.data.targetMicMinutes, rewardDiamonds: BigInt(body.data.rewardDiamonds),
+        agencyId: body.data.agencyId ?? null
+      }});
+      return reply.code(201).send({ id: plan.id, name: plan.name, created: true });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        return reply.code(409).send({ error: "QUOTA_PLAN_NAME_IN_USE" });
+      }
+      throw error;
+    }
+  });
+
+  app.patch("/api/v1/admin/publisher/quota-plans/:planId", async (req, reply) => {
+    const adminId = await requireQuotaAdmin(req, reply);
+    if (!adminId) return;
+    const params = z.object({ planId: z.string().uuid() }).safeParse(req.params);
+    const body = z.object({
+      name: z.string().trim().min(2).max(80).optional(),
+      targetDiamonds: z.string().regex(/^[1-9][0-9]{0,17}$/).optional(),
+      targetMicMinutes: z.number().int().min(0).max(100000).optional(),
+      rewardDiamonds: z.string().regex(/^[1-9][0-9]{0,17}$/).optional(),
+      isActive: z.boolean().optional()
+    }).strict().refine(value => Object.keys(value).length > 0).safeParse(req.body);
+    if (!params.success || !body.success) return reply.code(400).send({ error: "INVALID_QUOTA_PLAN_UPDATE" });
+    try {
+      const plan = await prisma.publisherQuotaPlan.update({
+        where: { id: params.data.planId },
+        data: {
+          ...(body.data.name !== undefined ? { name: body.data.name } : {}),
+          ...(body.data.targetDiamonds !== undefined ? { targetDiamonds: BigInt(body.data.targetDiamonds) } : {}),
+          ...(body.data.targetMicMinutes !== undefined ? { targetMicMinutes: body.data.targetMicMinutes } : {}),
+          ...(body.data.rewardDiamonds !== undefined ? { rewardDiamonds: BigInt(body.data.rewardDiamonds) } : {}),
+          ...(body.data.isActive !== undefined ? { isActive: body.data.isActive } : {})
+        }
+      });
+      return { updated: true, id: plan.id, isActive: plan.isActive };
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
+        return reply.code(404).send({ error: "QUOTA_PLAN_NOT_FOUND" });
+      }
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+        return reply.code(409).send({ error: "QUOTA_PLAN_NAME_IN_USE" });
+      }
+      throw error;
+    }
+  });
+
   app.get("/api/v1/publisher/quota", { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } }, async (req, reply) => {
     reply.header("Cache-Control", "private, no-store, max-age=0");
     reply.header("Vary", "Authorization");
