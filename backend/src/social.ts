@@ -636,8 +636,9 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     const invite = await prisma.directCallInvite.findFirst({ where: { id: p.data.inviteId, OR: [{ callerId: userId }, { calleeId: userId }] }, select: { id: true, status: true, mode: true, createdAt: true, expiresAt: true } });
     if (!invite) return reply.code(404).send({ error: "CALL_NOT_FOUND" });
     if (invite.status === "RINGING" && invite.expiresAt <= new Date()) {
-      await prisma.directCallInvite.updateMany({ where: { id: invite.id, status: "RINGING" }, data: { status: "EXPIRED", respondedAt: new Date() } });
-      return { id: invite.id, status: "EXPIRED", mode: invite.mode, createdAt: invite.createdAt.toISOString(), expiresAt: invite.expiresAt.toISOString() };
+      await prisma.directCallInvite.updateMany({ where: { id: invite.id, status: "RINGING", expiresAt: { lte: new Date() } }, data: { status: "EXPIRED", respondedAt: new Date() } });
+      const current = await prisma.directCallInvite.findUnique({ where: { id: invite.id }, select: { status: true } });
+      return { id: invite.id, status: current?.status ?? "EXPIRED", mode: invite.mode, createdAt: invite.createdAt.toISOString(), expiresAt: invite.expiresAt.toISOString() };
     }
     return { id: invite.id, status: invite.status, mode: invite.mode, createdAt: invite.createdAt.toISOString(), expiresAt: invite.expiresAt.toISOString() };
   });
