@@ -603,8 +603,11 @@ Discovery UI follow-up: the profile card now exposes a confirmation step for blo
 
 ### LiveKit microphone quota ingestion (2026-12-23)
 - Added `POST /api/v1/webhooks/livekit` for LiveKit `application/webhook+json` events. The handler verifies the JWT signature/issuer and compares its SHA-256 claim to the exact raw body using a constant-time comparison.
-- Processes microphone `track_published`/`track_unpublished` and `participant_disconnected`; ignores non-microphone tracks and unknown participants.
+- Processes microphone `track_published`, `track_unpublished`, `track_muted`, `track_unmuted` and `participant_disconnected`; muted intervals are excluded. Non-microphone tracks and unknown participants are ignored.
 - Added durable unique payload-hash receipts, per-room/member PostgreSQL advisory locks, active track SID tracking and monotonic event-time checks to make duplicate and stale deliveries non-crediting.
 - Session seconds are split across UTC weekly boundaries and persisted into `PublisherMicTime`. The client has no endpoint to submit or edit microphone time.
 - Added migration `202612230002_livekit_mic_webhooks` and five pure UTC-splitting test cases. They are authored, not executed.
 - **Not yet verified:** Prisma schema validation/client generation, migration replay on disposable PostgreSQL, TypeScript build, LiveKit signed-webhook integration test and real LiveKit event delivery. Configure the LiveKit webhook destination explicitly; no production settings were changed.
+
+- Room close and participant-leave APIs flush any active mic session under the same advisory lock before deleting membership rows, so a delayed disconnect webhook cannot lose the final session.
+- Identity resolution also accounts for the account-wide anonymous mode. Invalid or excessively stale/future event timestamps are rejected with HTTP 400.
