@@ -62,13 +62,16 @@ export async function registerSocialRoutes(app: FastifyInstance) {
       platform: z.enum(["ANDROID"]).default("ANDROID")
     }).safeParse(req.body);
     if (!body.success) return reply.code(400).send({ error: "INVALID_PUSH_DEVICE" });
+    const deviceIdHeader = req.headers["x-device-id"];
+    const deviceId = typeof deviceIdHeader === "string" && deviceIdHeader.length >= 8 && deviceIdHeader.length <= 128 ? deviceIdHeader : null;
+    if (!deviceId) return reply.code(400).send({ error: "DEVICE_ID_REQUIRED" });
     let encryptedToken: string;
     try { encryptedToken = encryptPushToken(body.data.token); }
     catch { return reply.code(503).send({ error: "PUSH_TOKEN_STORAGE_NOT_CONFIGURED" }); }
     await prisma.pushDeviceToken.upsert({
       where: { tokenHash: hashPushToken(body.data.token) },
-      create: { userId, tokenHash: hashPushToken(body.data.token), encryptedToken, platform: body.data.platform },
-      update: { userId, encryptedToken, platform: body.data.platform }
+      create: { userId, deviceId, tokenHash: hashPushToken(body.data.token), encryptedToken, platform: body.data.platform },
+      update: { userId, deviceId, encryptedToken, platform: body.data.platform }
     });
     return reply.code(204).send();
   });
