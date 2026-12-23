@@ -711,6 +711,13 @@ class JoyoFeatureRepository(
         if (!response.isSuccessful) throw IllegalStateException("Arkadaşlık isteği onaylanamadı (HTTP ${response.code()}).")
     }
 
+    suspend fun declineFriendRequestByActorRef(actorRef: String): Result<Unit> = runCatching {
+        require(actorRef.startsWith("v1.") && actorRef.length <= 2048) { "Geçersiz kullanıcı referansı." }
+        val service = apiService ?: throw IllegalStateException("Sosyal servis kullanılamıyor.")
+        val response = service.declineFriendRequestByActorRef("Bearer " + actorActionToken(), actorRef)
+        if (!response.isSuccessful) throw IllegalStateException("Arkadaşlık isteği reddedilemedi (HTTP ${response.code()}).")
+    }
+
     suspend fun blockActorByRef(actorRef: String): Result<Unit> = runCatching {
         require(actorRef.startsWith("v1.") && actorRef.length <= 2048) { "Geçersiz kullanıcı referansı." }
         val service = apiService ?: throw IllegalStateException("Sosyal servis kullanılamıyor.")
