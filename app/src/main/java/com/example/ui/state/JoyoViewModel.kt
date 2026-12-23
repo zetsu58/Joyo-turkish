@@ -2256,8 +2256,11 @@ class JoyoViewModel(
 
     private suspend fun waitForDirectCallAcceptance(inviteId: String, peerLabel: String) {
         repeat(23) {
+            if (_uiState.value.activeDirectCallInviteId != inviteId) return
             delay(2_000L)
+            if (_uiState.value.activeDirectCallInviteId != inviteId) return
             val status = repository.fetchDirectCallInviteStatus(inviteId).getOrNull()?.status
+            if (_uiState.value.activeDirectCallInviteId != inviteId) return
             when (status) {
                 "ACCEPTED" -> {
                     runCatching { connectAcceptedDirectCall(inviteId, peerLabel) }.onFailure { error ->
@@ -2335,21 +2338,34 @@ class JoyoViewModel(
 
     fun cancelPendingDirectCall() {
         val inviteId = _uiState.value.activeDirectCallInviteId ?: return
-        directCallWaitJob?.cancel()
-        directCallWaitJob = null
         viewModelScope.launch {
+            // Keep status polling alive until the server confirms cancellation. The callee may
+            // accept at the same moment the caller presses cancel.
             val cancelResult = repository.cancelActorCallInvite(inviteId)
-            _uiState.update {
-                it.copy(
-                    activeDirectCallInviteId = null,
-                    directCallPeerLabel = null,
-                    directCallConnecting = false,
-                    directCallConnected = false,
-                    directCallError = cancelResult.exceptionOrNull()?.message,
-                    bannerIsError = cancelResult.isFailure
-                )
+            if (cancelResult.isSuccess) {
+                directCallWaitJob?.cancel()
+                directCallWaitJob = null
+                _uiState.update {
+                    it.copy(
+                        activeDirectCallInviteId = null,
+                        directCallPeerLabel = null,
+                        directCallConnecting = false,
+                        directCallConnected = false,
+                        directCallError = null,
+                        bannerMessage = "Arama daveti iptal edildi.",
+                        bannerIsError = false
+                    )
+                }
+                stopAudioSessionIfIdle()
+            } else {
+                _uiState.update {
+                    it.copy(
+                        directCallError = cancelResult.exceptionOrNull()?.message
+                            ?: "İptal sunucuda doğrulanamadı; çağrı durumu kontrol ediliyor.",
+                        bannerIsError = true
+                    )
+                }
             }
-            stopAudioSessionIfIdle()
         }
     }
 
