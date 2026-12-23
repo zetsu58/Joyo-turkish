@@ -233,3 +233,12 @@ FCM is not yet production-enabled: Prisma client generation, a reviewed additive
 - Container startup no longer runs `prisma db push`. Schema changes must be applied as a separately reviewed release step.
 
 - Run `npm run test:fcm-config` to exercise FCM environment validation before enabling the sender.
+
+### Health checks and process lifecycle
+
+- `GET /health/live` is a dependency-free liveness endpoint for container restart checks.
+- `GET /health/ready` checks PostgreSQL and, when configured, Redis. It returns HTTP 503 when a required dependency is unavailable. `GET /health` remains a compatibility alias for readiness.
+- Health responses are not cacheable and expose only dependency state, never credentials or connection strings.
+- SIGTERM/SIGINT close Fastify gracefully; the retention timer, Redis client and Prisma client are closed through lifecycle hooks.
+- Expired-account cleanup starts after the listener is ready and uses a PostgreSQL transaction advisory lock so API replicas do not run the deletion simultaneously.
+- Run `npm run test:health` for the dependency-state helper tests.
