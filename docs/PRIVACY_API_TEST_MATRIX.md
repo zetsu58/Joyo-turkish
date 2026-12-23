@@ -226,3 +226,11 @@ Execution status: cases 115–125 are authored specifications. Android build, in
 138. Compose instrumentation tests cover actorRef propagation for accept and decline actions.
 
 Execution status: cases 126–138 are specifications; backend integration tests, Android build and instrumentation tests have not been run.
+
+
+139. Friend-list GET is rate-limited to 60 requests/minute per authenticated caller.
+140. Incoming-request GET is rate-limited to 60 requests/minute per authenticated caller.
+141. Friend-list projections suppress city and country when the target enables protectProfile.
+142. Incoming-request projections suppress city and country when the requester enables protectProfile.
+
+Execution status: cases 139–142 are specifications; they have not been executed.
