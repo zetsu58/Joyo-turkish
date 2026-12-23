@@ -80,8 +80,13 @@ The Android Moment cache stores optional actorRef values through a non-destructi
 ## Actor-reference action migration update
 
 - Viewer-bound actor-reference endpoints now cover friend requests, request acceptance, block/unblock and user reports.
-- Friend and incoming-request server projections include actorRef, while userId remains temporarily for compatibility.
+- Friend and incoming-request server projections include viewer-bound actorRef and no longer include raw userId fields. Android friend DTOs use actorRef as transient UI identity.
 - Moments cards wire friend-request, block and the reason-selection report dialog through actorRef. Comment rows use actorRef for profile navigation, friend request and block.
 - Report-by-reference stores the report, creates the block and removes friendship rows atomically. Block-by-reference stores the block and removes friendship rows atomically.
 - Android reason mapping keeps the API enum contract aligned for audio-inappropriate and scam report choices.
 - Remaining: friend-list and blocked-list UI still use local UUID-backed models; remove legacy response IDs only after those consumers and all moderation/call/report paths migrate. All tests/builds remain unexecuted.
+
+
+## Friend-list actor-reference update
+
+Accepted friends and incoming requests now omit raw account UUIDs from server projections. Android DTOs and ViewModel use the viewer-bound actorRef as a transient UI identity; overlapping refreshes are generation-guarded. Audio calling remains unavailable for actor-reference friends until a server-authoritative call invite/session API replaces the legacy local-only helper. This change is code-only and has not been built or tested.
