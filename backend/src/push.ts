@@ -84,24 +84,24 @@ export async function sendCallInvitePush(userId: string, inviteId: string): Prom
   let failed = 0;
   for (const batch of splitPushDeviceBatches(devices, 10)) {
     const outcomes = await Promise.allSettled(batch.map(async device => {
-    const token = decryptPushToken(device.encryptedToken);
-    const response = await fetch(
-      `https://fcm.googleapis.com/v1/projects/${encodeURIComponent(config.FIREBASE_PROJECT_ID!)}/messages:send`,
-      {
-        method: "POST",
-        headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
-        body: JSON.stringify(buildCallInviteMessage(token, inviteId)),
-        signal: AbortSignal.timeout(8_000)
+      const token = decryptPushToken(device.encryptedToken);
+      const response = await fetch(
+        `https://fcm.googleapis.com/v1/projects/${encodeURIComponent(config.FIREBASE_PROJECT_ID!)}/messages:send`,
+        {
+          method: "POST",
+          headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+          body: JSON.stringify(buildCallInviteMessage(token, inviteId)),
+          signal: AbortSignal.timeout(8_000)
+        }
+      );
+      if (response.ok) return;
+      const body = await response.text();
+      if (isUnregisteredFcmTokenResponse(response.status, body)) {
+        await prisma.pushDeviceToken.deleteMany({ where: { id: device.id } });
+        return;
       }
-    );
-    if (response.ok) return;
-    const body = await response.text();
-    if (isUnregisteredFcmTokenResponse(response.status, body)) {
-      await prisma.pushDeviceToken.deleteMany({ where: { id: device.id } });
-      return;
-    }
-    // Do not include FCM response bodies: they may contain provider diagnostics.
-    throw new Error(`FCM_SEND_FAILED_${response.status}`);
+      // Do not include FCM response bodies: they may contain provider diagnostics.
+      throw new Error(`FCM_SEND_FAILED_${response.status}`);
     }));
     failed += outcomes.filter(result => result.status === "rejected").length;
   }
