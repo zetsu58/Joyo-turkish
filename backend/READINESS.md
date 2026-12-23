@@ -329,3 +329,14 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 - The ViewModel tracks loading state, cancels an older request when another profile is selected, and ignores stale results.
 - This is UI wiring only; it does not remove raw author UUIDs from the Moments API or complete anonymous identity protection.
 - Instrumentation/build validation has not been run.
+
+
+## Encrypted social actor-reference rollout
+
+- Added `backend/src/social-actor-ref.ts`: AES-256-GCM opaque references derived from the access-token secret, bound to the requesting viewer and expiring after 12 hours.
+- Moments and comment responses now include additive `actorRef` values. Legacy UUID fields are still present for compatibility and remain a known privacy gap.
+- Added authenticated actor-reference profile and direct-message endpoints. Message projections expose direction but not sender/recipient UUIDs.
+- Added Android DTO, Retrofit and repository contracts for actor-reference profile/message operations.
+- Added `docs/SOCIAL_ACTOR_REFERENCE_CONTRACT.md` with rollout rules and security expectations.
+- No database migration is required for this additive API layer.
+- Build, typecheck, API integration tests and Android tests have not been run. Raw UUID removal remains pending until Room persistence, feed filtering, own-post detection, profile navigation and the chat UI are migrated together.
