@@ -244,3 +244,8 @@ FCM is not yet production-enabled: Prisma client generation, a reviewed additive
 - Run `npm run test:health` for the dependency-state helper tests.
 
 - Each PostgreSQL/Redis readiness probe has a 2.5-second timeout; a stalled dependency yields HTTP 503 instead of hanging the health endpoint.
+
+
+### Push-token logout race protection
+
+FCM token registration and authenticated-device logout share a PostgreSQL transaction advisory lock keyed by account and installation. Registration rechecks the exact access-token refresh-session ID after acquiring the lock. This closes the late-token-refresh race: a registration that runs after logout sees the revoked session and is rejected; a registration that wins the lock first is removed by the following logout transaction. The lock is transaction-scoped and does not serialize unrelated devices. This change is code-only until backend build and concurrent PostgreSQL integration tests pass.
