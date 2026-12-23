@@ -281,3 +281,19 @@ Execution status: cases 148–161 are specifications only; no migration, typeche
 171. A repeated end request is safe and does not reactivate the call.
 
 Execution status: cases 162–171 are specifications only; no LiveKit cloud request, migration, build or test has been run.
+
+
+## Direct-call status polling and Android session lifecycle
+
+172. Authenticated caller and callee can read only their own call invitation status.
+173. A third party cannot poll another account's call invitation.
+174. Expired ringing invitations transition to EXPIRED when status is queried.
+175. Caller polling stops and cancels the invitation after the bounded wait.
+176. Caller obtains media credentials only after the server reports ACCEPTED.
+177. Callee must accept before the app requests media credentials.
+178. Both Android paths connect using backend-issued LiveKit URL/token and keep the microphone disabled initially.
+179. Microphone enablement is explicit and routed through the LiveKit session.
+180. Ending the call disconnects the local SDK before server-side cleanup.
+181. Failed media-token or SDK connection attempts end the server call and clear local pending state.
+
+Execution status: cases 172–181 are specifications only; Android compilation, coroutine tests and two-device LiveKit tests have not been run.
