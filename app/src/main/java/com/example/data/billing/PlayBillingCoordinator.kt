@@ -45,7 +45,7 @@ sealed interface PlayPurchaseOutcome {
 /**
  * Google Play Billing entegrasyon sözleşmesi ve sunucu fiş doğrulama koordinatörü.
  * - Ürün kataloğunu Play Console SKU'larıyla eşler.
- * - Aynı purchaseToken/orderId için tekrar kredi yüklemesini engeller (idempotency).
+ * - Tekrar fişleri sunucu idempotency kaydıyla güvenli işler; tüketim/onaylama hatalarında yeniden denemeye izin verir.
  * - Satın alma yalnızca Play Store ürün/fiyat kataloğu hazır ve backend yapılandırılmışsa başlatılır.
  * - Jeton/VIP bakiyesi yalnızca backend fiş doğrulamasından sonra güncellenir.
  */
@@ -266,16 +266,8 @@ class PlayBillingCoordinator(
         val tokenDigest = MessageDigest.getInstance("SHA-256").digest(cleanToken.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
         val nonceKey = "play_purchase:$userId:$tokenDigest"
         val priorClaim = featureDao.getClaimedNonce(nonceKey)
-        val isSubscription = PlayBillingCatalog.products
-            .firstOrNull { it.productId == productId }
-            ?.isVipSubscription == true
-        // A subscription token is reused across renewals; the backend must re-check it
-        // to refresh the authoritative expiry even when this device has seen the token.
-        if (priorClaim != null && !isSubscription) {
-            return PlayPurchaseOutcome.DuplicateIgnored(
-                "Bu satın alma fişi daha önce işlendi (Yinelenen işlem koruması)."
-            )
-        }
+        // Always ask the backend to re-check an existing token. It owns idempotency
+        // and can retry Play consume/acknowledge after a previous transient failure.
 
         val service = apiService
             ?: return PlayPurchaseOutcome.BlockedOrUnavailable(
