@@ -3,6 +3,7 @@ package com.example.audio
 import android.content.Context
 import io.livekit.android.LiveKit
 import io.livekit.android.room.Room
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -33,14 +34,17 @@ class LiveKitVoiceRoomSession(context: Context) {
 
         val nextRoom = LiveKit.create(appContext)
         try {
-            nextRoom.connect(serverUrl, participantToken)
+            // Bound network handshakes so a dead endpoint cannot leave the UI in "connecting" forever.
+            withTimeout(20_000L) {
+                nextRoom.connect(serverUrl, participantToken)
+            }
             // Joining never opens the microphone automatically. The user must explicitly unmute.
             nextRoom.localParticipant.setMicrophoneEnabled(false)
             room = nextRoom
             activeRoomId = roomId
             microphonePublishAllowed = canPublishAudio
         } catch (error: Throwable) {
-            nextRoom.disconnect()
+            runCatching { nextRoom.disconnect() }
             throw error
         }
     }
