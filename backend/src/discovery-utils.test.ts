@@ -18,6 +18,10 @@ test("age bounds include exact birthdays for minimum and maximum age", () => {
   assert.equal(bounds.gte?.toISOString(), "1995-12-23T00:00:00.000Z");
 });
 
+test("18-year-old minimum is represented by the exact UTC birthday cutoff", () => {
+  assert.equal(ageBirthDateBounds(18, undefined, new Date("2026-12-23T00:00:00.000Z")).lte?.toISOString(), "2008-12-23T00:00:00.000Z");
+});
+
 test("age bounds support either side independently", () => {
   assert.deepEqual(ageBirthDateBounds(18, undefined, new Date("2026-12-23T00:00:00.000Z")), { lte: new Date("2008-12-23T00:00:00.000Z") });
   assert.deepEqual(ageBirthDateBounds(undefined, 35, new Date("2026-12-23T00:00:00.000Z")), { gte: new Date("1990-12-23T00:00:00.000Z") });
