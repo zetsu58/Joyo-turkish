@@ -433,3 +433,8 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 - Added incoming-call accept method, explicit microphone toggle and end-call disconnect/cleanup method.
 - Added cases 172–181 to the privacy/API test matrix.
 - Incoming-call UI/notification layer is not wired. No Android build, coroutine test or two-device audio test has been executed.
+
+
+- Media-token issuance rechecks that the accepted friendship still exists, in addition to block and account-status checks.
+- ViewModel exposes incoming invitation refresh, decline and explicit outgoing cancellation. The app shell still needs to invoke incoming refresh and render the incoming-call prompt.
+- Added API cases 182–186; not executed.
