@@ -108,4 +108,4 @@ The accepted-friends and incoming-request projections now omit raw peer/requeste
 - Android outgoing actorRef calls create an invite and poll status for a bounded period. On ACCEPTED, the client obtains the server media token and connects through LiveKitVoiceRoomSession.
 - Incoming call acceptance is exposed through acceptIncomingDirectCall; media credentials are fetched only after acceptance.
 - Direct-call microphone starts disabled. An explicit ViewModel method toggles the LiveKit microphone. End-call disconnects the SDK and requests backend cleanup.
-- Incoming-call UI/notification surface and real two-device testing remain open.
+- Incoming-call UI and local notification surface have since been added. FCM delivery and real two-device testing remain open.
