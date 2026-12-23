@@ -212,10 +212,8 @@ export async function registerPublisherQuotaRoutes(app: FastifyInstance, authent
   app.post("/api/v1/publisher/quota/:planId/claim", { config: { rateLimit: { max: 5, timeWindow: "1 minute" } } }, async (req, reply) => {
     const userId = await authenticate(req, reply);
     if (!userId) return;
-    const params = req.params as { planId?: string };
-    if (typeof params.planId !== "string" || !/^[0-9a-f-]{36}$/i.test(params.planId)) {
-      return reply.code(400).send({ error: "INVALID_QUOTA_PLAN_ID" });
-    }
+    const params = z.object({ planId: z.string().uuid() }).safeParse(req.params);
+    if (!params.success) return reply.code(400).send({ error: "INVALID_QUOTA_PLAN_ID" });
     const { startsAt, endsAt } = getUtcWeekWindow(new Date());
     try {
       const result = await prisma.$transaction(async tx => {
