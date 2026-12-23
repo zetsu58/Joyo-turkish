@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { splitMicSessionByUtcWeek } from "./livekit-webhook.js";
+import { splitMicSessionByUtcWeek } from "./publisher-quota.js";
 
 test("mic session wholly inside a UTC week creates one segment", () => {
   const result = splitMicSessionByUtcWeek(
