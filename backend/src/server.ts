@@ -99,7 +99,8 @@ await registerWalletRoutes(app, authenticatedUser);
 await registerMediaRoutes(app, authenticatedUser);
 await registerProgressionRoutes(app, authenticatedUser);
 await registerPrivacyRoutes(app, authenticatedUser);
-await registerPublisherQuotaRoutes(app, authenticatedUser);\nawait registerLiveKitWebhookRoutes(app);
+await registerPublisherQuotaRoutes(app, authenticatedUser);
+await registerLiveKitWebhookRoutes(app);
 
 const readinessHandler = async (_req: unknown, reply: any) => {
   const result = await getReadiness({
