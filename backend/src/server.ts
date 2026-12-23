@@ -25,6 +25,7 @@ import { registerPrivacyRoutes } from "./privacy.js";
 import { registerPublisherQuotaRoutes } from "./publisher-quota-routes.js";
 import { registerLiveKitWebhookRoutes } from "./livekit-webhook.js";
 import { getReadiness } from "./health.js";
+import { isSixDigitCode, normalizeAuthEmail } from "./auth-validation.js";
 
 const app = Fastify({
   logger: { level: config.NODE_ENV === "production" ? "info" : "debug", redact: ["req.headers.authorization","req.body.password","req.body.idToken","req.body.refreshToken","req.body.token"] },
@@ -122,7 +123,7 @@ app.get("/health", { config: { rateLimit: false } }, readinessHandler);
 app.post("/api/v1/auth/register", { config: { rateLimit: { max: 5, timeWindow: "15 minutes" } } }, async(req,reply)=>{
   const parsed=register.safeParse(req.body);
   if(!parsed.success) return reply.code(400).send({error:"INVALID_INPUT",details:parsed.error.flatten()});
-  const b=parsed.data, birth=new Date(`${b.birthDateIso}T00:00:00.000Z`), email=b.email.toLowerCase();
+  const b=parsed.data, birth=new Date(`${b.birthDateIso}T00:00:00.000Z`), email=normalizeAuthEmail(b.email);
   if (await isDeviceBanned(b.deviceId)) return reply.code(403).send({ error: "DEVICE_BANNED" });
   if(!adult(birth)) return reply.code(403).send({error:"AGE_RESTRICTED",message:"Joyo yalnızca 18 yaş ve üzeri kullanıcılar içindir."});
   try {
@@ -142,7 +143,7 @@ app.post("/api/v1/auth/login", { config: { rateLimit: { max: 10, timeWindow: "15
   const p=login.safeParse(req.body); if(!p.success) return reply.code(400).send({error:"INVALID_INPUT"});
   const b=p.data;
   if (await isDeviceBanned(b.deviceId)) return reply.code(403).send({ error: "DEVICE_BANNED" });
-  let u=await prisma.user.findUnique({where:{email:p.data.email.toLowerCase()}});
+  let u=await prisma.user.findUnique({where:{email:normalizeAuthEmail(p.data.email)}});
   if(!u?.passwordHash || !(await argon2.verify(u.passwordHash,b.password))) return reply.code(401).send({error:"INVALID_CREDENTIALS"});
   if(u.status==="BANNED") {
     await recordBannedDevice(b.deviceId, "Cihazla ilişkili hesap kalıcı olarak yasaklandı");
@@ -164,7 +165,7 @@ app.post("/api/v1/auth/google",async(req,reply)=>{
   try { const ticket=await new OAuth2Client(config.GOOGLE_WEB_CLIENT_ID).verifyIdToken({idToken:p.data.idToken,audience:config.GOOGLE_WEB_CLIENT_ID}); claims=ticket.getPayload(); }
   catch { return reply.code(401).send({error:"INVALID_GOOGLE_TOKEN"}); }
   if(!claims?.sub || !claims.email || !claims.email_verified) return reply.code(401).send({error:"UNVERIFIED_GOOGLE_ACCOUNT"});
-  let user=await prisma.user.findFirst({where:{OR:[{googleSubject:claims.sub},{email:claims.email.toLowerCase()}]}});
+  let user=await prisma.user.findFirst({where:{OR:[{googleSubject:claims.sub},{email:normalizeAuthEmail(claims.email)}]}});
   if(!user) {
     if(!p.data.birthDateIso || !p.data.kvkkAccepted) return reply.code(428).send({error:"GOOGLE_REGISTRATION_DETAILS_REQUIRED"});
     const birth=new Date(`${p.data.birthDateIso}T00:00:00.000Z`);
@@ -195,22 +196,25 @@ app.post("/api/v1/auth/refresh",async(req,reply)=>{
 });
 
 app.post("/api/v1/auth/verify-email",async(req,reply)=>{
-  const p=z.object({email:z.string().email(),code:z.string().regex(/^\d{6}$/)}).safeParse(req.body);
+  const p=z.object({email:z.string().trim().email().max(320),code:z.string().regex(/^[0-9]{6}$/)}).safeParse(req.body);
   if(!p.success) return reply.code(400).send({error:"INVALID_INPUT"});
-  const u=await prisma.user.findUnique({where:{email:p.data.email.toLowerCase()}});
-  if(!u) return reply.code(400).send({error:"INVALID_OR_EXPIRED_CODE"});
-  const record=await prisma.verificationCode.findFirst({where:{userId:u.id,purpose:"EMAIL_VERIFY",consumedAt:null,expiresAt:{gt:new Date()}},orderBy:{createdAt:"desc"}});
-  if(!record || record.attempts>=5 || record.codeHash!==hash(p.data.code)) {
-    if(record) await prisma.verificationCode.update({where:{id:record.id},data:{attempts:{increment:1}}});
+  const u=await prisma.user.findUnique({where:{email:normalizeAuthEmail(p.data.email)}});
+  if(!u || !isSixDigitCode(p.data.code)) return reply.code(400).send({error:"INVALID_OR_EXPIRED_CODE"});
+  const now=new Date();
+  const record=await prisma.verificationCode.findFirst({where:{userId:u.id,purpose:"EMAIL_VERIFY",consumedAt:null,expiresAt:{gt:now},attempts:{lt:5}},orderBy:{createdAt:"desc"}});
+  if(!record || record.codeHash!==hash(p.data.code)){
+    if(record) await prisma.verificationCode.updateMany({where:{id:record.id,consumedAt:null,expiresAt:{gt:now},attempts:{lt:5}},data:{attempts:{increment:1}}});
     return reply.code(400).send({error:"INVALID_OR_EXPIRED_CODE"});
   }
-  await prisma.$transaction([
-    prisma.verificationCode.update({where:{id:record.id},data:{consumedAt:new Date()}}),
-    prisma.user.update({where:{id:u.id},data:{emailVerifiedAt:new Date()}})
-  ]);
+  const claimed=await prisma.$transaction(async tx=>{
+    const result=await tx.verificationCode.updateMany({where:{id:record.id,purpose:"EMAIL_VERIFY",codeHash:hash(p.data.code),consumedAt:null,expiresAt:{gt:now},attempts:{lt:5}},data:{consumedAt:now}});
+    if(result.count!==1) return false;
+    await tx.user.update({where:{id:u.id},data:{emailVerifiedAt:now}});
+    return true;
+  });
+  if(!claimed) return reply.code(400).send({error:"INVALID_OR_EXPIRED_CODE"});
   return {verified:true};
 });
-
 
 app.post("/api/v1/auth/password-reset/request", { config: { rateLimit: { max: 5, timeWindow: "15 minutes" } } }, async (req, reply) => {
   const p = z.object({ email: z.string().trim().email().max(320) }).safeParse(req.body);
