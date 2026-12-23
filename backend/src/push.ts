@@ -31,6 +31,13 @@ export function isUnregisteredFcmTokenResponse(status: number, body: string): bo
   }
 }
 
+export function splitPushDeviceBatches<T>(items: T[], batchSize = 10): T[][] {
+  if (!Number.isInteger(batchSize) || batchSize < 1 || batchSize > 50) throw new Error("INVALID_PUSH_BATCH_SIZE");
+  const batches: T[][] = [];
+  for (let index = 0; index < items.length; index += batchSize) batches.push(items.slice(index, index + batchSize));
+  return batches;
+}
+
 export function hashPushToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
@@ -65,6 +72,7 @@ export async function sendCallInvitePush(userId: string, inviteId: string): Prom
   }
   const devices = await prisma.pushDeviceToken.findMany({
     where: { userId, platform: "ANDROID" },
+    orderBy: { updatedAt: "desc" },
     select: { id: true, encryptedToken: true }
   });
   if (!devices.length) return;
@@ -73,7 +81,9 @@ export async function sendCallInvitePush(userId: string, inviteId: string): Prom
   const accessToken = typeof access === "string" ? access : access.token;
   if (!accessToken) throw new Error("FCM_ACCESS_TOKEN_UNAVAILABLE");
 
-  const outcomes = await Promise.allSettled(devices.map(async device => {
+  let failed = 0;
+  for (const batch of splitPushDeviceBatches(devices, 10)) {
+    const outcomes = await Promise.allSettled(batch.map(async device => {
     const token = decryptPushToken(device.encryptedToken);
     const response = await fetch(
       `https://fcm.googleapis.com/v1/projects/${encodeURIComponent(config.FIREBASE_PROJECT_ID!)}/messages:send`,
@@ -92,7 +102,8 @@ export async function sendCallInvitePush(userId: string, inviteId: string): Prom
     }
     // Do not include FCM response bodies: they may contain provider diagnostics.
     throw new Error(`FCM_SEND_FAILED_${response.status}`);
-  }));
-  const failed = outcomes.filter(result => result.status === "rejected").length;
+    }));
+    failed += outcomes.filter(result => result.status === "rejected").length;
+  }
   if (failed > 0) throw new Error(`FCM_SEND_FAILED_FOR_${failed}_DEVICE(S)`);
 }
