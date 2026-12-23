@@ -55,6 +55,30 @@ class ProductionContractsUnitTest {
     }
 
     @Test
+    fun playBillingCatalogMatchesThePublishedServerContract() {
+        val products = PlayBillingCatalog.products
+        val expectedIds = setOf(
+            "joyo_coins_100",
+            "joyo_coins_300",
+            "joyo_coins_750",
+            "joyo_vip_monthly",
+            "joyo_vip_plus_monthly"
+        )
+        assertEquals(expectedIds, products.map { it.productId }.toSet())
+        assertEquals(products.size, products.map { it.productId }.toSet().size)
+        assertEquals(
+            mapOf("joyo_coins_100" to 100L, "joyo_coins_300" to 300L, "joyo_coins_750" to 750L),
+            products.filterNot { it.isVipSubscription }.associate { it.productId to it.coinAmount!! }
+        )
+        assertEquals(
+            setOf("joyo_vip_monthly", "joyo_vip_plus_monthly"),
+            products.filter { it.isVipSubscription }.map { it.productId }.toSet()
+        )
+        assertTrue(products.single { it.productId == "joyo_vip_plus_monthly" }.isVipPlus)
+        assertFalse(products.single { it.productId == "joyo_vip_monthly" }.isVipPlus)
+    }
+
+    @Test
     fun playBillingAndWeeklyBonusAreHonestWhenBackendUnconfigured() {
         val defaultBonus = WeeklyHostBonusState()
         assertFalse(defaultBonus.isServerConfigured)
