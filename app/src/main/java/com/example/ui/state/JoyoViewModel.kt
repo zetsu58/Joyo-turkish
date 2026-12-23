@@ -2050,6 +2050,8 @@ class JoyoViewModel(
             repository.blockActorByRef(actorRef)
                 .onSuccess {
                     refreshMoments()
+                    refreshDiscovery()
+                    refreshDiscoveryMatches()
                     _uiState.update { it.copy(bannerMessage = "Kullanıcı engellendi.", bannerIsError = false) }
                 }
                 .onFailure { error -> _uiState.update { it.copy(bannerMessage = error.message ?: "Kullanıcı engellenemedi.", bannerIsError = true) } }
@@ -2061,6 +2063,8 @@ class JoyoViewModel(
             repository.reportActorByRef(actorRef, reason, details)
                 .onSuccess {
                     refreshMoments()
+                    refreshDiscovery()
+                    refreshDiscoveryMatches()
                     _uiState.update { it.copy(bannerMessage = "Kullanıcı şikayetin alındı ve engellendi.", bannerIsError = false) }
                 }
                 .onFailure { error -> _uiState.update { it.copy(bannerMessage = error.message ?: "Şikayet gönderilemedi.", bannerIsError = true) } }
