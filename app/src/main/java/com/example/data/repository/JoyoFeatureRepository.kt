@@ -136,7 +136,16 @@ class JoyoFeatureRepository(
         val token = sessionDataStore.sessionFlow.first().accessToken?.takeIf { it.isNotBlank() }
             ?: throw IllegalStateException("Oturum süresi dolmuş. Yeniden giriş yap.")
         val response = api.fetchMessagesByActorRef("Bearer " + token, actorRef)
-        if (!response.isSuccessful) throw IllegalStateException("Mesajlar alınamadı (HTTP ${response.code()}).")
+        if (!response.isSuccessful) {
+            val message = when (response.code()) {
+                401 -> "Oturum süresi dolmuş. Yeniden giriş yap."
+                403 -> "Bu kullanıcıyla sohbet engellenmiş."
+                404 -> "Sohbet referansının süresi dolmuş. Moment akışını yenileyip tekrar aç."
+                429 -> "Çok sık mesaj isteği gönderildi. Biraz sonra tekrar dene."
+                else -> "Mesajlar alınamadı (HTTP ${response.code()})."
+            }
+            throw IllegalStateException(message)
+        }
         response.body()?.messages ?: throw IllegalStateException("Mesaj sunucusu boş yanıt döndürdü.")
     }
 
@@ -151,7 +160,16 @@ class JoyoFeatureRepository(
         val response = api.sendMessageByActorRef(
             "Bearer " + token, actorRef, SocialActorMessageCreateRequestDto(cleanBody)
         )
-        if (!response.isSuccessful) throw IllegalStateException("Mesaj gönderilemedi (HTTP ${response.code()}).")
+        if (!response.isSuccessful) {
+            val message = when (response.code()) {
+                401 -> "Oturum süresi dolmuş. Yeniden giriş yap."
+                403 -> "Bu kullanıcıyla mesajlaşma engellenmiş."
+                404 -> "Sohbet referansının süresi dolmuş. Moment akışını yenileyip tekrar dene."
+                429 -> "Mesaj sınırına ulaştın. Biraz sonra tekrar dene."
+                else -> "Mesaj gönderilemedi (HTTP ${response.code()})."
+            }
+            throw IllegalStateException(message)
+        }
         response.body() ?: throw IllegalStateException("Mesaj sunucusu boş yanıt döndürdü.")
     }
 
