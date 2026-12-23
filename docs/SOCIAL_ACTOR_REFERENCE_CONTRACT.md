@@ -79,3 +79,14 @@ The Android ViewModel now seeds the contacts list from local Room data for fallb
 ## Friend-list payload hardening (2026-12-23)
 
 The accepted-friends and incoming-request projections now omit raw peer/requester UUIDs. Android's `ActorFriendDto` and `ActorFriendRequestDto` carry the viewer-bound `actorRef` as the transient UI identity. The ViewModel uses that opaque reference for the temporary `UserProfile.id` field; it must not be persisted as an account UUID or passed to UUID-only endpoints. Overlapping refreshes are generation-guarded so a late response cannot replace a newer list. Audio calling is deliberately hidden/blocked for actor-reference friends until a server-authoritative call invitation/session API exists; the legacy local-only call-session helper is not a safe substitute.
+
+
+## Direct-call invitation contract (phase 1)
+
+- POST /api/v1/social/actors/{actorRef}/call-invites creates a 45-second AUDIO invitation only for an accepted friend.
+- GET /api/v1/social/call-invites/incoming lists pending invitations for the authenticated callee and expires stale invitations.
+- POST /api/v1/social/call-invites/{inviteId}/respond accepts or declines; only the callee can transition a RINGING invitation.
+- POST /api/v1/social/call-invites/{inviteId}/cancel allows only the caller to cancel a ringing invitation.
+- Peer references are viewer-bound actorRefs; raw peer UUIDs are not returned.
+- Acceptance is signaling only. A separate LiveKit room creation/token/cleanup flow remains necessary for a real 1:1 call.
+- Prisma schema is additive; a reviewed migration and generated client are required before deployment. No database migration was applied.
