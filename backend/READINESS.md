@@ -348,3 +348,14 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 
 
 - Added four Node test cases in `backend/src/social-actor-ref.test.ts` and `npm run test:social-actor-ref` for viewer binding, ciphertext tampering, expiry and malformed references. The command is authored but has not been executed.
+
+
+## Actor-reference chat UI update
+
+- Added `ActorReferenceChatScreen`; it accepts only `PublicProfileDto` and `SocialActorMessageDto`, not a peer UUID or legacy `UserProfile`.
+- Wired the Moments chat action to pass the feed-issued actorRef when available. Cached legacy Moment rows without actorRef still use the compatibility fallback.
+- Actor-chat ViewModel state is separate from `activeChatPeer`; stale async responses are ignored when the active actorRef changes or the chat closes.
+- Repository methods map 401/403/404/429 to safe session, block, expired-reference and rate-limit messages.
+- Actor-message database queries now select only required columns; the API projection contains no senderId or recipientId.
+- Added `ActorReferenceChatScreenTest` and expanded privacy matrix cases 80–91. These tests are authored but not run.
+- No backend build/typecheck, Android build, instrumentation run, API integration test or deployment has been performed.
