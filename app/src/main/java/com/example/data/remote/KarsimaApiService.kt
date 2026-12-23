@@ -128,6 +128,14 @@ data class ActorFriendRequestDto(
 
 @JsonClass(generateAdapter = true)
 data class ActorFriendRequestsResponseDto(val requests: List<ActorFriendRequestDto>)
+@JsonClass(generateAdapter = true)
+data class DirectCallInviteCreateRequestDto(val mode: String = "AUDIO")
+@JsonClass(generateAdapter = true)
+data class DirectCallInviteDto(val id: String, val callerRef: String? = null, val displayName: String? = null, val mode: String = "AUDIO", val status: String? = null, val createdAt: String? = null, val expiresAt: String? = null)
+@JsonClass(generateAdapter = true)
+data class DirectCallInvitesResponseDto(val invites: List<DirectCallInviteDto> = emptyList())
+@JsonClass(generateAdapter = true)
+data class DirectCallInviteResponseRequestDto(val decision: String)
 
 @JsonClass(generateAdapter = true)
 data class SocialActorActionResponseDto(
@@ -614,6 +622,18 @@ interface KarsimaApiService {
 
     @GET("api/v1/media/{assetId}/url")
     suspend fun getMediaUrl(@Header("Authorization") bearerToken: String, @Path("assetId") assetId: String): Response<MediaUrlResponseDto>
+
+    @POST("api/v1/social/actors/{actorRef}/call-invites")
+    suspend fun createActorCallInvite(@Header("Authorization") bearerToken: String, @Path(value = "actorRef", encoded = true) actorRef: String, @Body body: DirectCallInviteCreateRequestDto): Response<DirectCallInviteDto>
+
+    @GET("api/v1/social/call-invites/incoming")
+    suspend fun fetchIncomingCallInvites(@Header("Authorization") bearerToken: String): Response<DirectCallInvitesResponseDto>
+
+    @POST("api/v1/social/call-invites/{inviteId}/respond")
+    suspend fun respondToCallInvite(@Header("Authorization") bearerToken: String, @Path("inviteId") inviteId: String, @Body body: DirectCallInviteResponseRequestDto): Response<DirectCallInviteDto>
+
+    @POST("api/v1/social/call-invites/{inviteId}/cancel")
+    suspend fun cancelCallInvite(@Header("Authorization") bearerToken: String, @Path("inviteId") inviteId: String): Response<Unit>
 
     @GET("api/v1/friends")
     suspend fun fetchActorFriends(
