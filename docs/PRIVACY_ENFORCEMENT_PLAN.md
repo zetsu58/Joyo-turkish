@@ -65,3 +65,8 @@ No build, integration test, migration, load test, or production deployment is im
 ## December 2026 UI wiring note
 
 The Moments feed now offers a profile-preview action backed by the existing public-profile API. The preview uses the server-filtered DTO and does not expose email, birth date or account ID in its rendered card. The feed's transport DTO still contains raw `authorId` and comment DTOs still contain raw `userId`; anonymous identity protection therefore remains incomplete until the opaque-reference migration is implemented end-to-end.
+
+
+## Actor-reference migration status
+
+The first additive migration layer is implemented: viewer-bound encrypted references (12-hour expiry), actor-profile lookup and actor-message GET/POST routes, plus Android API/repository contracts. The old UUID fields are intentionally still present in Moments and comment DTOs. Next, migrate Room persistence and all UI actions to actorRef; only then remove the legacy UUIDs. This change has not been built or integration-tested.
