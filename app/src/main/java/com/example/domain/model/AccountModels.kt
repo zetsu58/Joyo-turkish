@@ -59,7 +59,8 @@ data class UserProfile(
     val deletionScheduledAtMillis: Long? = null,
     val interests: List<String> = emptyList(),
     val createdAtMillis: Long = 0L,
-    val lastSeenAtMillis: Long = 0L
+    val lastSeenAtMillis: Long = 0L,
+    val actorRef: String? = null
 ) {
     val isProfileComplete: Boolean
         get() = username.isNotBlank() && birthDateIso.isNotBlank() && country.isNotBlank() && city.isNotBlank()
