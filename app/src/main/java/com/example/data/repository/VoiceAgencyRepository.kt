@@ -22,7 +22,13 @@ import com.example.data.local.VoiceRoomMessageEntity
 import com.example.data.local.VoiceRoomSeatEntity
 import com.example.data.local.WalletEntity
 import com.example.data.remote.AgencyCommissionListDto
-import com.example.data.remote.CoinBankMovementsResponseDto\nimport com.example.data.remote.PublisherQuotaSnapshotDto\nimport com.example.data.remote.PublisherQuotaHistoryResponseDto\nimport com.example.data.remote.PublisherQuotaClaimResponseDto
+import com.example.data.remote.CoinBankMovementsResponseDto
+import com.example.data.remote.PublisherQuotaSnapshotDto
+import com.example.data.remote.PublisherQuotaHistoryResponseDto
+import com.example.data.remote.PublisherQuotaClaimResponseDto
+import com.example.data.remote.PublisherQuotaSnapshotDto
+import com.example.data.remote.PublisherQuotaHistoryResponseDto
+import com.example.data.remote.PublisherQuotaClaimResponseDto
 import com.example.data.remote.BackendUnavailableException
 import com.example.data.remote.ClaimNonceRequestDto
 import com.example.data.remote.KarsimaApiService
@@ -2025,6 +2031,41 @@ class VoiceAgencyRepository(
         val response = service.fetchAgencyCoinBankMovements(agencyId, limit.coerceIn(1, 100))
         if (!response.isSuccessful || response.body() == null) {
             throw IllegalStateException("Coin Bank hareketleri alınamadı (HTTP ${response.code()}).")
+        }
+        response.body()!!
+    }
+
+
+    suspend fun fetchPublisherQuota(): Result<PublisherQuotaSnapshotDto> = runCatching {
+        val service = apiService ?: throw BackendUnavailableException("Yayıncı kota bilgisi için sunucu bağlantısı gerekli.")
+        val response = service.fetchPublisherQuota()
+        if (!response.isSuccessful || response.body() == null) {
+            throw IllegalStateException("Yayıncı kota bilgisi alınamadı (HTTP ${response.code()}).")
+        }
+        response.body()!!
+    }
+
+    suspend fun claimPublisherQuota(planId: String): Result<PublisherQuotaClaimResponseDto> = runCatching {
+        require(planId.isNotBlank()) { "Kota planı seçilmedi." }
+        val service = apiService ?: throw BackendUnavailableException("Kota ödülü yalnızca sunucu üzerinden talep edilebilir.")
+        val response = service.claimPublisherQuota(planId)
+        if (!response.isSuccessful || response.body() == null) {
+            val message = when (response.code()) {
+                403 -> "Aktif yayıncı ajans üyeliği gerekli."
+                404 -> "Kota planı bulunamadı veya artık aktif değil."
+                409 -> "Kota şartları henüz tamamlanmadı veya ödül daha önce alındı."
+                else -> "Kota ödülü talep edilemedi (HTTP ${response.code()})."
+            }
+            throw IllegalStateException(message)
+        }
+        response.body()!!
+    }
+
+    suspend fun fetchPublisherQuotaHistory(page: Int = 1): Result<PublisherQuotaHistoryResponseDto> = runCatching {
+        val service = apiService ?: throw BackendUnavailableException("Ödül geçmişi için sunucu bağlantısı gerekli.")
+        val response = service.fetchPublisherQuotaHistory(page.coerceAtLeast(1), 20)
+        if (!response.isSuccessful || response.body() == null) {
+            throw IllegalStateException("Yayıncı ödül geçmişi alınamadı (HTTP ${response.code()}).")
         }
         response.body()!!
     }
