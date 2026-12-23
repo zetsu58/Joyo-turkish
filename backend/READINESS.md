@@ -656,3 +656,11 @@ Discovery UI follow-up: the profile card now exposes a confirmation step for blo
 - Host-only moderator controls are exposed separately from moderator mute/kick/ban controls.
 - Added five Android DTO parsing tests for mute-state compatibility, timed/permanent ban response, moderation history, opaque moderator request and timed-ban request serialization. The active-ban date filter uses an API 24-compatible parser.
 - Android Gradle tests/build and live API integration are not run yet.
+
+
+### Room moderation hardening (2026-12-23)
+- LiveKit participant removal now resolves the same hidden identity used when issuing a token, including account-wide `anonymousEverywhere`; kick/ban no longer rely only on the room-specific privacy flag.
+- A shared pure policy helper now decides whether either privacy setting requires an opaque room identity. Room join/token/roster/permission-sync/removal paths use the same rule.
+- Unban now uses a conditional database update (`revokedAt: null` plus active expiry) rather than read-then-write, preventing two concurrent moderators from both reporting the same ban as successfully revoked.
+- Added a 20-case moderation authorization matrix and four hidden-identity policy tests to the backend pure test suite.
+- **Not executed:** `npm run test:voice-permissions`, TypeScript build, Prisma validation, database migration replay, LiveKit two-device kick/ban tests. The changes are committed; this is not a passing test report.
