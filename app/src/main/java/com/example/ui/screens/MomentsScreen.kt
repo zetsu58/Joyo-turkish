@@ -68,9 +68,11 @@ import com.example.domain.model.FriendshipStatus
 import com.example.domain.model.MomentFilter
 import com.example.domain.model.MomentPostItem
 import com.example.data.remote.MomentCommentDto
+import com.example.data.remote.PublicProfileDto
 import com.example.domain.model.LevelCatalog
 import com.example.domain.model.UserProfile
 import com.example.ui.components.KarsimaInfoCallout
+import com.example.ui.components.PublicProfileSummaryCard
 import com.example.ui.theme.KarsimaCoral
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -90,6 +92,9 @@ fun MomentsTab(
     onReportMoment: (String, String, String) -> Unit,
     onRefreshMoments: () -> Unit,
     onOpenChatWithAuthor: (String) -> Unit,
+    publicProfile: PublicProfileDto?,
+    onOpenPublicProfile: (String) -> Unit,
+    onDismissPublicProfile: () -> Unit,
     onEnterRoom: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -188,6 +193,7 @@ fun MomentsTab(
                         onDelete = { deleteTargetId = post.id },
                         onReport = { reportTargetId = post.id },
                         onOpenChat = { onOpenChatWithAuthor(post.authorId) },
+                        onOpenProfile = { onOpenPublicProfile(post.authorId) },
                         onEnterRoom = { post.activeRoomId?.let(onEnterRoom) }
                     )
                 }
@@ -195,6 +201,16 @@ fun MomentsTab(
         }
     }
 
+    publicProfile?.let { profile ->
+        AlertDialog(
+            onDismissRequest = onDismissPublicProfile,
+            title = { Text("Kullanıcı Profili") },
+            text = { PublicProfileSummaryCard(profile = profile) },
+            confirmButton = {
+                TextButton(onClick = onDismissPublicProfile) { Text("Kapat") }
+            }
+        )
+    }
     if (showComposeDialog) {
         ComposeMomentDialog(
             onDismiss = { showComposeDialog = false },
@@ -231,6 +247,7 @@ private fun MomentPostCard(
     onDelete: () -> Unit,
     onReport: () -> Unit,
     onOpenChat: () -> Unit,
+    onOpenProfile: () -> Unit,
     onEnterRoom: () -> Unit
 ) {
     val tierLabel = LevelCatalog.richClubTiers.firstOrNull { it.level == post.authorVipLevel }?.labelTr ?: "Yeni Üye"
@@ -292,6 +309,7 @@ private fun MomentPostCard(
                     TextButton(onClick = onDelete) { Text("Sil") }
                 } else {
                     Column(horizontalAlignment = Alignment.End) {
+                    TextButton(onClick = onOpenProfile) { Text("Profili Gör") }
                     OutlinedButton(
                         onClick = onOpenChat,
                         shape = RoundedCornerShape(12.dp),
