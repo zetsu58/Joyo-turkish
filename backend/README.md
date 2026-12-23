@@ -153,7 +153,10 @@ The Moments feed includes a profile-preview action backed by `GET /api/v1/profil
 The authenticated Moments and comment APIs now add viewer-bound, 12-hour encrypted `actorRef` values. New profile and direct-message routes accept these references and return allowlisted profile/message projections without account UUIDs. Android DTO, Retrofit and repository support is present. This is an additive migration: legacy `authorId` / `userId` fields are still returned because Room storage, feed filtering, profile actions and chat navigation still consume UUIDs. See `docs/SOCIAL_ACTOR_REFERENCE_CONTRACT.md`. No build or integration test has been run for this change.
 
 
-Android persists the optional Moment `actorRef` in Room schema version 7 (non-destructive 6→7 migration). Fresh Moments use the opaque-reference profile endpoint; older cached rows temporarily fall back to the legacy UUID endpoint. The actor-reference message repository contract is available, but the existing chat UI still needs migration before raw UUID fields can be removed.
+Android persists the optional Moment `actorRef` in Room schema version 7 (non-destructive 6→7 migration). Fresh Moments use the opaque-reference profile endpoint; older cached rows temporarily fall back to the legacy UUID endpoint. The Moments chat action now prefers actorRef and opens a dedicated UUID-free chat screen backed by actor-reference profile/message APIs. Friend-list conversations and friend/block/report actions still use legacy UUID paths, so raw UUID fields remain in the feed/comment DTOs until the complete consumer migration.
 
 
 Actor-reference helper tests are available with `npm run test:social-actor-ref` (not yet executed in this workspace).
+
+
+The actor-reference chat UI includes isolated ViewModel state, safe 401/403/404/429 handling, expired-reference recovery through a Moment feed refresh, and a Compose instrumentation test specification. Actor-message database queries use a minimal column projection; API responses omit sender/recipient UUIDs. The UI test and all build/typecheck/integration validation remain unexecuted.
