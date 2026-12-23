@@ -54,3 +54,6 @@ The schema, backend route module, helper tests and documentation are committed t
 ## Android client integration update
 
 Android transport DTOs, authenticated Retrofit endpoints, repository methods, ViewModel loading/swipe/match state, a dedicated Compose Keşfet tab and existing actor-reference chat handoff have been added. A Compose test file covers swipe actorRef dispatch and match handoff. This is code committed only: Gradle build, Compose test execution, Prisma migration/client generation and backend integration tests remain outstanding. The initial card uses a safe initials placeholder; avatar media resolution is a separate follow-up.
+
+
+Discovery UI follow-up: the profile card now exposes a confirmation step for blocking and a reason selector for reports. These actions reuse the existing actor-reference moderation endpoints; after success the ViewModel refreshes discovery and match lists so blocked/reported accounts disappear. Compose tests cover swipe dispatch, empty/error recovery and match-to-chat handoff; moderation dialog behavior still needs device/UI test execution.
