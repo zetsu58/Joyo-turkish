@@ -17,6 +17,23 @@ class BackendUrlPolicyTest {
         assertEquals("https://api.joyoapp.com/", BackendUrlPolicy.resolve(" https://api.joyoapp.com/ ", false))
     }
 
+    @Test fun preservesPercentEncodedBasePath() {
+        assertEquals("https://api.joyoapp.com/my%20api/", BackendUrlPolicy.resolve("https://api.joyoapp.com/my%20api", false))
+    }
+
+    @Test fun preservesEncodedSlashInBasePath() {
+        assertEquals("https://api.joyoapp.com/v1%2Fprivate/", BackendUrlPolicy.resolve("https://api.joyoapp.com/v1%2Fprivate", false))
+    }
+
+    @Test fun acceptsIpv6LoopbackOnlyInDebug() {
+        assertEquals("http://[::1]:8080/", BackendUrlPolicy.resolve("http://[::1]:8080", true))
+        assertNull(BackendUrlPolicy.resolve("http://[::1]:8080", false))
+    }
+
+    @Test fun rejectsOpaqueAndDotOnlyUrls() {
+        assertNull(BackendUrlPolicy.resolve("https:api.joyoapp.com", false))
+    }
+
     @Test fun acceptsEmulatorLoopbackHttpOnlyInDebug() {
         assertEquals("http://10.0.2.2:8080/", BackendUrlPolicy.resolve("http://10.0.2.2:8080", true))
         assertNull(BackendUrlPolicy.resolve("http://10.0.2.2:8080", false))
