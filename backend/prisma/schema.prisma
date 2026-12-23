@@ -733,8 +733,9 @@ model PushDeviceToken {
   tokenHash String @unique @db.VarChar(64)
   encryptedToken String @db.Text
   platform String @default("ANDROID") @db.VarChar(16)
+  deviceId String @db.VarChar(128)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  @@index([userId, platform, updatedAt])
+  @@index([userId, deviceId, platform, updatedAt])
 }
