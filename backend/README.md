@@ -170,3 +170,8 @@ Authenticated action routes now accept viewer-bound encrypted actor references f
 ### Blocked-list actor references
 
 The blocks list now returns a viewer-bound encrypted actorRef and applies the account-wide anonymous display name preference. Android carries the optional reference through its transient blocked-user view model and prefers actor-reference unblock. The legacy userId field and fallback remain for cached-client compatibility. The actor-reference unblock endpoint is rate-limited. Compose tests cover reference and legacy paths but have not been run.
+
+
+### Friends and requests
+
+The friends and incoming-request projections now provide viewer-bound actor references and masked display names. Android's Messages contacts view refreshes these projections when opened, and accept/decline actions use actorRef endpoints. Accepted friend chat opens through actor-reference profile and message APIs. The local Room friend list is retained as a fallback if remote reads fail. Legacy identifiers remain in the projection for existing voice-call compatibility; removal is pending a call-flow migration.
