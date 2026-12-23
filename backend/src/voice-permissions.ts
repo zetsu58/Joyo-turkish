@@ -1,0 +1,22 @@
+export type RoomMemberRole = "HOST" | "MODERATOR" | "SPEAKER" | "LISTENER";
+
+export type RoomRosterRole = "HOST" | "MODERATOR" | "SPEAKER" | "LISTENER";
+export type RoomTokenRole = "HOST" | "SPEAKER" | "LISTENER";
+
+/** Persisted role and seat assignment jointly determine audio publishing. */
+export function canPublishRoomAudio(role: string, seatIndex: number | null): boolean {
+  return role === "HOST" || seatIndex !== null;
+}
+
+/** Moderator identity is preserved in the roster even while seated. */
+export function toRoomRosterRole(role: string, seatIndex: number | null): RoomRosterRole {
+  if (role === "HOST") return "HOST";
+  if (role === "MODERATOR") return "MODERATOR";
+  return seatIndex !== null ? "SPEAKER" : "LISTENER";
+}
+
+/** Token response exposes the effective audio role, not moderation privileges. */
+export function toRoomTokenRole(role: string, seatIndex: number | null): RoomTokenRole {
+  if (role === "HOST") return "HOST";
+  return canPublishRoomAudio(role, seatIndex) ? "SPEAKER" : "LISTENER";
+}
