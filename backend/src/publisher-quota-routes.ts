@@ -198,7 +198,7 @@ export async function registerPublisherQuotaRoutes(app: FastifyInstance, authent
         const progress = calculateQuotaProgress({
           diamonds, micSeconds, targetDiamonds: plan.targetDiamonds, targetMicMinutes: plan.targetMicMinutes
         });
-        const claim = claimed.get(plan.id);
+        const claim = claimed.get(plan.id) ?? claims[0];
         return {
           id: plan.id, name: plan.name, targetDiamonds: plan.targetDiamonds.toString(),
           targetMicMinutes: plan.targetMicMinutes, rewardDiamonds: plan.rewardDiamonds.toString(),
