@@ -151,7 +151,11 @@ fun MainShellScreen(
     val biometricStatus by joyoViewModel.biometricStatus.collectAsStateWithLifecycle()
 
     LaunchedEffect(activeTab) {
-        if (activeTab == MainTab.ROOMS) joyoViewModel.refreshRemoteVoiceRooms()
+        when (activeTab) {
+            MainTab.ROOMS -> joyoViewModel.refreshRemoteVoiceRooms()
+            MainTab.MESSAGES -> joyoViewModel.refreshActorFriendLists()
+            else -> Unit
+        }
     }
 
     LaunchedEffect(activeSubScreen) {
