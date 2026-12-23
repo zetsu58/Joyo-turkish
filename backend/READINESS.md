@@ -498,3 +498,13 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 - Callee response now checks current block state and, for ACCEPT, accepted friendship within the same transaction as the RINGING state transition.
 - Caller cancellation is limited to unexpired RINGING invitations; an overdue invitation is marked EXPIRED instead of being mislabeled CANCELLED.
 - These changes are source-level only. Concurrency behavior, Prisma client compatibility and API responses still require database-backed integration tests.
+
+
+### Android FCM client scaffold
+
+- Added Firebase Messaging dependency through the version catalog and enabled the Firebase BOM in the app module.
+- Added a non-exported FirebaseMessagingService that registers refreshed tokens and displays a generic private incoming-call notification.
+- Added authenticated Retrofit token registration/removal and startup synchronization whenever the app session becomes authenticated.
+- Push-token records are associated with the app's X-Device-Id; auth logout removes the token for that user/device pair, not other devices.
+- Notification tap opens MainActivity. The existing lifecycle-resumed incoming-call inbox remains authoritative; the notification never auto-accepts.
+- Outstanding: add the Firebase Android app config for the exact Gradle applicationId, generate Prisma client, review/apply DB schema change, and run Android/backend builds plus real-device tests. If Firebase is not configured, client registration is best-effort and the in-app poll remains the fallback.
