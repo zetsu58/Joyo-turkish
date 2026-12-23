@@ -1623,6 +1623,15 @@ class JoyoViewModel(
 
     fun openPublicProfile(userId: String) {
         if (userId.isBlank() || userId == currentUserId) return
+        loadPublicProfile { repository.fetchPublicProfile(userId) }
+    }
+
+    fun openPublicProfileByActorRef(actorRef: String) {
+        if (!actorRef.startsWith("v1.") || actorRef.length > 2048) return
+        loadPublicProfile { repository.fetchPublicProfileByActorRef(actorRef) }
+    }
+
+    private fun loadPublicProfile(fetch: suspend () -> Result<PublicProfileDto>) {
         publicProfileRequestId += 1
         val requestId = publicProfileRequestId
         publicProfileLoadJob?.cancel()
@@ -1630,7 +1639,7 @@ class JoyoViewModel(
         _publicProfileLoading.value = true
         publicProfileLoadJob = viewModelScope.launch {
             try {
-                repository.fetchPublicProfile(userId)
+                fetch()
                     .onSuccess { if (requestId == publicProfileRequestId) _publicProfile.value = it }
                     .onFailure { err ->
                         if (requestId == publicProfileRequestId) {
