@@ -238,13 +238,15 @@ fun FriendsTab(
                                 color = if (item.isOnlineVisible) KarsimaSuccess else MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        IconButton(
-                            onClick = { onCallFriend(item.peer) },
-                            modifier = Modifier
-                                .size(48.dp)
-                                .testTag("friend_audio_call_${item.peer.username}")
-                        ) {
-                            Icon(Icons.Outlined.Call, contentDescription = "Sesli ara")
+                        if (item.peer.actorRef == null) {
+                            IconButton(
+                                onClick = { onCallFriend(item.peer) },
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("friend_audio_call_${item.peer.username}")
+                            ) {
+                                Icon(Icons.Outlined.Call, contentDescription = "Sesli ara")
+                            }
                         }
                         IconButton(
                             onClick = { onStartChat(item.peer) },
