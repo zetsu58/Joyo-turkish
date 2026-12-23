@@ -4,8 +4,8 @@
 
 - The API listens on port 8080 by default and exposes `GET /health`.
 - The Docker image builds the TypeScript API and generates the Prisma client.
-- The repository did not contain a committed initial Prisma migration at the time of this change. The container therefore runs `prisma db push` before starting the API so a new, empty managed PostgreSQL database receives the current schema. New profile/Moments media relations and the Moments active-room field are schema changes and must be applied by that controlled schema-sync path before the routes are deployed.
-- Before production data is stored, create and review a committed initial migration and switch the container startup back to `prisma migrate deploy`. Do not use schema push as a long-term production migration strategy.
+- Container startup does not run `prisma db push` and does not mutate the database schema implicitly.
+- Before deploying schema-dependent routes, create and review the required Prisma migration, apply it as an explicit release step, and verify it against a disposable database. Do not use schema push as a production startup strategy.
 
 ## Required environment
 
@@ -563,3 +563,8 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 - Health probes bypass API rate limiting, and PostgreSQL/Redis readiness checks run concurrently. Shutdown stops the retention timer immediately before draining active requests.
 
 - Each readiness dependency probe is bounded by a 2.5-second timeout; new cases 321–323 cover stalled dependencies and concurrent probe start.
+
+
+## FCM registration/logout race follow-up
+
+Push-token registration and logout now use the same transaction-scoped PostgreSQL advisory lock for the exact account/device pair. Registration revalidates the access JWT's refresh-session ID after acquiring the lock; logout re-reads the refresh session after acquiring the lock before revoking it and deleting device tokens. The code is committed, but the concurrency behavior still requires Prisma-backed integration tests against PostgreSQL.
