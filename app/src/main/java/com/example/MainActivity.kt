@@ -77,13 +77,6 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val pushSessionStore = SessionDataStore(applicationContext)
-        lifecycleScope.launch {
-            val session = pushSessionStore.sessionFlow.first()
-            if (!session.userId.isNullOrBlank()) {
-                withContext(Dispatchers.IO) { JoyoPushRegistration.sync(applicationContext) }
-            }
-        }
         setContent {
             val sessionStore = remember(applicationContext) { SessionDataStore(applicationContext) }
             val appSettings by sessionStore.settingsFlow.collectAsStateWithLifecycle(
@@ -114,6 +107,12 @@ fun KarsimaApp(
     val sessionState by viewModel.sessionState.collectAsStateWithLifecycle()
     val currentUser by viewModel.currentUser.collectAsStateWithLifecycle()
     val context = LocalContext.current
+
+    LaunchedEffect(sessionState.userId) {
+        if (!sessionState.userId.isNullOrBlank()) {
+            withContext(Dispatchers.IO) { JoyoPushRegistration.sync(context.applicationContext) }
+        }
+    }
 
     var isEditingExistingProfile by remember { mutableStateOf(false) }
 
