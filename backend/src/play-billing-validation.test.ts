@@ -65,6 +65,9 @@ test("creates a stable obfuscated Play account reference", () => {
 test("creates different Play account references for different users", () => {
   assert.notEqual(getPlayObfuscatedAccountId(playUserA), getPlayObfuscatedAccountId(playUserB));
 });
+test("matches the Android SHA-256 account binding test vector", () => {
+  assert.equal(getPlayObfuscatedAccountId(playUserA), "274df669e841283de5892709c4522b6d244870af963bfc3fbcc104617816654b");
+});
 test("returns a 64-character SHA-256 hex account reference", () => {
   assert.match(getPlayObfuscatedAccountId(playUserA) ?? "", /^[0-9a-f]{64}$/);
 });
