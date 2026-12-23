@@ -435,7 +435,7 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     return { blocked: true };
   });
 
-  app.delete("/api/v1/social/actors/:actorRef/block", async (req, reply) => {
+  app.delete("/api/v1/social/actors/:actorRef/block", { config: { rateLimit: { max: 30, timeWindow: "1 hour" } } }, async (req, reply) => {
     const viewerId = await requireVerifiedUser(req, reply); if (!viewerId) return;
     const p = z.object({ actorRef: z.string().min(20).max(2048) }).safeParse(req.params);
     if (!p.success) return reply.code(400).send({ error: "INVALID_ACTOR_REF" });
