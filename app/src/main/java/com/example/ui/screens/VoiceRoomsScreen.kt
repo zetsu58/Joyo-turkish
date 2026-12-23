@@ -117,6 +117,7 @@ import com.example.domain.model.SpeakerRequestItem
 import com.example.domain.model.UserEconomyProgress
 import com.example.domain.model.UserProfile
 import com.example.data.remote.VoiceRoomParticipantDto
+import com.example.data.remote.RoomModerationActionDto
 import com.example.domain.model.VoiceRoomCategory
 import com.example.domain.model.VoiceRoomMessage
 import com.example.domain.model.VoiceRoomSeat
@@ -541,6 +542,11 @@ fun ActiveVoiceRoomScreen(
     speakerRequests: List<SpeakerRequestItem> = emptyList(),
     participants: List<RoomParticipantInfo> = emptyList(),
     remoteParticipants: List<VoiceRoomParticipantDto>? = null,
+    moderationActions: List<RoomModerationActionDto> = emptyList(),
+    onRemoteModeration: (String, String, Int?) -> Unit = { _, _, _ -> },
+    onRemoteModerator: (String, Boolean) -> Unit = { _, _ -> },
+    onUnbanRemote: (String) -> Unit = {},
+    onRefreshModerationActions: () -> Unit = {},
     pkHistory: List<PkHistoryEntry> = emptyList(),
     giftHistory: List<GiftHistoryEntry> = emptyList(),
     giftLeaderboard: List<GiftLeaderboardRow> = emptyList(),
@@ -1078,6 +1084,11 @@ fun ActiveVoiceRoomScreen(
             onDemoteSeat = onDemoteSeat,
             onToggleMuteSeat = onToggleSeatMute,
             onKickOrBan = onKickOrBanMember,
+            onRemoteModeration = onRemoteModeration,
+            onRemoteModerator = onRemoteModerator,
+            moderationActions = moderationActions,
+            onUnbanRemote = onUnbanRemote,
+            onRefreshModerationActions = onRefreshModerationActions,
             onReportParticipant = { uid, uname ->
                 showParticipantsSheet = false
                 reportTarget = uid to uname
