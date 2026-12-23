@@ -41,10 +41,12 @@ Bu sürüm yerelde tam işlevsel Room `v5` + DataStore + Android ses/biyometri A
 
 1. **Üretim Backend API (`KARSIMA_API_BASE_URL`):** `KarsimaApiService` sözleşmelerine uygun HTTPS REST/WebSocket sunucusu (auth, cüzdan fiş doğrulama, oda yetkisi, `S–N` ajans katmanları ve 18 eşikli / %80 haftalık bonus politikası).
 2. **Gerçek Zamanlı Ses Sunucusu (LiveKit / WebRTC + CoTURN):** Sunucu üretimli rol tabanlı LiveKit oda token'ı (`api/v1/rooms/{roomId}/token`) ve `coturn` STUN/TURN sunucusu.
-3. **Google Play Billing SDK & Play Console SKU'ları:** `com.android.billingclient:billing-ktx` bağımlılığı ve Play Console ürün tanımları (`joyo_coins_*`, `joyo_vip_monthly`, `joyo_vip_plus_monthly`).
-4. **Google OAuth (`GOOGLE_WEB_CLIENT_ID`):** Credential Manager ile Google ile Giriş için `.env` / Secrets paneli üzerinden Web Client ID tanımı.
+3. **Google Play Billing:** `com.android.billingclient:billing-ktx` 9.2.1 ve sunucu fiş doğrulaması mevcuttur. Play Console'da INAPP `joyo_coins_100`, `joyo_coins_300`, `joyo_coins_750`; SUBS `joyo_vip_monthly`, `joyo_vip_plus_monthly` ürünleri ayrıca oluşturulmalıdır.
+4. **Google OAuth:** Android Credential Manager ve backend aynı `GOOGLE_WEB_CLIENT_ID` Web application OAuth Client ID değerini kullanmalıdır. Android OAuth istemcisi mevcut application ID `com.aistudio.karsima.mxtqzp` ve gerçek imza parmak izleriyle kaydedilmelidir.
 
 ---
+
+Google giriş, Play Console ürünleri, Android Publisher hizmet hesabı, lisans testleri ve RTDN için adım adım deneme kapısı [`docs/GOOGLE_INTEGRATION_TEST_PLAN.md`](docs/GOOGLE_INTEGRATION_TEST_PLAN.md) dosyasındadır. Kaynak kod entegrasyonu, Google Console yapılandırmasının tamamlandığı anlamına gelmez.
 
 ## 4. Derleme ve Test Durumu
 
