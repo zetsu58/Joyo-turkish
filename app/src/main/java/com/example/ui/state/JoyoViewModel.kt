@@ -1631,6 +1631,11 @@ class JoyoViewModel(
         loadPublicProfile { repository.fetchPublicProfileByActorRef(actorRef) }
     }
 
+    fun openPublicProfileReference(reference: String) {
+        if (reference.startsWith("v1.")) openPublicProfileByActorRef(reference)
+        else openPublicProfile(reference)
+    }
+
     private fun loadPublicProfile(fetch: suspend () -> Result<PublicProfileDto>) {
         publicProfileRequestId += 1
         val requestId = publicProfileRequestId
