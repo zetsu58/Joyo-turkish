@@ -26,6 +26,7 @@ import com.example.data.local.UserInterestCrossRef
 import com.example.data.local.UserWithInterests
 import com.example.data.local.WalletEntity
 import com.example.data.remote.BlockedPeerDto
+import com.example.data.remote.PublicProfileDto
 import com.example.data.remote.KarsimaApiService
 import com.example.domain.matching.MatchingEngine
 import com.example.domain.matching.NextSwipeDecision
@@ -85,6 +86,26 @@ class JoyoFeatureRepository(
         featureDao.observeBlockedUsers(userId).map { list ->
             list.map { it.toProfile(emptyList()) }
         }
+
+    suspend fun fetchPublicProfile(targetUserId: String): Result<PublicProfileDto> = runCatching {
+        require(targetUserId.isNotBlank()) { "Profil kimliği boş olamaz." }
+        val api = apiService
+            ?: throw IllegalStateException("Herkese açık profil için sunucu bağlantısı gerekli.")
+        val token = sessionDataStore.sessionFlow.first().accessToken
+            ?.takeIf { it.isNotBlank() }
+            ?: throw IllegalStateException("Oturum süresi dolmuş. Profili görüntülemek için yeniden giriş yap.")
+        val response = api.fetchPublicProfile("Bearer " + token, targetUserId)
+        if (!response.isSuccessful) {
+            val message = when (response.code()) {
+                401, 403 -> "Bu profili görüntüleme yetkin yok veya oturumun sona ermiş."
+                404 -> "Profil bulunamadı."
+                429 -> "Çok sık profil görüntülüyorsun. Biraz sonra tekrar dene."
+                else -> "Profil sunucudan alınamadı (HTTP ${response.code()})."
+            }
+            throw IllegalStateException(message)
+        }
+        response.body() ?: throw IllegalStateException("Profil sunucusu boş yanıt döndürdü.")
+    }
 
     suspend fun fetchBlockedUsers(userId: String): Result<List<BlockedPeerDto>> = runCatching {
         if (apiService == null) {
