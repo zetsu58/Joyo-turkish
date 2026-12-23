@@ -279,3 +279,6 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 - The UI reports API save failures rather than silently claiming success.
 - The Android client does not yet hydrate these values from the server on login/new device. Cross-device preference restoration remains open.
 - The downstream public-profile, leaderboard, room entry notification, winner notification, publisher badge, charm display, profile-view history and greeting handlers still need to enforce these fields. The switches currently persist preferences; they are not proof that all user-facing surfaces already honor them.
+
+
+- Android now fetches `GET /api/v1/privacy/me` when the authenticated ViewModel starts and merges the server-owned privacy fields into local Preferences DataStore. A failed fetch is surfaced as an error banner; local preferences remain available. This path still needs Android build and two-device integration tests.
