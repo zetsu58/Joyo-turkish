@@ -35,6 +35,10 @@ import com.example.data.remote.RoomLiveKitTokenResponseDto
 import com.example.data.remote.VoiceRoomJoinRequestDto
 import com.example.data.remote.VoiceRoomJoinResponseDto
 import com.example.data.remote.VoiceRoomParticipantsResponseDto
+import com.example.data.remote.RoomModerationRequestDto
+import com.example.data.remote.RoomModeratorRequestDto
+import com.example.data.remote.RoomUnbanRequestDto
+import com.example.data.remote.RoomModerationActionDto
 import com.example.data.remote.SeatAuthorityActionRequestDto
 import com.example.data.remote.ResolveRoomParticipantKeyRequestDto
 import com.example.data.remote.WithdrawalRequestDto
@@ -676,6 +680,87 @@ class VoiceAgencyRepository(
             throw IllegalStateException("Katılımcı güvenli moderasyon anahtarı alınamadı (HTTP ${response.code()}).")
         }
         return body!!.participantKey
+    }
+
+
+    suspend fun applyRemoteRoomModeration(
+        roomId: String,
+        participantKey: String,
+        action: String,
+        muted: Boolean? = null,
+        durationHours: Int? = null,
+        reason: String = ""
+    ): Result<String> = runCatching {
+        require(participantKey.matches(Regex("^[a-fA-F0-9]{40}$"))) { "Katılımcı anahtarı geçersiz." }
+        val service = apiService ?: throw BackendUnavailableException("Oda moderasyonu için sunucu bağlantısı gerekli.")
+        val cleanReason = reason.trim().take(240)
+        val body = RoomModerationRequestDto(
+            participantKey = participantKey,
+            reason = cleanReason,
+            muted = muted,
+            durationHours = durationHours
+        )
+        val response = when (action) {
+            "MUTE", "UNMUTE" -> service.setRoomParticipantMute(roomId, body.copy(muted = action == "MUTE"))
+            "KICK" -> service.kickRoomParticipant(roomId, body)
+            "BAN" -> {
+                val ban = service.banRoomParticipant(roomId, body)
+                if (!ban.isSuccessful || ban.body()?.accepted != true) {
+                    throw IllegalStateException("Oda yasağı uygulanamadı (HTTP ${ban.code()}).")
+                }
+                return@runCatching if (ban.body()?.expiresAt == null) "Katılımcı odadan kalıcı olarak yasaklandı." else "Katılımcı süreli olarak yasaklandı."
+            }
+            else -> throw IllegalArgumentException("Desteklenmeyen moderasyon işlemi.")
+        }
+        if (!response.isSuccessful || response.body()?.accepted != true) {
+            val message = when (response.code()) {
+                403 -> "Bu işlem için oda yetkiniz bulunmuyor."
+                404 -> "Katılımcı artık odada değil."
+                409 -> "Katılımcının durumu değişti; listeyi yenileyin."
+                429 -> "Çok sık işlem yapıldı. Biraz bekleyin."
+                else -> "Oda moderasyon işlemi başarısız (HTTP ${response.code()})."
+            }
+            throw IllegalStateException(message)
+        }
+        when (action) {
+            "MUTE" -> "Katılımcının mikrofonu susturuldu."
+            "UNMUTE" -> "Katılımcının mikrofonu açıldı."
+            else -> "Katılımcı odadan çıkarıldı."
+        }
+    }
+
+    suspend fun setRemoteRoomModerator(
+        roomId: String,
+        participantKey: String,
+        moderator: Boolean,
+        reason: String = ""
+    ): Result<String> = runCatching {
+        require(participantKey.matches(Regex("^[a-fA-F0-9]{40}$"))) { "Katılımcı anahtarı geçersiz." }
+        val service = apiService ?: throw BackendUnavailableException("Moderatör yönetimi için sunucu bağlantısı gerekli.")
+        val response = service.setRoomModerator(roomId, RoomModeratorRequestDto(participantKey, moderator, reason.trim().take(240)))
+        if (!response.isSuccessful || response.body()?.accepted != true) {
+            throw IllegalStateException("Moderatör rolü güncellenemedi (HTTP ${response.code()}).")
+        }
+        if (moderator) "Moderatör yetkisi verildi." else "Moderatör yetkisi kaldırıldı."
+    }
+
+    suspend fun revokeRemoteRoomBan(roomId: String, actionId: String): Result<String> = runCatching {
+        require(actionId.isNotBlank()) { "Yasak işlem kimliği bulunamadı." }
+        val service = apiService ?: throw BackendUnavailableException("Yasak yönetimi için sunucu bağlantısı gerekli.")
+        val response = service.unbanRoomParticipant(roomId, RoomUnbanRequestDto(actionId))
+        if (!response.isSuccessful || response.body()?.accepted != true) {
+            throw IllegalStateException("Oda yasağı kaldırılamadı (HTTP ${response.code()}).")
+        }
+        "Oda yasağı kaldırıldı."
+    }
+
+    suspend fun fetchRemoteRoomModerationActions(roomId: String): Result<List<RoomModerationActionDto>> = runCatching {
+        val service = apiService ?: throw BackendUnavailableException("Moderasyon geçmişi için sunucu bağlantısı gerekli.")
+        val response = service.fetchRoomModerationActions(roomId, 50)
+        if (!response.isSuccessful || response.body() == null) {
+            throw IllegalStateException("Moderasyon geçmişi alınamadı (HTTP ${response.code()}).")
+        }
+        response.body()!!.actions
     }
 
     suspend fun fetchRemoteRoomParticipants(roomId: String): Result<VoiceRoomParticipantsResponseDto> = runCatching {
