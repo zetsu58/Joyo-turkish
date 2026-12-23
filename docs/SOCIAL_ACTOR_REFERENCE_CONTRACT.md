@@ -90,3 +90,13 @@ The accepted-friends and incoming-request projections now omit raw peer/requeste
 - Peer references are viewer-bound actorRefs; raw peer UUIDs are not returned.
 - Acceptance is signaling only. A separate LiveKit room creation/token/cleanup flow remains necessary for a real 1:1 call.
 - Prisma schema is additive; a reviewed migration and generated client are required before deployment. No database migration was applied.
+
+
+## Direct-call media phase 2
+
+- POST /api/v1/social/call-invites/{inviteId}/media-token issues a five-minute LiveKit token only to either authenticated participant of an ACCEPTED invitation.
+- The room name is deterministic per invitation; participant identities are HMAC-derived and invitation-scoped.
+- Account-wide anonymous display names are masked. The token is restricted to microphone publishing and subscription; data publishing is disabled.
+- POST /api/v1/social/call-invites/{inviteId}/end lets either participant end the accepted call and triggers best-effort LiveKit room deletion.
+- No media token is returned for pending, declined, expired, cancelled or ended invitations.
+- Android transport/repository methods are defined. The UI connection and SDK lifecycle still need wiring and device testing.
