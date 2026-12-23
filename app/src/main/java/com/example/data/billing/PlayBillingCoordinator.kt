@@ -265,7 +265,7 @@ class PlayBillingCoordinator(
         orderId: String?
     ): PlayPurchaseOutcome {
         val cleanToken = purchaseToken.trim()
-        if (cleanToken.length !in 16..2048) {
+        if (cleanToken.length !in 1..4096) {
             return PlayPurchaseOutcome.BlockedOrUnavailable("Geçersiz satın alma jetonu.")
         }
         if (PlayBillingCatalog.products.none { it.productId == productId }) {
