@@ -653,6 +653,8 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     });
     if (!invite) return reply.code(404).send({ error: "ACCEPTED_CALL_NOT_FOUND" });
     if (await hasBlockBetween(invite.callerId, invite.calleeId)) return reply.code(403).send({ error: "USER_BLOCKED" });
+    const friendship = await prisma.friendship.findFirst({ where: { status: "ACCEPTED", OR: [{ requesterId: invite.callerId, recipientId: invite.calleeId }, { requesterId: invite.calleeId, recipientId: invite.callerId }] }, select: { id: true } });
+    if (!friendship) return reply.code(403).send({ error: "ACCEPTED_FRIENDSHIP_REQUIRED" });
     const [caller, callee] = await Promise.all([
       prisma.user.findUnique({ where: { id: invite.callerId }, select: { status: true, profile: { select: { username: true, anonymousEverywhere: true } } } }),
       prisma.user.findUnique({ where: { id: invite.calleeId }, select: { status: true, profile: { select: { username: true, anonymousEverywhere: true } } } })
