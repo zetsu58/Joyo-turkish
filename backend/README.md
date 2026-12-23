@@ -209,3 +209,10 @@ Direct-call response hardening: incoming inbox results omit callers blocked in e
 
 
 Android FCM client integration: Firebase Messaging is now included in the Android version catalog and app dependencies. `JoyoFirebaseMessagingService` receives token refreshes and call-invite events; `JoyoPushRegistration` registers tokens on authenticated session activation using the existing authenticated Retrofit client. Tokens are associated with the `X-Device-Id` and the backend logout endpoint removes only that user's token for the logged-out device. Notification taps launch MainActivity; the existing resumed inbox polling remains the source of truth and no call is auto-accepted. The Firebase Android app must be configured in Firebase Console for the exact application ID in Gradle, and `google-services.json` must be supplied privately. No Firebase configuration file or credentials are committed.
+
+
+## Direct-call push notifications (FCM)
+
+The Android FCM client scaffold is now present: Firebase Messaging dependency/service, authenticated token registration and startup synchronization are wired. The exact Firebase Android package is the Gradle `applicationId` `com.aistudio.karsima.mxtqzp` (not the Kotlin namespace). Install the Firebase Console-generated `app/google-services.json` privately. The backend requires `FIREBASE_PROJECT_ID`, `FIREBASE_SERVICE_ACCOUNT_JSON` and a base64-encoded 32-byte `FCM_TOKEN_ENCRYPTION_KEY`; keep these only in the hosting secret manager. The Android HTTP interceptor sends `X-Device-Id`, and logout revokes only that user's push tokens for the same device. Notification text is generic and tapping it opens the app without accepting the call. See [Android FCM setup and release gate](../docs/FCM_ANDROID_SETUP.md).
+
+FCM is not yet production-enabled: Prisma client generation, a reviewed additive database migration, backend/Android builds, Firebase credentials and two-device/terminated-app delivery tests remain outstanding. Foreground authenticated inbox polling remains the fallback. Do not run a production schema sync or migration until the database and migration history are reviewed.
