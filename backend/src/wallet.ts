@@ -5,7 +5,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "./db.js";
 import { getRoomGiftDefinition, isValidGiftIdempotencyKey, roomGiftRequestSchema, roomIdSchema } from "./room-gifts.js";
 import { isValidCanonicalUuid, isValidPayoutReference, isValidTurkishIban, isValidWalletIdempotencyKey, isValidWithdrawalAmount, normalizeTurkishIban } from "./wallet-validation.js";
-import { decodeCanonicalPubSubData, getCoinProduct, getVipProduct, isValidPlayOrderId, isValidPlayPackageName, isValidPlayPurchaseToken, isValidPubSubMessageId, parseAllowedStatus, parseBoundedAdminLimit, getPlayObfuscatedAccountId } from "./play-billing-validation.js";
+import { decodeCanonicalPubSubData, getCoinProduct, getVipProduct, isValidPlayOrderId, isValidPlayPackageName, isValidPlayPurchaseToken, isValidPubSubMessageId, parseAllowedStatus, parseBoundedAdminLimit, isPlayAccountBoundToUser } from "./play-billing-validation.js";
 
 type AuthUser = (req: FastifyRequest, reply: FastifyReply, allowUnverified?: boolean) => Promise<string | null>;
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -276,7 +276,7 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
       if (coins) {
         purchase = await publisherRequest(`/purchases/products/${encodeURIComponent(productId)}/tokens/${encodeURIComponent(purchaseToken)}`);
         if (purchase.purchaseState !== 0) return reply.code(409).send({ error: "PURCHASE_NOT_COMPLETED" });
-        if (purchase.obfuscatedExternalAccountId !== getPlayObfuscatedAccountId(userId)) {
+        if (!isPlayAccountBoundToUser(userId, purchase.obfuscatedExternalAccountId)) {
           return reply.code(409).send({ error: "PLAY_ACCOUNT_MISMATCH" });
         }
         if (body?.orderId != null && (!isValidPlayOrderId(body.orderId) || purchase.orderId !== body.orderId)) return reply.code(409).send({ error: "ORDER_ID_MISMATCH" });
@@ -285,7 +285,7 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
         const line = Array.isArray(sub.lineItems) ? sub.lineItems.find((x: any) => x.productId === productId) : null;
         const expiry = line?.expiryTime ? new Date(line.expiryTime) : null;
         const obfuscatedAccountId = sub.externalAccountIdentifiers?.obfuscatedExternalAccountId;
-        if (obfuscatedAccountId !== getPlayObfuscatedAccountId(userId)) {
+        if (!isPlayAccountBoundToUser(userId, obfuscatedAccountId)) {
           return reply.code(409).send({ error: "PLAY_ACCOUNT_MISMATCH" });
         }
         if (!line || !expiry || expiry.getTime() <= Date.now() || !String(sub.subscriptionState ?? "").includes("ACTIVE")) {
