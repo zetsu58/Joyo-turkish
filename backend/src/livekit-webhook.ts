@@ -94,7 +94,7 @@ export async function registerLiveKitWebhookRoutes(app: FastifyInstance) {
     } catch {
       return reply.code(400).send({ error: "INVALID_WEBHOOK_EVENT" });
     }
-    if (!["track_published", "track_unpublished", "participant_disconnected"].includes(parsed.event)) {
+    if (!["track_published", "track_unpublished", "track_muted", "track_unmuted", "participant_disconnected"].includes(parsed.event)) {
       return reply.code(200).send({ received: true, ignored: true });
     }
     const roomMatch = /^joyo_([0-9a-f-]{36})$/i.exec(parsed.room.name);
@@ -128,12 +128,12 @@ export async function registerLiveKitWebhookRoutes(app: FastifyInstance) {
 
         let start = current.micSince;
         let trackSid = current.micTrackSid;
-        if (parsed.event === "track_published") {
+        if (parsed.event === "track_published" || parsed.event === "track_unmuted") {
           if (!start) {
             start = eventAt;
             trackSid = parsed.track?.sid ?? null;
           }
-        } else if (parsed.event === "track_unpublished") {
+        } else if (parsed.event === "track_unpublished" || parsed.event === "track_muted") {
           if (!start || (current.micTrackSid && parsed.track?.sid && current.micTrackSid !== parsed.track.sid)) {
             await tx.voiceRoomMember.update({
               where: { roomId_userId: { roomId, userId: member.userId } },
