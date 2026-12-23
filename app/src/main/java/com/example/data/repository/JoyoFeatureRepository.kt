@@ -27,6 +27,9 @@ import com.example.data.local.UserWithInterests
 import com.example.data.local.WalletEntity
 import com.example.data.remote.BlockedPeerDto
 import com.example.data.remote.PublicProfileDto
+import com.example.data.remote.SocialActorMessagesResponseDto
+import com.example.data.remote.SocialActorMessageDto
+import com.example.data.remote.SocialActorMessageCreateRequestDto
 import com.example.data.remote.KarsimaApiService
 import com.example.domain.matching.MatchingEngine
 import com.example.domain.matching.NextSwipeDecision
@@ -105,6 +108,51 @@ class JoyoFeatureRepository(
             throw IllegalStateException(message)
         }
         response.body() ?: throw IllegalStateException("Profil sunucusu boş yanıt döndürdü.")
+    }
+
+
+    suspend fun fetchPublicProfileByActorRef(actorRef: String): Result<PublicProfileDto> = runCatching {
+        require(actorRef.isNotBlank() && actorRef.length <= 2048) { "Profil referansı geçersiz." }
+        val api = apiService ?: throw IllegalStateException("Profil için sunucu bağlantısı gerekli.")
+        val token = sessionDataStore.sessionFlow.first().accessToken?.takeIf { it.isNotBlank() }
+            ?: throw IllegalStateException("Oturum süresi dolmuş. Yeniden giriş yap.")
+        val response = api.fetchPublicProfileByActorRef("Bearer " + token, actorRef)
+        if (!response.isSuccessful) {
+            val message = when (response.code()) {
+                401 -> "Oturum süresi dolmuş. Yeniden giriş yap."
+                403 -> "Bu profili görüntüleme yetkin yok veya kullanıcı engellenmiş."
+                404 -> "Profil referansının süresi dolmuş. Akışı yenile."
+                429 -> "Çok sık profil görüntülüyorsun. Biraz sonra tekrar dene."
+                else -> "Profil sunucudan alınamadı (HTTP ${response.code()})."
+            }
+            throw IllegalStateException(message)
+        }
+        response.body() ?: throw IllegalStateException("Profil sunucusu boş yanıt döndürdü.")
+    }
+
+    suspend fun fetchMessagesByActorRef(actorRef: String): Result<List<SocialActorMessageDto>> = runCatching {
+        require(actorRef.isNotBlank() && actorRef.length <= 2048) { "Kullanıcı referansı geçersiz." }
+        val api = apiService ?: throw IllegalStateException("Mesajlar için sunucu bağlantısı gerekli.")
+        val token = sessionDataStore.sessionFlow.first().accessToken?.takeIf { it.isNotBlank() }
+            ?: throw IllegalStateException("Oturum süresi dolmuş. Yeniden giriş yap.")
+        val response = api.fetchMessagesByActorRef("Bearer " + token, actorRef)
+        if (!response.isSuccessful) throw IllegalStateException("Mesajlar alınamadı (HTTP ${response.code()}).")
+        response.body()?.messages ?: throw IllegalStateException("Mesaj sunucusu boş yanıt döndürdü.")
+    }
+
+    suspend fun sendMessageByActorRef(actorRef: String, body: String): Result<SocialActorMessageDto> = runCatching {
+        val cleanBody = body.trim().take(500)
+        require(actorRef.isNotBlank() && actorRef.length <= 2048 && cleanBody.isNotBlank()) {
+            "Mesaj veya kullanıcı referansı geçersiz."
+        }
+        val api = apiService ?: throw IllegalStateException("Mesaj göndermek için sunucu bağlantısı gerekli.")
+        val token = sessionDataStore.sessionFlow.first().accessToken?.takeIf { it.isNotBlank() }
+            ?: throw IllegalStateException("Oturum süresi dolmuş. Yeniden giriş yap.")
+        val response = api.sendMessageByActorRef(
+            "Bearer " + token, actorRef, SocialActorMessageCreateRequestDto(cleanBody)
+        )
+        if (!response.isSuccessful) throw IllegalStateException("Mesaj gönderilemedi (HTTP ${response.code()}).")
+        response.body() ?: throw IllegalStateException("Mesaj sunucusu boş yanıt döndürdü.")
     }
 
     suspend fun fetchBlockedUsers(userId: String): Result<List<BlockedPeerDto>> = runCatching {
