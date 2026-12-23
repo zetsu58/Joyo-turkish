@@ -103,7 +103,7 @@ export async function registerSocialRoutes(app: FastifyInstance) {
       }
     });
     return { moments: posts.map(post => ({
-      id: post.id, authorId: post.authorId, authorUsername: post.author.profile?.username ?? null,
+      id: post.id, authorId: post.authorId, authorUsername: post.author.profile?.anonymousEverywhere ? "Gizli Kişi" : (post.author.profile?.username ?? null),
       authorCity: post.author.profile?.city ?? "",
       body: post.body, mediaAssetId: post.mediaAssetId, activeRoomId: post.activeRoomId,
       isLikedByMe: post.likes.length > 0,
@@ -137,9 +137,9 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     const post = await prisma.momentPost.create({
       data: { authorId: userId, body, mediaAssetId: parsed.data.mediaAssetId ?? null, activeRoomId: parsed.data.activeRoomId ?? null }
     });
-    const profile = await prisma.profile.findUnique({ where: { userId }, select: { username: true, city: true } });
+    const profile = await prisma.profile.findUnique({ where: { userId }, select: { username: true, city: true, anonymousEverywhere: true } });
     return reply.code(201).send({
-      id: post.id, authorId: post.authorId, authorUsername: profile?.username ?? null,
+      id: post.id, authorId: post.authorId, authorUsername: profile?.anonymousEverywhere ? "Gizli Kişi" : (profile?.username ?? null),
       authorCity: profile?.city ?? "", body: post.body, mediaAssetId: post.mediaAssetId,
       activeRoomId: post.activeRoomId, isLikedByMe: false,
       likesCount: 0, commentsCount: 0, createdAt: post.createdAt.toISOString()
@@ -255,7 +255,7 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     });
     return { friends: rows.map(row => {
       const peer = row.requesterId === userId ? row.recipient : row.requester;
-      return { userId: peer.id, username: peer.profile?.username ?? null, status: row.status };
+      return { userId: peer.id, username: peer.profile?.anonymousEverywhere ? "Gizli Kişi" : (peer.profile?.username ?? null), status: row.status };
     }) };
   });
 
@@ -291,7 +291,7 @@ export async function registerSocialRoutes(app: FastifyInstance) {
       orderBy: { createdAt: "desc" }, take: 100
     });
     return { requests: requests.map(row => ({
-      userId: row.requesterId, username: row.requester.profile?.username ?? null,
+      userId: row.requesterId, username: row.requester.profile?.anonymousEverywhere ? "Gizli Kişi" : (row.requester.profile?.username ?? null),
       createdAt: row.createdAt.toISOString()
     })) };
   });
@@ -307,9 +307,9 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     if (!post) return reply.code(404).send({ error: "POST_NOT_FOUND" });
     if (await hasBlockBetween(userId, post.authorId)) return reply.code(403).send({ error: "USER_BLOCKED" });
     const comment = await prisma.momentComment.create({ data: { postId: post.id, userId, body } });
-    const profile = await prisma.profile.findUnique({ where: { userId }, select: { username: true } });
+    const profile = await prisma.profile.findUnique({ where: { userId }, select: { username: true, anonymousEverywhere: true } });
     return reply.code(201).send({
-      id: comment.id, postId: comment.postId, userId, username: profile?.username ?? null,
+      id: comment.id, postId: comment.postId, userId, username: profile?.anonymousEverywhere ? "Gizli Kişi" : (profile?.username ?? null),
       body: comment.body, createdAt: comment.createdAt.toISOString()
     });
   });
@@ -329,7 +329,7 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     });
     return { comments: comments.map(comment => ({
       id: comment.id, postId: comment.postId, userId: comment.userId,
-      username: comment.user.profile?.username ?? null, body: comment.body,
+      username: comment.user.profile?.anonymousEverywhere ? "Gizli Kişi" : (comment.user.profile?.username ?? null), body: comment.body,
       createdAt: comment.createdAt.toISOString()
     })) };
   });
