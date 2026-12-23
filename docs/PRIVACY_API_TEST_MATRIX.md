@@ -174,3 +174,19 @@ Current execution status: cases 80–91 are specifications only; no Android buil
 104. All backend action-route integration tests and Android tests must run before release; these cases are specifications only.
 
 Execution status: cases 92–104 have not been executed. No production database changes or deployments were performed.
+
+
+## Moment user action UI migration
+
+105. Fresh Moment cards show friend-request and block controls only when actorRef is present.
+106. Friend-request and block controls call the actor-reference repository methods and do not pass the author's UUID.
+107. The user-report dialog submits the selected reason and details through the actor-reference report endpoint.
+108. Android report reasons INAPPROPRIATE_AUDIO and SCAM are normalized to the backend's INAPPROPRIATE_CONTENT and OTHER contract values.
+109. Successful actor-reference reporting creates the report and viewer→target block in the same server transaction.
+110. Moment comment rows use actorRef for profile navigation, friend request and block actions; cached comments without actorRef show no actor controls.
+111. A malformed or expired actorRef displays a safe error and does not fall back to a UUID action for newly issued references.
+112. Legacy IDs remain in the server friend list during rollout; verify no client treats actorRef as a UUID.
+113. Compose UI tests verify friend/block/report actions are available for referenced Moment users and hidden for legacy cached posts.
+114. Backend route integration tests verify viewer binding, rate limits, block/friendship side effects and report transaction rollback behavior.
+
+Execution status: cases 105–114 are specifications only; no Android build, instrumentation tests, backend typecheck or API integration tests have been run.
