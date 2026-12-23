@@ -3,6 +3,7 @@ package com.example.ui.screens
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.os.Build
 import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -67,8 +68,22 @@ fun PermissionsScreen(
         ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
             PackageManager.PERMISSION_GRANTED
 
+    fun checkNotificationsGranted(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+
     var micGranted by remember { mutableStateOf(checkMicGranted()) }
     var wasDeniedAfterPrompt by remember { mutableStateOf(false) }
+    var notificationsGranted by remember { mutableStateOf(checkNotificationsGranted()) }
+    var notificationPrompted by remember { mutableStateOf(false) }
+
+    val notificationLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        notificationsGranted = granted || checkNotificationsGranted()
+        notificationPrompted = true
+    }
 
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -177,6 +192,12 @@ fun PermissionsScreen(
                             granted = micGranted
                         )
                         PermissionStatusRow(
+                            icon = Icons.Outlined.Forum,
+                            title = stringResource(R.string.permission_notifications_title),
+                            description = stringResource(R.string.permission_notifications_description),
+                            granted = notificationsGranted
+                        )
+                        PermissionStatusRow(
                             icon = Icons.Outlined.Fingerprint,
                             title = "Biyometrik doğrulama (İsteğe bağlı)",
                             description = "Ajans başvurusu ve yayıncı rozeti için yalnızca doğrulama anında istenir",
@@ -196,6 +217,24 @@ fun PermissionsScreen(
 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Spacer(modifier = Modifier.height(16.dp))
+
+                if (!notificationsGranted && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    KarsimaSecondaryButton(
+                        text = stringResource(R.string.action_allow_notifications),
+                        leadingIcon = Icons.Outlined.Forum,
+                        onClick = {
+                            notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        },
+                        testTag = "request_notifications_button"
+                    )
+                    if (notificationPrompted && !notificationsGranted) {
+                        Text(
+                            text = stringResource(R.string.permission_notifications_denied),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
 
                 if (micGranted) {
                     KarsimaPrimaryButton(
