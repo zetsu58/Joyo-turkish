@@ -340,3 +340,8 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 - Added `docs/SOCIAL_ACTOR_REFERENCE_CONTRACT.md` with rollout rules and security expectations.
 - No database migration is required for this additive API layer.
 - Build, typecheck, API integration tests and Android tests have not been run. Raw UUID removal remains pending until Room persistence, feed filtering, own-post detection, profile navigation and the chat UI are migrated together.
+
+
+- Android Room schema advanced 6→7 with `MIGRATION_6_7`, adding nullable `actorRef` to `moment_posts`; existing rows and the 5→6 speaker-request lease migration are preserved.
+- `MomentPostEntity` and `MomentPostItem` carry the optional reference. Remote feed and create responses persist it; cached legacy rows retain null and use the UUID profile endpoint as a temporary fallback.
+- Moments profile preview now chooses the actor-reference profile endpoint for newly refreshed posts. Direct-message actor-reference repository methods exist, but the current chat screen is not yet migrated to use them.
