@@ -101,7 +101,7 @@ class JoyoFeatureRepository(
         if (!response.isSuccessful) {
             val message = when (response.code()) {
                 401, 403 -> "Bu profili görüntüleme yetkin yok veya oturumun sona ermiş."
-                404 -> "Profil bulunamadı."
+                404 -> "Profil referansının süresi dolmuş olabilir. Moment akışını yenile."
                 429 -> "Çok sık profil görüntülüyorsun. Biraz sonra tekrar dene."
                 else -> "Profil sunucudan alınamadı (HTTP ${response.code()})."
             }
