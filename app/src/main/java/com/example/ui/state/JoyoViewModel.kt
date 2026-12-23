@@ -1438,7 +1438,7 @@ class JoyoViewModel(
             return
         }
         viewModelScope.launch {
-            repository.requestPlayBillingPurchase(activity, product)
+            repository.requestPlayBillingPurchase(currentUserId, activity, product)
                 .onSuccess { outcome ->
                     val (msg, isErr) = when (outcome) {
                         is PlayPurchaseOutcome.VerifiedAndApplied -> "Satın alma doğrulandı." to false
