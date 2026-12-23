@@ -766,3 +766,5 @@ Discovery UI follow-up: the profile card now exposes a confirmation step for blo
 - Added focused regression cases for stale/equal/new event timestamps and join-time precision.
 - A separate local Node.js check executed 19 focused assertions for the Firebase/Play validators and LiveKit time-ordering rules. This is **not** a run of the repository's full TypeScript test suite.
 - Still pending: install backend dependencies, run `npm run db:validate`, `npm run build`, `npm run test:unit`, replay migrations on disposable PostgreSQL, and run Android Gradle unit/build/device tests. Docker and repository checkout are not available in this execution environment; no CI run exists for the latest push.
+
+- Additional isolated Kotlin/JVM check executed 17 assertions against the current `BackendUrlPolicy` implementation, including HTTPS enforcement, emulator/IPv6 loopback, encoded paths, credentials, query/fragment and invalid ports. This is not an Android Gradle/Robolectric run.
