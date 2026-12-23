@@ -192,7 +192,7 @@ Accepted direct-call invitations now have a dedicated media-token endpoint. It i
 
 ### Direct-call Android session lifecycle phase 3
 
-Added participant-authorized call-status polling and Android ViewModel methods for outgoing invitation, bounded acceptance polling, incoming acceptance, LiveKit token retrieval, microphone toggle and call end. Both call paths connect through the existing LiveKitVoiceRoomSession using backend-issued short-lived credentials. Microphone remains disabled until explicit user action. Incoming-call UI/notification wiring, Android build and two-device tests remain outstanding.
+Added participant-authorized call-status polling and Android ViewModel methods for outgoing invitation, bounded acceptance polling, incoming acceptance, LiveKit token retrieval, microphone toggle and call end. Both call paths connect through the existing LiveKitVoiceRoomSession using backend-issued short-lived credentials. Microphone remains disabled until explicit user action. Incoming-call UI and local notifications were subsequently wired; FCM delivery, Android build and two-device tests remain outstanding.
 
 
 Direct-call signaling hardening: accepted friendship checks are symmetric, reverse-direction pending invitations are rejected, and invitation creation is serialized by a transaction-scoped PostgreSQL advisory lock keyed by the sorted participant pair. This protects the one-pending-call invariant across concurrent API instances. Runtime database behavior and concurrency tests have not yet been executed.
