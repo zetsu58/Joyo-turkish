@@ -188,3 +188,8 @@ Backend schema and authenticated APIs now define short-lived direct AUDIO invita
 ### Direct-call LiveKit media authorization phase 2
 
 Accepted direct-call invitations now have a dedicated media-token endpoint. It issues five-minute, invite-scoped LiveKit tokens to either participant only, uses an opaque HMAC identity and deterministic private room name, masks anonymous display names and restricts publication to microphone sources. Either participant can end the call; backend state transitions to ENDED and LiveKit room deletion is attempted. Android API/repository transport is added, but UI SDK connection wiring, Prisma migration/client generation, builds and two-device tests remain outstanding.
+
+
+### Direct-call Android session lifecycle phase 3
+
+Added participant-authorized call-status polling and Android ViewModel methods for outgoing invitation, bounded acceptance polling, incoming acceptance, LiveKit token retrieval, microphone toggle and call end. Both call paths connect through the existing LiveKitVoiceRoomSession using backend-issued short-lived credentials. Microphone remains disabled until explicit user action. Incoming-call UI/notification wiring, Android build and two-device tests remain outstanding.
