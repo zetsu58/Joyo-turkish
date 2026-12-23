@@ -46,9 +46,15 @@ export function validateFcmEnvironment(settings: FcmEnvironment): void {
     let credentials: unknown;
     try { credentials = JSON.parse(settings.FIREBASE_SERVICE_ACCOUNT_JSON); }
     catch { throw new Error("FIREBASE_SERVICE_ACCOUNT_JSON must contain valid JSON"); }
-    if (!credentials || typeof credentials !== "object" ||
-        (credentials as { project_id?: unknown }).project_id !== settings.FIREBASE_PROJECT_ID) {
-      throw new Error("FIREBASE_SERVICE_ACCOUNT_JSON project_id must match FIREBASE_PROJECT_ID");
+    if (!credentials || typeof credentials !== "object" || Array.isArray(credentials)) {
+      throw new Error("FIREBASE_SERVICE_ACCOUNT_JSON must contain a service-account object");
+    }
+    const account = credentials as { type?: unknown; project_id?: unknown; client_email?: unknown; private_key?: unknown };
+    if (account.type !== "service_account" || typeof account.client_email !== "string" ||
+        !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(account.client_email) ||
+        typeof account.private_key !== "string" || !account.private_key.includes("BEGIN PRIVATE KEY") ||
+        account.project_id !== settings.FIREBASE_PROJECT_ID) {
+      throw new Error("FIREBASE_SERVICE_ACCOUNT_JSON must be a matching service account with client_email and private_key");
     }
   }
 }
