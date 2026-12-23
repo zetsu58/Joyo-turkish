@@ -222,7 +222,11 @@ app.post("/api/v1/auth/password-reset/request", { config: { rateLimit: { max: 5,
   const user = await prisma.user.findUnique({ where: { email: p.data.email.toLowerCase() } });
   if (user && user.status === "ACTIVE") {
     const resetCode = code();
-    await prisma.verificationCode.create({ data: { userId: user.id, purpose: "PASSWORD_RESET", codeHash: hash(resetCode), expiresAt: new Date(Date.now() + 600_000) } });
+    const now = new Date();
+    await prisma.$transaction(async tx => {
+      await tx.verificationCode.updateMany({ where: { userId: user.id, purpose: "PASSWORD_RESET", consumedAt: null }, data: { consumedAt: now } });
+      await tx.verificationCode.create({ data: { userId: user.id, purpose: "PASSWORD_RESET", codeHash: hash(resetCode), expiresAt: new Date(now.getTime() + 600_000) } });
+    });
     try { await sendVerificationEmail(user.email, resetCode); }
     catch (error) { req.log.error(error, "password reset email failed"); }
   }
@@ -290,7 +294,11 @@ app.post("/api/v1/auth/resend-verification", { config: { rateLimit: { max: 3, ti
   if (!user) return reply.code(404).send({ error: "USER_NOT_FOUND" });
   if (user.emailVerifiedAt) return { sent: true };
   const verifyCode = code();
-  await prisma.verificationCode.create({ data: { userId, purpose: "EMAIL_VERIFY", codeHash: hash(verifyCode), expiresAt: new Date(Date.now() + 600_000) } });
+  const now = new Date();
+  await prisma.$transaction(async tx => {
+    await tx.verificationCode.updateMany({ where: { userId, purpose: "EMAIL_VERIFY", consumedAt: null }, data: { consumedAt: now } });
+    await tx.verificationCode.create({ data: { userId, purpose: "EMAIL_VERIFY", codeHash: hash(verifyCode), expiresAt: new Date(now.getTime() + 600_000) } });
+  });
   try { await sendVerificationEmail(user.email, verifyCode); }
   catch (error) { req.log.error(error, "verification email failed"); return reply.code(502).send({ error: "EMAIL_DELIVERY_FAILED" }); }
   return { sent: true };
