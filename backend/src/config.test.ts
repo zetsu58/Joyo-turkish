@@ -50,7 +50,7 @@ test("FCM service-account JSON must be valid and match the configured project", 
     FIREBASE_PROJECT_ID: "joyo-test",
     FIREBASE_SERVICE_ACCOUNT_JSON: JSON.stringify({ project_id: "other-project" }),
     FCM_TOKEN_ENCRYPTION_KEY: validKey
-  }), /project_id must match/);
+  }), /matching service account/);
 });
 
 test("FCM service account must contain a valid type, email and private key", () => {
