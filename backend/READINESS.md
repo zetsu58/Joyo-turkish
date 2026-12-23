@@ -466,3 +466,16 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 - The foreground audio notification no longer advertises a stop action that only stopped the Android service without ending the LiveKit/server call.
 - FCM is not configured. The current incoming-call notification mechanism is foreground/in-app polling and does not provide reliable delivery while the app process is closed.
 - Verification remains pending: Android compile, Android 13+ notification permission, process/lifecycle behavior, Bluetooth routing, and two-device LiveKit audio.
+
+
+## Direct-call reliability phase (2026-12-23)
+
+- Incoming invitation inbox polling is lifecycle-aware: it refreshes immediately on RESUMED, repeats every five seconds only while resumed, and is cancelled when the activity leaves the resumed state.
+- Invitation authorization now accepts an accepted friendship in either requester/recipient direction.
+- A ringing invitation in either direction between the same two users blocks a second simultaneous cross-invitation.
+- Outgoing status polling verifies that the invite is still the active local invite before and after each network status request.
+- LiveKit connection establishment is bounded to 20 seconds; temporary room cleanup is attempted on connection failure.
+- Caller cancellation waits for server confirmation before clearing local call state. A simultaneous callee acceptance does not get silently discarded by cancelling the status poll too early.
+- The foreground microphone service uses START_NOT_STICKY because Android process restart cannot recreate the in-memory LiveKit Room; restarting the notification alone would misrepresent an active call.
+- FCM still requires Firebase project configuration, device-token registration and a server-side sender credential. None are assumed or fabricated.
+- Build and device-level validation remain pending.
