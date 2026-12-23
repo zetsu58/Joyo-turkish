@@ -56,7 +56,7 @@ export async function registerDiscoveryRoutes(app: FastifyInstance) {
     const profiles = await prisma.user.findMany({
       where: {
         id: { notIn: [...excluded] }, status: "ACTIVE", emailVerifiedAt: { not: null },
-        ...(q.minAge !== undefined || q.maxAge !== undefined ? { birthDate: ageBirthDateBounds(q.minAge, q.maxAge, today) } : { birthDate: { lte: ageBirthDateBounds(18, undefined, today).lte } }),
+        birthDate: ageBirthDateBounds(Math.max(18, q.minAge ?? 18), q.maxAge, today),
         profile: { is: {
           protectProfile: false,
           ...(q.gender ? { gender: q.gender } : {}),
@@ -121,7 +121,7 @@ export async function registerDiscoveryRoutes(app: FastifyInstance) {
     const peerIds = peers.map(peer => peer.id);
     const blocks = peerIds.length ? await prisma.userBlock.findMany({ where: { OR: [{ blockerId: viewerId, blockedId: { in: peerIds } }, { blockerId: { in: peerIds }, blockedId: viewerId }] }, select: { blockerId: true, blockedId: true } }) : [];
     const blocked = new Set(blocks.map(b => b.blockerId === viewerId ? b.blockedId : b.blockerId));
-    return { matches: rows.filter(row => !blocked.has(row.userAId === viewerId ? row.userBId : row.userAId)).map(row => {
+    return { matches: rows.filter(row => { const peer = row.userAId === viewerId ? row.userB : row.userA; return !blocked.has(peer.id) && peer.status === "ACTIVE" && Boolean(peer.emailVerifiedAt) && Boolean(peer.profile) && !peer.profile.protectProfile; }).map(row => {
       const peer = row.userAId === viewerId ? row.userB : row.userA;
       return { actorRef: createSocialActorRef(peer.id, viewerId), username: peer.profile?.anonymousEverywhere ? "Gizli Kişi" : (peer.profile?.username ?? null), age: peer.profile?.hideAge ? null : calculateAge(peer.birthDate), city: peer.profile?.city ?? "", country: peer.profile?.country ?? "TR", avatarUrl: peer.profile?.avatarUrl ?? null, matchedAt: row.matchedAt.toISOString() };
     }) };
