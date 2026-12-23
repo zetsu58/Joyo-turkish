@@ -414,3 +414,13 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 - Android Retrofit DTOs and repository methods expose create/list/respond/cancel.
 - Added privacy/regression cases 148–161.
 - No Prisma migration was generated or applied, no client was regenerated, and no backend/Android build or test has run. API does not yet create LiveKit media rooms or tokens.
+
+
+## Direct-call LiveKit media authorization phase 2
+
+- Added participant-only LiveKit media-token endpoint for ACCEPTED invitations.
+- Tokens use a five-minute TTL, invitation-specific room and opaque participant identity, masked anonymous display name and microphone-only publish source.
+- Added participant-authorized end-call endpoint with idempotent ACCEPTED→ENDED transition and best-effort LiveKit room cleanup.
+- Added Android Retrofit DTO/methods and repository wrappers for media-token retrieval and ending calls.
+- Added privacy/security scenarios 162–171.
+- LiveKit credentials are not inspected or changed; no external LiveKit request, database migration, build or tests were run. UI/SDK call lifecycle is still pending.
