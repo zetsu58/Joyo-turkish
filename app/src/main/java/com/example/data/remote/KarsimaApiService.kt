@@ -129,6 +129,9 @@ data class ActorFriendRequestDto(
 @JsonClass(generateAdapter = true)
 data class ActorFriendRequestsResponseDto(val requests: List<ActorFriendRequestDto>)
 @JsonClass(generateAdapter = true)
+data class PushDeviceTokenRequestDto(val token: String, val platform: String = "ANDROID")
+
+@JsonClass(generateAdapter = true)
 data class DirectCallInviteCreateRequestDto(val mode: String = "AUDIO")
 @JsonClass(generateAdapter = true)
 data class DirectCallInviteDto(val id: String, val callerRef: String? = null, val displayName: String? = null, val mode: String = "AUDIO", val status: String? = null, val createdAt: String? = null, val expiresAt: String? = null)
@@ -487,6 +490,12 @@ data class CoinBankMovementDto(val id: String, val type: String, val direction: 
 data class CoinBankMovementsResponseDto(val agencyId: String, val limit: Int, val coinBalance: String, val inventoryUpdatedAt: String?, val movements: List<CoinBankMovementDto>)
 
 interface KarsimaApiService {
+    @POST("api/v1/push/devices")
+    suspend fun registerPushDevice(@Body body: PushDeviceTokenRequestDto): Response<Unit>
+
+    @retrofit2.http.HTTP(method = "DELETE", path = "api/v1/push/devices", hasBody = true)
+    suspend fun unregisterPushDevice(@Body body: PushDeviceTokenRequestDto): Response<Unit>
+
     @POST("api/v1/auth/register")
     suspend fun register(@Body body: RegisterRequestDto): Response<AuthResponseDto>
 
