@@ -713,9 +713,14 @@ class JoyoFeatureRepository(
         require(actorRef.startsWith("v1.") && actorRef.length <= 2048) { "Geçersiz kullanıcı referansı." }
         val service = apiService ?: throw IllegalStateException("Sosyal servis kullanılamıyor.")
         val safeDetails = SafetyModerator.sanitizePlainText(details, 500)
+        val apiReason = when (reason) {
+            ReportReason.INAPPROPRIATE_AUDIO -> "INAPPROPRIATE_CONTENT"
+            ReportReason.SCAM -> "OTHER"
+            else -> reason.name
+        }
         val response = service.reportActorByReference(
             "Bearer " + actorActionToken(), actorRef,
-            com.example.data.remote.SocialActorReportRequestDto(reason.name, safeDetails)
+            com.example.data.remote.SocialActorReportRequestDto(apiReason, safeDetails)
         )
         if (!response.isSuccessful) throw IllegalStateException(
             when (response.code()) {
