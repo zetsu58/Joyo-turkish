@@ -381,7 +381,8 @@ data class VoiceRoomParticipantDto(
     val displayName: String,
     val role: String,
     val seatIndex: Int?,
-    val joinedAt: String
+    val joinedAt: String,
+    val isMuted: Boolean = false
 )
 
 @JsonClass(generateAdapter = true)
@@ -389,6 +390,45 @@ data class VoiceRoomParticipantsResponseDto(
     val roomId: String,
     val participants: List<VoiceRoomParticipantDto>
 )
+
+@JsonClass(generateAdapter = true)
+data class RoomModerationRequestDto(
+    val participantKey: String,
+    val reason: String = "",
+    val muted: Boolean? = null,
+    val durationHours: Int? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class RoomModeratorRequestDto(
+    val participantKey: String,
+    val moderator: Boolean,
+    val reason: String = ""
+)
+
+@JsonClass(generateAdapter = true)
+data class RoomUnbanRequestDto(val actionId: String)
+
+@JsonClass(generateAdapter = true)
+data class RoomModerationActionDto(
+    val id: String,
+    val participantKey: String,
+    val action: String,
+    val reason: String,
+    val createdAt: String,
+    val expiresAt: String? = null,
+    val revokedAt: String? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class RoomBanResponseDto(
+    val accepted: Boolean,
+    val actionId: String,
+    val expiresAt: String? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class RoomModerationActionsResponseDto(val actions: List<RoomModerationActionDto>)
 
 @JsonClass(generateAdapter = true)
 data class VoiceRoomListResponseDto(val rooms: List<VoiceRoomListItemDto>)
@@ -852,6 +892,42 @@ interface KarsimaApiService {
         @Path("roomId") roomId: String,
         @Body body: SeatAuthorityActionRequestDto
     ): Response<SeatAuthorityActionResponseDto>
+
+    @POST("api/v1/rooms/{roomId}/moderation/mute")
+    suspend fun setRoomParticipantMute(
+        @Path("roomId") roomId: String,
+        @Body body: RoomModerationRequestDto
+    ): Response<SeatAuthorityActionResponseDto>
+
+    @POST("api/v1/rooms/{roomId}/moderation/kick")
+    suspend fun kickRoomParticipant(
+        @Path("roomId") roomId: String,
+        @Body body: RoomModerationRequestDto
+    ): Response<SeatAuthorityActionResponseDto>
+
+    @POST("api/v1/rooms/{roomId}/moderation/ban")
+    suspend fun banRoomParticipant(
+        @Path("roomId") roomId: String,
+        @Body body: RoomModerationRequestDto
+    ): Response<RoomBanResponseDto>
+
+    @POST("api/v1/rooms/{roomId}/moderation/unban")
+    suspend fun unbanRoomParticipant(
+        @Path("roomId") roomId: String,
+        @Body body: RoomUnbanRequestDto
+    ): Response<SeatAuthorityActionResponseDto>
+
+    @POST("api/v1/rooms/{roomId}/moderation/moderator")
+    suspend fun setRoomModerator(
+        @Path("roomId") roomId: String,
+        @Body body: RoomModeratorRequestDto
+    ): Response<SeatAuthorityActionResponseDto>
+
+    @GET("api/v1/rooms/{roomId}/moderation/actions")
+    suspend fun fetchRoomModerationActions(
+        @Path("roomId") roomId: String,
+        @Query("limit") limit: Int = 30
+    ): Response<RoomModerationActionsResponseDto>
 
     @POST("api/v1/rooms/{roomId}/gifts")
     suspend fun sendRoomGift(
