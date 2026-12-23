@@ -45,3 +45,33 @@ test("speaker without seat cannot publish", () => {
 test("seat index zero is non-null and therefore publish-capable", () => {
   assert.equal(canPublishRoomAudio("LISTENER", 0), true);
 });
+
+import { roomSeatDemotionPatch, roomSeatPromotionPatch } from "./voice-permissions.js";
+
+test("promoting a moderator adds a seat without removing moderator role", () => {
+  assert.deepEqual(roomSeatPromotionPatch("MODERATOR", 5), {
+    role: "MODERATOR",
+    seatIndex: 5
+  });
+});
+
+test("demoting a moderator removes only the seat", () => {
+  assert.deepEqual(roomSeatDemotionPatch("MODERATOR"), {
+    role: "MODERATOR",
+    seatIndex: null
+  });
+});
+
+test("promoting a listener preserves listener role and assigns seat", () => {
+  assert.deepEqual(roomSeatPromotionPatch("LISTENER", 2), {
+    role: "LISTENER",
+    seatIndex: 2
+  });
+});
+
+test("demoting a speaker preserves speaker role in the stored record", () => {
+  assert.deepEqual(roomSeatDemotionPatch("SPEAKER"), {
+    role: "SPEAKER",
+    seatIndex: null
+  });
+});
