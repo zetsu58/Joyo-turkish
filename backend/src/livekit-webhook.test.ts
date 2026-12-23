@@ -44,3 +44,12 @@ test("session spanning multiple UTC weeks preserves total whole seconds", () => 
     Math.floor((end.getTime() - start.getTime()) / 1000));
   assert.equal(result.length, 3);
 });
+
+test("fractional seconds at a UTC week boundary are not lost", () => {
+  const result = splitMicSessionByUtcWeek(
+    new Date("2026-12-27T23:59:59.500Z"),
+    new Date("2026-12-28T00:00:00.500Z")
+  );
+  assert.deepEqual(result.map(item => item.seconds), [0, 1]);
+  assert.equal(result.reduce((sum, item) => sum + item.seconds, 0), 1);
+});
