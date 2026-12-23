@@ -59,5 +59,5 @@ export function parseAllowedStatus<T extends string>(
 
 export function getPlayObfuscatedAccountId(userId: unknown): string | null {
   if (typeof userId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId)) return null;
-  return createHash("sha256").update("joyo-play-account:" + userId).digest("hex");
+  return createHash("sha256").update("joyo-play-account:" + userId.toLowerCase()).digest("hex");
 }
