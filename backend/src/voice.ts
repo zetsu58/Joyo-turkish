@@ -422,6 +422,7 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
       req.log.error({ err: error, roomId: room.id }, "LiveKit room deletion failed");
       return reply.code(503).send({ error: "VOICE_ROOM_CLOSE_FAILED" });
     }
+    await flushRoomMicSessions(room.id);
     await prisma.$transaction([
       prisma.voiceRoom.update({ where: { id: room.id }, data: { isActive: false } }),
       prisma.voiceRoomMember.deleteMany({ where: { roomId: room.id } })
@@ -445,12 +446,14 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
     try {
       if (room.hostId === userId) {
         await deleteLiveKitRoom(room.id);
+        await flushRoomMicSessions(room.id);
         await prisma.$transaction([
           prisma.voiceRoom.update({ where: { id: room.id }, data: { isActive: false } }),
           prisma.voiceRoomMember.deleteMany({ where: { roomId: room.id } })
         ]);
       } else {
         await removeLiveKitParticipant(room.id, userId);
+        await flushRoomMicSessions(room.id, [userId]);
         await prisma.voiceRoomMember.deleteMany({
           where: { roomId: room.id, userId }
         });
