@@ -3,7 +3,7 @@ import test from "node:test";
 import {
   decodeCanonicalPubSubData, getCoinProduct, getVipProduct, isValidPlayOrderId,
   isValidPlayPackageName, isValidPlayPurchaseToken, isValidPubSubMessageId,
-  parseBoundedAdminLimit
+  parseAllowedStatus, parseBoundedAdminLimit
 } from "./play-billing-validation.js";
 
 test("resolves an allowlisted coin product", () => assert.equal(getCoinProduct("joyo_coins_100"), 100));
@@ -45,3 +45,7 @@ test("rejects admin list limit above 100", () => assert.equal(parseBoundedAdminL
 test("rejects fractional admin list limit", () => assert.equal(parseBoundedAdminLimit("1.5"), null));
 test("rejects signed admin list limit", () => assert.equal(parseBoundedAdminLimit("-1"), null));
 test("rejects non-string admin list limit", () => assert.equal(parseBoundedAdminLimit(10), null));
+test("uses fallback for missing status filter", () => assert.equal(parseAllowedStatus(undefined, ["PENDING", "PAID"] as const, "PENDING"), "PENDING"));
+test("accepts an allowlisted status filter", () => assert.equal(parseAllowedStatus("PAID", ["PENDING", "PAID"] as const, "PENDING"), "PAID"));
+test("rejects unknown status filter", () => assert.equal(parseAllowedStatus("FAILED", ["PENDING", "PAID"] as const, "PENDING"), null));
+test("rejects non-string status filter", () => assert.equal(parseAllowedStatus(1, ["PENDING", "PAID"] as const, "PENDING"), null));
