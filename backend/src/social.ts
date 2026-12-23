@@ -5,6 +5,7 @@ import type { FastifyInstance } from "fastify";
 import { config } from "./config.js";
 import { prisma } from "./db.js";
 import { createSocialActorRef, readSocialActorRef } from "./social-actor-ref.js";
+import { encryptPushToken, hashPushToken, sendCallInvitePush } from "./push.js";
 
 const accessKey = new TextEncoder().encode(config.JWT_ACCESS_SECRET);
 async function requireVerifiedUser(req: any, reply: any): Promise<string | null> {
@@ -54,6 +55,33 @@ async function hasBlockBetween(userA: string, userB: string): Promise<boolean> {
 }
 
 export async function registerSocialRoutes(app: FastifyInstance) {
+  app.post("/api/v1/push/devices", { config: { rateLimit: { max: 20, timeWindow: "1 hour" } } }, async (req, reply) => {
+    const userId = await requireVerifiedUser(req, reply); if (!userId) return;
+    const body = z.object({
+      token: z.string().min(40).max(4096),
+      platform: z.enum(["ANDROID"]).default("ANDROID")
+    }).safeParse(req.body);
+    if (!body.success) return reply.code(400).send({ error: "INVALID_PUSH_DEVICE" });
+    let encryptedToken: string;
+    try { encryptedToken = encryptPushToken(body.data.token); }
+    catch { return reply.code(503).send({ error: "PUSH_TOKEN_STORAGE_NOT_CONFIGURED" }); }
+    await prisma.pushDeviceToken.upsert({
+      where: { tokenHash: hashPushToken(body.data.token) },
+      create: { userId, tokenHash: hashPushToken(body.data.token), encryptedToken, platform: body.data.platform },
+      update: { userId, encryptedToken, platform: body.data.platform }
+    });
+    return reply.code(204).send();
+  });
+
+  app.delete("/api/v1/push/devices", { config: { rateLimit: { max: 20, timeWindow: "1 hour" } } }, async (req, reply) => {
+    const userId = await requireVerifiedUser(req, reply); if (!userId) return;
+    const body = z.object({ token: z.string().min(40).max(4096) }).safeParse(req.body);
+    if (!body.success) return reply.code(400).send({ error: "INVALID_PUSH_DEVICE" });
+    await prisma.pushDeviceToken.deleteMany({
+      where: { userId, tokenHash: hashPushToken(body.data.token) }
+    });
+    return reply.code(204).send();
+  });
   app.get("/api/v1/blocks", async (req, reply) => {
     const userId = await requireVerifiedUser(req, reply); if (!userId) return;
     const rows = await prisma.userBlock.findMany({
@@ -611,6 +639,7 @@ export async function registerSocialRoutes(app: FastifyInstance) {
       return { conflict: false as const, invite };
     });
     if (result.conflict) return reply.code(409).send({ error: "CALL_ALREADY_RINGING" });
+    void sendCallInvitePush(calleeId, result.invite.id).catch(error => req.log.warn({ err: error }, "Direct-call push delivery failed; inbox polling remains available"));
     return reply.code(201).send({ ...result.invite, callerRef: createSocialActorRef(callerId, calleeId) });
   });
 
