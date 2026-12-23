@@ -13,7 +13,9 @@ export function validateIntegrationEnvironment(env: Env): void {
   if (liveKit[0]) {
     let url: URL;
     try { url = new URL(liveKit[0]); } catch { throw new Error("LIVEKIT_URL must be a valid URL"); }
-    if (!["https:", "wss:"].includes(url.protocol)) throw new Error("LIVEKIT_URL must use https or wss");
+    if (!["https:", "wss:"].includes(url.protocol) || !url.hostname || url.username || url.password || url.search || url.hash) {
+      throw new Error("LIVEKIT_URL must use https or wss without credentials, query or fragment");
+    }
   }
 
   const playPackage = clean(env.GOOGLE_PLAY_PACKAGE_NAME);
@@ -42,7 +44,9 @@ export function validateIntegrationEnvironment(env: Env): void {
   if (rtdn[0]) {
     let audience: URL;
     try { audience = new URL(rtdn[0]); } catch { throw new Error("GOOGLE_PLAY_RTDN_PUSH_AUDIENCE must be a valid HTTPS URL"); }
-    if (audience.protocol !== "https:") throw new Error("GOOGLE_PLAY_RTDN_PUSH_AUDIENCE must use HTTPS");
+    if (audience.protocol !== "https:" || !audience.hostname || audience.username || audience.password || audience.hash) {
+      throw new Error("GOOGLE_PLAY_RTDN_PUSH_AUDIENCE must use HTTPS without credentials or fragment");
+    }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rtdn[1] ?? "")) {
       throw new Error("GOOGLE_PLAY_RTDN_PUSH_SERVICE_ACCOUNT_EMAIL must be a valid email");
     }
@@ -64,8 +68,10 @@ export function validateIntegrationEnvironment(env: Env): void {
   if (endpoint) {
     let url: URL;
     try { url = new URL(endpoint); } catch { throw new Error("S3_ENDPOINT must be a valid URL"); }
-    if (!["https:", "http:"].includes(url.protocol) || (url.protocol === "http:" && !["localhost", "127.0.0.1"].includes(url.hostname))) {
-      throw new Error("S3_ENDPOINT must use HTTPS except for local development");
+    if (!url.hostname || url.username || url.password || url.search || url.hash ||
+        !["https:", "http:"].includes(url.protocol) ||
+        (url.protocol === "http:" && !["localhost", "127.0.0.1"].includes(url.hostname))) {
+      throw new Error("S3_ENDPOINT must use HTTPS except for local development and must not contain credentials, query or fragment");
     }
   }
 }
