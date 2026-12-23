@@ -13,6 +13,10 @@
     <string name="action_save_profile">Profili kaydet</string>
     <string name="action_allow_permissions">Mikrofona izin ver</string>
     <string name="action_open_settings">Ayarları aç</string>
+    <string name="action_allow_notifications">Arama bildirimlerine izin ver</string>
+    <string name="permission_notifications_title">Bildirimler (İsteğe bağlı)</string>
+    <string name="permission_notifications_description">Gelen sesli aramaları uygulama arka plandayken görebilmek için.</string>
+    <string name="permission_notifications_denied">Bildirim izni verilmedi. İstersen daha sonra Android uygulama ayarlarından açabilirsin; uygulama içi arama kutusu çalışmaya devam eder.</string>
     <string name="permission_rationale_single">Sesli eşleşmeler ve canlı sesli odalar için mikrofon iznine ihtiyacımız var.</string>
     <string name="permission_denied_message">Mikrofona erişemedik. Sesli sohbet için ayarlardan izin ver.</string>
     <string name="age_gate_error">Joyo yalnızca 18 yaş ve üzeri kullanıcılar içindir.</string>
