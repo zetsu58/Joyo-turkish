@@ -68,10 +68,17 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     let encryptedToken: string;
     try { encryptedToken = encryptPushToken(body.data.token); }
     catch { return reply.code(503).send({ error: "PUSH_TOKEN_STORAGE_NOT_CONFIGURED" }); }
-    await prisma.pushDeviceToken.upsert({
-      where: { tokenHash: hashPushToken(body.data.token) },
-      create: { userId, deviceId, tokenHash: hashPushToken(body.data.token), encryptedToken, platform: body.data.platform },
-      update: { userId, deviceId, encryptedToken, platform: body.data.platform }
+    const tokenHash = hashPushToken(body.data.token);
+    await prisma.$transaction(async tx => {
+      // A rotated FCM token replaces the previous token for this user/device.
+      await tx.pushDeviceToken.deleteMany({
+        where: { userId, deviceId, tokenHash: { not: tokenHash } }
+      });
+      await tx.pushDeviceToken.upsert({
+        where: { tokenHash },
+        create: { userId, deviceId, tokenHash, encryptedToken, platform: body.data.platform },
+        update: { userId, deviceId, encryptedToken, platform: body.data.platform }
+      });
     });
     return reply.code(204).send();
   });
