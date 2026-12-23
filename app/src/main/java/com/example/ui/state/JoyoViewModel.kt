@@ -19,6 +19,7 @@ import com.example.data.remote.CoinBankMovementsResponseDto
 import com.example.data.remote.VoiceRoomParticipantDto
 import com.example.data.remote.BackendConnectionStatus
 import com.example.data.remote.MomentCommentDto
+import com.example.data.remote.PublicProfileDto
 import com.example.data.remote.NetworkClient
 import com.example.data.repository.JoyoFeatureRepository
 import com.example.data.repository.SoMatchRepository
@@ -219,6 +220,9 @@ class JoyoViewModel(
 
     private val _momentComments = MutableStateFlow<List<MomentCommentDto>>(emptyList())
     val momentComments: StateFlow<List<MomentCommentDto>> = _momentComments.asStateFlow()
+
+    private val _publicProfile = MutableStateFlow<PublicProfileDto?>(null)
+    val publicProfile: StateFlow<PublicProfileDto?> = _publicProfile.asStateFlow()
 
     init {
         viewModelScope.launch {
@@ -1611,6 +1615,22 @@ class JoyoViewModel(
                     _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) }
                 }
         }
+    }
+
+    fun openPublicProfile(userId: String) {
+        if (userId.isBlank() || userId == currentUserId) return
+        viewModelScope.launch {
+            _publicProfile.value = null
+            repository.fetchPublicProfile(userId)
+                .onSuccess { _publicProfile.value = it }
+                .onFailure { err ->
+                    _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) }
+                }
+        }
+    }
+
+    fun dismissPublicProfile() {
+        _publicProfile.value = null
     }
 
     fun openChatByAuthorId(authorId: String) {
