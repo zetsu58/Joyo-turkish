@@ -17,6 +17,7 @@ local.properties
 .env
 .env.*
 !.env.example
+!backend/.env.test.example
 !backend/deploy/.env.production.example
 debug.keystore
 .android-preview/
