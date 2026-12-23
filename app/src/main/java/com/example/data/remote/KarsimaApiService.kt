@@ -330,7 +330,8 @@ data class PlayPurchaseVerifyResponseDto(
     val transactionId: String,
     val newCoinBalance: Long?,
     val vipTier: String?,
-    val vipExpiresAtMillis: Long?
+    val vipExpiresAtMillis: Long?,
+    val vipAutoRenewing: Boolean? = null
 )
 
 @JsonClass(generateAdapter = true)
