@@ -29,6 +29,7 @@
     "test:wallet": "tsx --test src/wallet-validation.test.ts src/room-gifts.test.ts",
     "test:play-billing-validation": "tsx --test src/play-billing-validation.test.ts",
     "test:billing": "tsx --test src/play-billing-validation.test.ts src/wallet-validation.test.ts",
+    "test:google": "tsx --test src/play-billing-validation.test.ts src/auth-validation.test.ts",
     "test:media-validation": "tsx --test src/media-validation.test.ts",
     "test:uploads": "tsx --test src/media-validation.test.ts",
     "test:auth-validation": "tsx --test src/auth-validation.test.ts",
