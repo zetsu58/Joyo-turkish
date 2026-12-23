@@ -33,8 +33,9 @@ test("LiveKit rejects insecure remote endpoints and URLs with embedded credentia
   }), /without credentials/);
 });
 
-test("Play service credentials require a package name", () => {
-  assert.throws(() => validateIntegrationEnvironment({ GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: serviceAccount }), /PACKAGE_NAME is required/);
+test("Play package and service credentials must be configured together", () => {
+  assert.throws(() => validateIntegrationEnvironment({ GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: serviceAccount }), /configured together/);
+  assert.throws(() => validateIntegrationEnvironment({ GOOGLE_PLAY_PACKAGE_NAME: "com.joyo.app" }), /configured together/);
 });
 
 test("Play package name must be syntactically valid", () => {
@@ -50,7 +51,7 @@ test("Play service-account JSON must parse", () => {
 test("Play service-account JSON must contain required credential fields", () => {
   assert.throws(() => validateIntegrationEnvironment({
     GOOGLE_PLAY_PACKAGE_NAME: "com.joyo.app", GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: JSON.stringify({ type: "service_account" })
-  }), /missing required/);
+  }), /missing valid service-account fields/);
 });
 
 test("complete Play service-account configuration is accepted", () => {
@@ -70,6 +71,10 @@ test("RTDN requires HTTPS audience and valid service-account email", () => {
   }), /must use HTTPS/);
   assert.throws(() => validateIntegrationEnvironment({
     GOOGLE_PLAY_RTDN_PUSH_AUDIENCE: "https://user:pass@api.joyoapp.com/rtdn",
+    GOOGLE_PLAY_RTDN_PUSH_SERVICE_ACCOUNT_EMAIL: "push@joyo.iam.gserviceaccount.com"
+  }), /without credentials/);
+  assert.throws(() => validateIntegrationEnvironment({
+    GOOGLE_PLAY_RTDN_PUSH_AUDIENCE: "https://api.joyoapp.com/rtdn?token=secret",
     GOOGLE_PLAY_RTDN_PUSH_SERVICE_ACCOUNT_EMAIL: "push@joyo.iam.gserviceaccount.com"
   }), /without credentials/);
   assert.throws(() => validateIntegrationEnvironment({
@@ -129,4 +134,15 @@ test("blank optional integration values are treated as unset", () => {
     LIVEKIT_URL: "   ", LIVEKIT_API_KEY: "", LIVEKIT_API_SECRET: "",
     GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: " ", S3_BUCKET: ""
   }));
+});
+
+test("Play service account rejects malformed email and private key fields", () => {
+  const base = { GOOGLE_PLAY_PACKAGE_NAME: "com.joyo.app" };
+  assert.throws(() => validateIntegrationEnvironment({
+    ...base,
+    GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: JSON.stringify({
+      type: "service_account", project_id: "joyo-test",
+      client_email: "bad-email", private_key: "-----BEGIN PRIVATE KEY-----"
+    })
+  }), /missing valid service-account fields/);
 });
