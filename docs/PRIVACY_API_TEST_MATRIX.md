@@ -583,3 +583,6 @@ Execution status: cases 333–352 are specifications only. No Prisma validation,
 353. Discovery returns the existing avatarAssetId reference for the authenticated media-resolution flow and never returns a raw storage object key or untrusted avatar URL.
 354. Persisted swipe action is constrained by the database enum to LIKE or PASS.
 355. Maximum-age filtering excludes a profile whose birthday is the exact date on which they turn one year older than the requested maximum.
+
+356. A swipe actorRef cannot target a legacy or otherwise persisted account whose birth date is below the 18+ threshold.
+357. Match-list serialization suppresses any legacy match whose counterpart is below 18, even if the match row already exists.
