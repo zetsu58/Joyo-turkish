@@ -438,3 +438,12 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 - Media-token issuance rechecks that the accepted friendship still exists, in addition to block and account-status checks.
 - ViewModel exposes incoming invitation refresh, decline and explicit outgoing cancellation. The app shell still needs to invoke incoming refresh and render the incoming-call prompt.
 - Added API cases 182–186; not executed.
+
+
+## Direct-call incoming UI phase 4
+
+- Main shell polls the authenticated incoming invitation inbox every five seconds while active.
+- Incoming calls appear in an in-app accept/decline dialog; local notification is posted when notification permission exists.
+- Outgoing call waiting dialog supports cancellation. Connected call dialog exposes microphone toggle, audio-route cycling and end-call.
+- Accepting an invite removes it from the local inbox; pending dialog is suppressed while a direct call is active.
+- No FCM/push delivery is implemented; polling requires the app process and main shell to remain active. No Android build, UI test or device notification test has been executed.
