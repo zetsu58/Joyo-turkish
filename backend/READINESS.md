@@ -629,7 +629,7 @@ Discovery UI follow-up: the profile card now exposes a confirmation step for blo
 ### Voice-room moderator seat-role preservation (2026-12-23)
 - Microphone-seat promotion and demotion now modify only `seatIndex`; they do not overwrite the persisted HOST/MODERATOR/LISTENER role.
 - Compensation paths restore the seat index using compare-and-set conditions while preserving the original role.
-- Added a pure permission/role projection module and eight unit tests for host, listener, speaker, moderator and seat-index-zero behavior.
+- Added a pure permission/role projection module and twelve unit tests for host, listener, speaker, moderator and seat-index-zero behavior.
 - Added a dedicated `test:voice-permissions` script and manual regression scenarios.
 - These changes are committed but tests/builds have not yet been executed.
 
