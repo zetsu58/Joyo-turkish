@@ -54,7 +54,7 @@ The authenticated action routes now accept the same viewer-bound encrypted refer
 - `DELETE /api/v1/social/actors/{actorRef}/block`
 - `POST /api/v1/social/actors/{actorRef}/report`
 
-Friend-list and incoming-request server projections now add a viewer-bound `actorRef`; their legacy response IDs are no longer emitted by these list projections. Existing Android local Room friend flows are not migrated to consume these server projections yet.
+Friend-list and incoming-request server projections now add a viewer-bound `actorRef` alongside the legacy `userId` field for compatibility. Existing Android local Room friend flows are not migrated to consume these server projections yet; raw IDs remain a known transitional exposure.
 
 The Android Retrofit and repository layers now expose all five actions. The Moments card offers actor-reference friend-request and block actions only when the cached post has an actorRef; old cached posts do not show inert action controls. The ViewModel exposes friend, block and report operations. Report-by-reference records the report and creates the reporter's block in one database transaction.
 
