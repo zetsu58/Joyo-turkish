@@ -681,3 +681,12 @@ Discovery UI follow-up: the profile card now exposes a confirmation step for blo
 - Mark-paid now conditionally transitions only APPROVED rows before completing the ledger entry, preventing duplicate settlement confirmations.
 - Added 28 pure wallet validation regression cases and `npm run test:wallet-validation` / `npm run test:wallet`.
 - **Not executed:** wallet validation tests, backend TypeScript build, Prisma validation, PostgreSQL concurrent withdrawal review/settlement tests, or deployment.
+
+### Google Play billing and Pub/Sub RTDN hardening (2026-12-23)
+- Extracted Play product catalogs into own-property-safe lookup helpers. Prototype keys such as `constructor`, `toString` and `__proto__` are no longer mistaken for configured products.
+- RTDN now validates Pub/Sub message IDs and canonical base64 encoding before JSON parsing; malformed, oversized, non-object payloads are rejected before database writes.
+- Google Play package names, purchase tokens and order IDs now have explicit format/length checks.
+- Voided-purchase reversal conditionally claims a PENDING/REVIEW_REQUIRED record inside the serializable transaction before applying the wallet debit and reversal ledger entry. A failed transaction rolls back the claim; concurrent requests cannot both reverse the same record.
+- Admin Play billing and withdrawal list limits now reject malformed/out-of-range values instead of silently coercing them.
+- Added 38 pure Play billing/Pub/Sub regression cases and `npm run test:play-billing-validation` / `npm run test:billing`.
+- **Not executed:** Play billing unit tests, backend TypeScript build, Prisma validation, Pub/Sub authenticated delivery tests, PostgreSQL concurrent reversal tests, or deployment.
