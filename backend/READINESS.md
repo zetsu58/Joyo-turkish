@@ -611,3 +611,14 @@ Discovery UI follow-up: the profile card now exposes a confirmation step for blo
 
 - Room close and participant-leave APIs flush any active mic session under the same advisory lock before deleting membership rows, so a delayed disconnect webhook cannot lose the final session.
 - Identity resolution also accounts for the account-wide anonymous mode. Invalid or excessively stale/future event timestamps are rejected with HTTP 400.
+
+
+### Android publisher quota UI (2026-12-23)
+- Added Moshi DTOs for quota snapshot, per-plan progress, claim result and paginated history.
+- Added Retrofit contracts for snapshot, claim and history; authentication continues through the existing configured OkHttp session interceptor.
+- Added repository methods with explicit backend-unavailable and HTTP error handling; no local/mock reward fallback exists.
+- Added ViewModel loading/error/claim state and serialized claim action; successful claims refresh quota and history.
+- Added an Agency Hub tab with weekly progress, two progress bars per plan, server eligibility/claimed states, refresh, claim action and reward history.
+- The screen refreshes automatically when its tab becomes active.
+- Added two Moshi DTO parsing unit tests. They are authored but not executed.
+- **Outstanding:** run Gradle compilation/unit/Compose tests; verify the response contract against a migrated disposable PostgreSQL backend; verify a publisher, non-publisher, claim success, duplicate claim and history on two Android accounts. Do not treat the UI as production-ready until those gates pass.
