@@ -561,3 +561,5 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 - Added `test:health` and cases 307–317. They are authored but not executed.
 
 - Health probes bypass API rate limiting, and PostgreSQL/Redis readiness checks run concurrently. Shutdown stops the retention timer immediately before draining active requests.
+
+- Each readiness dependency probe is bounded by a 2.5-second timeout; new cases 321–323 cover stalled dependencies and concurrent probe start.
