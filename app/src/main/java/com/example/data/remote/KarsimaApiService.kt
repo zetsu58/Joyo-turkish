@@ -107,7 +107,6 @@ data class SocialActorReportRequestDto(val reason: String, val details: String =
 
 @JsonClass(generateAdapter = true)
 data class ActorFriendDto(
-    val userId: String,
     val actorRef: String,
     val username: String?,
     val status: String,
@@ -120,7 +119,6 @@ data class ActorFriendListResponseDto(val friends: List<ActorFriendDto>)
 
 @JsonClass(generateAdapter = true)
 data class ActorFriendRequestDto(
-    val userId: String,
     val actorRef: String,
     val username: String?,
     val createdAt: String,
