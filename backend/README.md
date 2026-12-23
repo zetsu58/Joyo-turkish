@@ -196,3 +196,10 @@ Added participant-authorized call-status polling and Android ViewModel methods f
 
 
 Direct-call signaling hardening: accepted friendship checks are symmetric, reverse-direction pending invitations are rejected, and invitation creation is serialized by a transaction-scoped PostgreSQL advisory lock keyed by the sorted participant pair. This protects the one-pending-call invariant across concurrent API instances. Runtime database behavior and concurrency tests have not yet been executed.
+
+
+### Firebase Cloud Messaging for incoming calls (backend scaffold)
+
+The backend now has authenticated Android device-token registration/removal at `POST/DELETE /api/v1/push/devices`. Tokens are stored AES-256-GCM encrypted, indexed by SHA-256 hash, never returned by the API, and redacted from request logs. A successfully created direct-call invitation triggers a best-effort FCM HTTP v1 notification with generic lock-screen text and only the invite ID/event type in data. Delivery failure does not roll back invitation creation; the foreground authenticated inbox remains the fallback. Invalid/unregistered FCM tokens are pruned.
+
+Configure `FIREBASE_PROJECT_ID`, `FIREBASE_SERVICE_ACCOUNT_JSON` and a base64 32-byte `FCM_TOKEN_ENCRYPTION_KEY` as hosting secrets. The Android Firebase Messaging dependency/service and authenticated token registration lifecycle are not yet implemented. The additive `PushDeviceToken` Prisma model requires Prisma client generation and a reviewed database migration/schema sync before these routes can run. No Firebase credentials are committed, and FCM is not yet verified end-to-end.
