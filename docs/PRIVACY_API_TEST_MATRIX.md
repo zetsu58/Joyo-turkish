@@ -579,3 +579,7 @@ Execution status: cases 330–332 are authored specifications only; no backend i
 352. Database migration for UserSwipe and UserMatch is reviewed and applied to a disposable database before enabling these routes in a deployed environment.
 
 Execution status: cases 333–352 are specifications only. No Prisma validation, client regeneration, TypeScript build, unit test, migration or API integration test has been executed.
+
+353. Discovery returns the existing avatarAssetId reference for the authenticated media-resolution flow and never returns a raw storage object key or untrusted avatar URL.
+354. Persisted swipe action is constrained by the database enum to LIKE or PASS.
+355. Maximum-age filtering excludes a profile whose birthday is the exact date on which they turn one year older than the requested maximum.
