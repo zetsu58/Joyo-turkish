@@ -73,3 +73,26 @@ test("LiveKit event ordering rejects invalid timestamps", () => {
   assert.equal(isStaleLiveKitEvent(new Date(Number.NaN), null), true);
   assert.equal(isStaleLiveKitEvent(new Date(), new Date(Number.NaN)), true);
 });
+
+import { isLiveKitEventBeforeJoin } from "./livekit-webhook-utils.js";
+
+test("LiveKit event in the same second as join is not rejected by millisecond precision", () => {
+  assert.equal(
+    isLiveKitEventBeforeJoin(new Date("2026-12-23T10:00:00.000Z"), new Date("2026-12-23T10:00:00.750Z")),
+    false
+  );
+});
+
+test("LiveKit event from the preceding second is rejected as pre-join", () => {
+  assert.equal(
+    isLiveKitEventBeforeJoin(new Date("2026-12-23T09:59:59.000Z"), new Date("2026-12-23T10:00:00.750Z")),
+    true
+  );
+});
+
+test("LiveKit event after join is accepted", () => {
+  assert.equal(
+    isLiveKitEventBeforeJoin(new Date("2026-12-23T10:00:01.000Z"), new Date("2026-12-23T10:00:00.750Z")),
+    false
+  );
+});
