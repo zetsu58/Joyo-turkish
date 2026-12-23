@@ -1,0 +1,29 @@
+export type VerificationState = {
+  attempts: number;
+  expiresAt: Date;
+  consumedAt: Date | null;
+};
+export function normalizeAuthEmail(value: string): string {
+  return value.trim().toLowerCase();
+}
+export function isSixDigitCode(value: unknown): value is string {
+  return typeof value === "string" && /^[0-9]{6}$/.test(value);
+}
+export function canAttemptVerification(state: VerificationState, now: Date): boolean {
+  return Number.isInteger(state.attempts)
+    && state.attempts >= 0
+    && state.attempts < 5
+    && state.consumedAt === null
+    && state.expiresAt instanceof Date
+    && Number.isFinite(state.expiresAt.getTime())
+    && state.expiresAt.getTime() > now.getTime();
+}
+export function verificationClaimFilter(id: string, now: Date) {
+  return { id, consumedAt: null, attempts: { lt: 5 }, expiresAt: { gt: now } };
+}
+export function shouldIncrementVerificationAttempt(state: VerificationState, now: Date): boolean {
+  return state.consumedAt === null
+    && state.attempts >= 0
+    && state.attempts < 5
+    && state.expiresAt.getTime() > now.getTime();
+}
