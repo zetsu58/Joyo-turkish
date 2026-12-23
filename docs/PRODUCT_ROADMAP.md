@@ -1,6 +1,6 @@
 # JOYO Product Roadmap & Repository Audit
 
-Last reviewed: 2026-12-15
+Last reviewed: 2026-12-23
 Repository: `zetsu58/Joyo-turkish`
 
 This roadmap is based on the current repository code and the backend readiness notes. A feature listed under a phase is a proposal or a known integration gap; it must not be represented in the app as production-ready until its server, Android, privacy and QA work is complete.
@@ -13,6 +13,14 @@ This roadmap is based on the current repository code and the backend readiness n
 - Social foundations: Moments text feed, likes/comments, direct messages, friend requests.
 - Server wallet ledger, Play purchase verification, withdrawal review, and idempotent room-gift settlement.
 - Progression: Parıltı 1–10, İhtişam 1–5; subscriptions are presented as JOYO PLUS / JOYO PLUS+.
+
+## Google integration gate (source present; provider setup and runtime verification pending)
+
+- Android Credential Manager and backend ID-token verification are implemented; configure the same Web OAuth client ID in Android and backend secrets and test first-time registration, account linking, 18+ and KVKK gates.
+- Android BillingClient 9.2.1 and backend Publisher API receipt verification are implemented; create the five exact Play Console product IDs, activate subscription base plans, grant Android Publisher access to the backend service account, and run license-test purchases.
+- Configure authenticated Pub/Sub RTDN and apply the reviewed RTDN migrations before enabling subscription event delivery.
+- The exact package ID is `com.aistudio.karsima.mxtqzp`; signing keys and Play app identity must be confirmed before publishing.
+- Follow `docs/GOOGLE_INTEGRATION_TEST_PLAN.md`; no real OAuth, billing, RTDN, build or device verification is claimed yet.
 
 ## P0 — Production integrity and safety (do before growth features)
 
