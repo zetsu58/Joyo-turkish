@@ -17,14 +17,23 @@ Needed for production registration:
 - `RESEND_API_KEY`
 - `EMAIL_FROM` (a sender domain verified in Resend)
 
-Optional integrations:
-- `GOOGLE_WEB_CLIENT_ID`
+Optional integrations (enable only after configuring the corresponding provider):
+- `GOOGLE_WEB_CLIENT_ID` — required to enable Google sign-in; use the same Web application OAuth client ID in Android Credential Manager and backend verification.
+
 - `APP_ORIGINS` (comma-separated trusted origins)
 - `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` (all three must be set together)
 - For real Google Play verification: `GOOGLE_PLAY_PACKAGE_NAME` and `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` (service account with Android Publisher access)
 - For encrypted payout destination storage: `WALLET_PAYOUT_ENCRYPTION_KEY` (base64-encoded 32-byte key)
 
 Never commit real credentials to GitHub. Set them in the hosting provider's secret/environment settings.
+
+## Google identity and Play billing release gate
+
+- Google sign-in source flow exists on Android (Credential Manager) and backend (`POST /api/v1/auth/google`). It is disabled until `GOOGLE_WEB_CLIENT_ID` is set on both sides to the same Web OAuth client ID. Android OAuth client registration must use the exact `applicationId` and signing certificate fingerprints; the Web client ID is the server audience, not the Android client ID.
+- Google Play Billing source flow exists in Android (`BillingClient` 9.2.1) and backend (`POST /api/v1/billing/play/verify`). The current Android application ID is `com.aistudio.karsima.mxtqzp`; do not assume `com.example` namespace is the Play package name.
+- Exact product contract: INAPP `joyo_coins_100`, `joyo_coins_300`, `joyo_coins_750`; SUBS `joyo_vip_monthly`, `joyo_vip_plus_monthly`. Play Console product IDs and active subscription base plans/offers must match.
+- Real receipt verification requires `GOOGLE_PLAY_PACKAGE_NAME` and `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` with Android Publisher access. Keep the JSON only in backend secrets. RTDN additionally requires the OIDC audience/email secrets and reviewed RTDN migrations.
+- No Google Cloud OAuth setup, Play Console product setup, service-account grant, license test, RTDN delivery, Android Gradle build or backend build has been verified from this repository session. Follow `docs/GOOGLE_INTEGRATION_TEST_PLAN.md` before enabling test purchases.
 
 ## Current integration gaps found during repository review
 
