@@ -832,7 +832,6 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
       req.log.error({ err: error, roomId: room.id, targetUserId: target.userId }, "Room ban failed");
       return reply.code(503).send({ error: "ROOM_BAN_FAILED" });
     }
-    return { accepted: true, expiresAt: expiresAt?.toISOString() ?? null };
   });
 
   app.post("/api/v1/rooms/:roomId/moderation/unban", { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } }, async (req, reply) => {
