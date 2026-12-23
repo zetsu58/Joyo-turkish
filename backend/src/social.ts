@@ -585,8 +585,8 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     if (await hasBlockBetween(callerId, calleeId)) return reply.code(403).send({ error: "USER_BLOCKED" });
     const [callee, friendship, pending] = await Promise.all([
       prisma.user.findUnique({ where: { id: calleeId }, select: { status: true } }),
-      prisma.friendship.findFirst({ where: { requesterId: callerId, recipientId: calleeId, status: "ACCEPTED" }, select: { id: true } }),
-      prisma.directCallInvite.findFirst({ where: { callerId, calleeId, status: "RINGING", expiresAt: { gt: new Date() } }, select: { id: true } })
+      prisma.friendship.findFirst({ where: { status: "ACCEPTED", OR: [{ requesterId: callerId, recipientId: calleeId }, { requesterId: calleeId, recipientId: callerId }] }, select: { id: true } }),
+      prisma.directCallInvite.findFirst({ where: { status: "RINGING", expiresAt: { gt: new Date() }, OR: [{ callerId, calleeId }, { callerId: calleeId, calleeId: callerId }] }, select: { id: true } })
     ]);
     if (!callee || callee.status !== "ACTIVE" || !friendship) return reply.code(403).send({ error: "ACCEPTED_FRIENDSHIP_REQUIRED" });
     if (pending) return reply.code(409).send({ error: "CALL_ALREADY_RINGING" });
