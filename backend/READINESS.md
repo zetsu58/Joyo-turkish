@@ -285,3 +285,8 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 
 
 - The `anonymousEverywhere` preference is now consumed by existing Moments feed/create responses, comment list/create responses, friend list and incoming friend-request responses. These surfaces return the display label `Gizli Kişi` while preserving internal IDs required for actions. This is a partial rollout, not a guarantee that every app surface is anonymized; room roster, agency, notifications and any future public-profile endpoints require their own explicit handling.
+
+
+- Voice room anonymity enforcement: the room roster now returns `Gizli Kişi` when either `hiddenRoomIdentity` or the account-wide `anonymousEverywhere` preference is enabled. Initial room join tokens and token refreshes also use a room-scoped opaque LiveKit identity and the generic display name for either setting. The room roster continues to omit raw account IDs and returns room-scoped participant keys.
+- Remaining privacy work: the codebase currently has no dedicated public-profile/leaderboard API or room-entry announcement pipeline to enforce `hideAge`, `anonymousLeaderboard`, `invisibleRoomEntry`, `hideCharmLevel`, `hidePublisherBadge`, `hideWinnerNotifications`, `hideProfileViewHistory` and `disableGreeting` end-to-end. These must be wired when those surfaces/events are implemented. Message cloud-sync semantics also need a product decision because the existing direct-message API is server-persisted chat, not merely optional device backup.
+- Validation note for this change: GitHub source was updated and re-fetched, but no TypeScript build, Prisma validation, API tests, LiveKit integration test or Android build/device test was run.
