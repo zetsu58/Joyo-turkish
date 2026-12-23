@@ -312,6 +312,15 @@ class JoyoViewModel(
             }
         }
         viewModelScope.launch {
+            runCatching { repository.syncPrivacySettingsFromServer(currentUserId) }
+                .onFailure { error ->
+                    _uiState.update {
+                        it.copy(
+                            bannerMessage = error.message ?: "Gizlilik ayarları eşitlenemedi.",
+                            bannerIsError = true
+                        )
+                    }
+                }
             repository.ensureWalletInitialized(currentUserId)
             repository.ensureLocalTestQueueSeeded()
             voiceAgencyRepository.ensureVoiceAndAgencySeeded()
