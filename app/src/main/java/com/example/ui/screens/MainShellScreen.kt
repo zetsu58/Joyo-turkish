@@ -79,6 +79,7 @@ import com.example.ui.theme.JoyoNavigationSelected
 
 private enum class MainTab(val label: String) {
     MATCH("Eşleş"),
+    DISCOVER("Keşfet"),
     ROOMS("Odalar"),
     MOMENTS("Momentler"),
     MESSAGES("Mesajlar"),
@@ -177,6 +178,7 @@ fun MainShellScreen(
 
     LaunchedEffect(activeTab) {
         when (activeTab) {
+            MainTab.DISCOVER -> { joyoViewModel.refreshDiscovery(); joyoViewModel.refreshDiscoveryMatches() }
             MainTab.ROOMS -> joyoViewModel.refreshRemoteVoiceRooms()
             MainTab.MESSAGES -> joyoViewModel.refreshActorFriendLists()
             else -> Unit
@@ -602,6 +604,19 @@ fun MainShellScreen(
                         onOpenWallet = { activeSubScreen = ShellSubScreen.WALLET },
                         onOpenNotifications = { showNotificationsDialog = true }
                     )
+                    MainTab.DISCOVER -> DiscoveryTab(
+                        users = joyoState.discoveryUsers,
+                        matches = joyoState.discoveryMatches,
+                        isLoading = joyoState.discoveryLoading,
+                        error = joyoState.discoveryError,
+                        matchedActorRef = joyoState.discoveryMatchedActorRef,
+                        matchedName = joyoState.discoveryMatchedName,
+                        onRefresh = joyoViewModel::refreshDiscovery,
+                        onLike = { actorRef -> joyoViewModel.swipeDiscovery(actorRef, true) },
+                        onPass = { actorRef -> joyoViewModel.swipeDiscovery(actorRef, false) },
+                        onDismissMatch = joyoViewModel::dismissDiscoveryMatch,
+                        onOpenChat = joyoViewModel::openDiscoveryMatchChat
+                    )
                     MainTab.ROOMS -> VoiceRoomsLobbyTab(
                         currentUserId = profile.id,
                         rooms = voiceRooms,
@@ -892,6 +907,7 @@ private fun TabIconWithBadge(
 ) {
     val icon = when (tab) {
         MainTab.MATCH -> Icons.Outlined.GraphicEq
+        MainTab.DISCOVER -> Icons.Outlined.FavoriteBorder
         MainTab.ROOMS -> Icons.Outlined.MeetingRoom
         MainTab.MOMENTS -> Icons.Outlined.DynamicFeed
         MainTab.MESSAGES -> Icons.Outlined.ChatBubbleOutline
