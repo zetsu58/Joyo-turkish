@@ -152,6 +152,18 @@ data class ProfileUpdateRequestDto(
 )
 
 @JsonClass(generateAdapter = true)
+data class PublicProfileDto(
+    val displayName: String,
+    val city: String,
+    val country: String,
+    val bio: String,
+    val avatarAssetId: String?,
+    val age: Int?,
+    val charmLevelVisible: Boolean,
+    val publisherBadgeVisible: Boolean
+)
+
+@JsonClass(generateAdapter = true)
 data class UserProfileDto(
     val id: String,
     val email: String,
@@ -434,6 +446,12 @@ interface KarsimaApiService {
         @Header("Authorization") bearerToken: String,
         @Body body: HiddenIdentityUpdateRequestDto
     ): Response<ProgressionSnapshotDto>
+
+    @GET("api/v1/profiles/{userId}")
+    suspend fun fetchPublicProfile(
+        @Header("Authorization") bearerToken: String,
+        @Path("userId") userId: String
+    ): Response<PublicProfileDto>
 
     @GET("api/v1/privacy/me")
     suspend fun fetchPrivacySettings(@Header("Authorization") bearerToken: String): Response<PrivacySettingsDto>
