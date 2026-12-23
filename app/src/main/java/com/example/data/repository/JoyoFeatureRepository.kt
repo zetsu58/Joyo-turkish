@@ -668,6 +668,66 @@ class JoyoFeatureRepository(
 
     // --- Engelleme ve Şikayet / Moderasyon ---
 
+    private suspend fun actorActionToken(): String =
+        sessionDataStore.sessionFlow.first().accessToken?.takeIf { it.isNotBlank() }
+            ?: throw IllegalStateException("Oturum süresi dolmuş. Yeniden giriş yap.")
+
+    suspend fun sendFriendRequestByActorRef(actorRef: String): Result<String> = runCatching {
+        require(actorRef.startsWith("v1.") && actorRef.length <= 2048) { "Geçersiz kullanıcı referansı." }
+        val service = apiService ?: throw IllegalStateException("Sosyal servis kullanılamıyor.")
+        val response = service.sendFriendRequestByActorRef("Bearer " + actorActionToken(), actorRef)
+        if (!response.isSuccessful) throw IllegalStateException(
+            when (response.code()) {
+                401 -> "Oturum süresi dolmuş."
+                403 -> "Bu kullanıcıyla arkadaşlık isteği gönderilemiyor."
+                404 -> "Kullanıcı referansının süresi dolmuş. Akışı yenile."
+                429 -> "Arkadaşlık isteği sınırına ulaştın."
+                else -> "Arkadaşlık isteği gönderilemedi (HTTP ${response.code()})."
+            }
+        )
+        if (response.body()?.accepted == true) "Zaten arkadaşsınız." else "Arkadaşlık isteği gönderildi."
+    }
+
+    suspend fun acceptFriendRequestByActorRef(actorRef: String): Result<Unit> = runCatching {
+        require(actorRef.startsWith("v1.") && actorRef.length <= 2048) { "Geçersiz kullanıcı referansı." }
+        val service = apiService ?: throw IllegalStateException("Sosyal servis kullanılamıyor.")
+        val response = service.acceptFriendRequestByActorRef("Bearer " + actorActionToken(), actorRef)
+        if (!response.isSuccessful) throw IllegalStateException("Arkadaşlık isteği onaylanamadı (HTTP ${response.code()}).")
+    }
+
+    suspend fun blockActorByRef(actorRef: String): Result<Unit> = runCatching {
+        require(actorRef.startsWith("v1.") && actorRef.length <= 2048) { "Geçersiz kullanıcı referansı." }
+        val service = apiService ?: throw IllegalStateException("Sosyal servis kullanılamıyor.")
+        val response = service.blockActorByReference("Bearer " + actorActionToken(), actorRef)
+        if (!response.isSuccessful) throw IllegalStateException("Kullanıcı engellenemedi (HTTP ${response.code()}).")
+    }
+
+    suspend fun unblockActorByRef(actorRef: String): Result<Unit> = runCatching {
+        require(actorRef.startsWith("v1.") && actorRef.length <= 2048) { "Geçersiz kullanıcı referansı." }
+        val service = apiService ?: throw IllegalStateException("Sosyal servis kullanılamıyor.")
+        val response = service.unblockActorByReference("Bearer " + actorActionToken(), actorRef)
+        if (!response.isSuccessful) throw IllegalStateException("Engel kaldırılamadı (HTTP ${response.code()}).")
+    }
+
+    suspend fun reportActorByRef(actorRef: String, reason: ReportReason, details: String): Result<Unit> = runCatching {
+        require(actorRef.startsWith("v1.") && actorRef.length <= 2048) { "Geçersiz kullanıcı referansı." }
+        val service = apiService ?: throw IllegalStateException("Sosyal servis kullanılamıyor.")
+        val safeDetails = SafetyModerator.sanitizePlainText(details, 500)
+        val response = service.reportActorByReference(
+            "Bearer " + actorActionToken(), actorRef,
+            com.example.data.remote.SocialActorReportRequestDto(reason.name, safeDetails)
+        )
+        if (!response.isSuccessful) throw IllegalStateException(
+            when (response.code()) {
+                401 -> "Oturum süresi dolmuş."
+                403 -> "Bu işlem gerçekleştirilemiyor."
+                404 -> "Kullanıcı referansının süresi dolmuş. Akışı yenile."
+                429 -> "Şikayet sınırına ulaştın. Daha sonra tekrar dene."
+                else -> "Şikayet gönderilemedi (HTTP ${response.code()})."
+            }
+        )
+    }
+
     suspend fun blockUser(blockerId: String, blockedId: String): Result<Unit> = runCatching {
         if (apiService != null) {
             val token = sessionDataStore.sessionFlow.first().accessToken
