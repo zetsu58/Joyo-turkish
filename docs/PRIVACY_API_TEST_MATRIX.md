@@ -400,3 +400,13 @@ Execution status: cases 231–240 are specifications only. Firebase project cred
 245. A simultaneous accept/decline/cancel race produces at most one successful terminal transition and never issues media credentials from a non-ACCEPTED state.
 
 Execution status: cases 241–245 are specifications only; no database concurrency test or API integration test has been run.
+
+246. An authenticated Android session becoming active triggers FCM token retrieval and authenticated device registration.
+247. A Firebase token refresh registers the replacement token against the current authenticated device ID.
+248. A logout revokes the refresh session and deletes push tokens belonging to that same user/device pair only.
+249. A notification tap opens MainActivity; lifecycle-resumed incoming-call polling fetches the authoritative invite and does not auto-accept it.
+250. Denied Android notification permission does not crash the app; incoming-call in-app polling remains available.
+251. Missing google-services.json/default Firebase app or unavailable Firebase services fail silently at registration and preserve the existing in-app call flow.
+252. A push token registered on another device for the same account is not deleted when the current device logs out.
+
+Execution status: cases 246–252 are authored specifications only. Android build, Firebase app initialization, notification permission behavior, logout integration and physical-device push delivery have not been executed.
