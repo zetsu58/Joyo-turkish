@@ -624,3 +624,11 @@ Discovery UI follow-up: the profile card now exposes a confirmation step for blo
 - **Outstanding:** run Gradle compilation/unit/Compose tests; verify the response contract against a migrated disposable PostgreSQL backend; verify a publisher, non-publisher, claim success, duplicate claim and history on two Android accounts. Do not treat the UI as production-ready until those gates pass.
 
 - Weekly claim semantics: the database uniqueness key permits one publisher quota reward per user and UTC week. The quota snapshot now marks all plans as claimed after any plan is claimed, preventing a second eligible plan from showing another active claim button.
+
+
+### Voice-room moderator seat-role preservation (2026-12-23)
+- Microphone-seat promotion and demotion now modify only `seatIndex`; they do not overwrite the persisted HOST/MODERATOR/LISTENER role.
+- Compensation paths restore the seat index using compare-and-set conditions while preserving the original role.
+- Added a pure permission/role projection module and eight unit tests for host, listener, speaker, moderator and seat-index-zero behavior.
+- Added a dedicated `test:voice-permissions` script and manual regression scenarios.
+- These changes are committed but tests/builds have not yet been executed.
