@@ -74,7 +74,6 @@ import com.example.domain.model.SpeakerRequestItem
 import com.example.domain.model.VoiceRoomSeat
 import com.example.domain.model.VoiceRoomSummary
 import java.text.SimpleDateFormat
-import java.time.Instant
 import java.util.Date
 import java.util.Locale
 
@@ -306,7 +305,7 @@ fun SpeakerQueueAndParticipantsSheet(
                         val activeBans = moderationActions.filter { action ->
                             action.action == "BAN" && action.revokedAt == null &&
                                 (action.expiresAt == null || runCatching {
-                                    Instant.parse(action.expiresAt).isAfter(Instant.now())
+                                    SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSSX", Locale.US).parse(action.expiresAt)?.after(Date()) == true
                                 }.getOrDefault(false))
                         }
                         if (activeBans.isEmpty()) {
