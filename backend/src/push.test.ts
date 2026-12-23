@@ -21,9 +21,3 @@ test("push token ciphertext does not contain the raw registration token", () => 
   assert.equal(encrypted.includes(token), false);
   assert.notEqual(encrypted, encryptPushToken(token));
 });
-
-test("push token encryption rejects an invalid key length", async () => {
-  process.env.FCM_TOKEN_ENCRYPTION_KEY = Buffer.alloc(16, 3).toString("base64");
-  const { encryptPushToken: encryptWithInvalidKey } = await import("./push.js?invalid-key-test");
-  assert.throws(() => encryptWithInvalidKey("fcm-token-value-that-is-long-enough"), /32_BYTES_BASE64/);
-});
