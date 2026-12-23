@@ -61,7 +61,8 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     });
     return { blocks: rows.map(row => ({
       userId: row.blockedId,
-      username: row.blocked.profile?.username ?? null,
+      actorRef: createSocialActorRef(row.blockedId, userId),
+      username: row.blocked.profile?.anonymousEverywhere ? "Gizli Kişi" : (row.blocked.profile?.username ?? null),
       city: row.blocked.profile?.city ?? "",
       country: row.blocked.profile?.country ?? "Türkiye",
       createdAt: row.createdAt.toISOString()
