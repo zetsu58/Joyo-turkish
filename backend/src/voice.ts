@@ -496,7 +496,7 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
     if (await hasBlockedRoomPeer(userId, room.id)) {
       return reply.code(403).send({ error: "BLOCKED_ROOM_MEMBER" });
     }
-    const profile = await prisma.profile.findUnique({ where: { userId }, select: { username: true, hiddenRoomIdentity: true } });
+    const profile = await prisma.profile.findUnique({ where: { userId }, select: { username: true, hiddenRoomIdentity: true, anonymousEverywhere: true } });
     const canPublishAudio = member.role === "HOST" || member.seatIndex !== null;
     const hiddenIdentity = Boolean(profile?.hiddenRoomIdentity || profile?.anonymousEverywhere);
     const displayName = hiddenIdentity ? "Gizli Kişi" : profile?.username ?? "Joyo user";
