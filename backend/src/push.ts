@@ -14,6 +14,10 @@ function encryptionKey(): Buffer {
   return key;
 }
 
+export function buildCallInviteMessage(token: string, inviteId: string) {
+  return { message: { token, data: { type: "DIRECT_CALL_INVITE", inviteId }, android: { priority: "HIGH", ttl: "45s", collapseKey: "joyo_direct_call_invites" } } };
+}
+
 export function hashPushToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
@@ -63,14 +67,7 @@ export async function sendCallInvitePush(userId: string, inviteId: string): Prom
       {
         method: "POST",
         headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          message: {
-            token,
-            notification: { title: "Joyo", body: "Gelen sesli arama" },
-            data: { type: "DIRECT_CALL_INVITE", inviteId },
-            android: { priority: "HIGH", ttl: "45s", notification: { channel_id: "joyo_call_invites", visibility: "PRIVATE" } }
-          }
-        })
+        body: JSON.stringify(buildCallInviteMessage(token, inviteId))
       }
     );
     if (response.ok) return;
