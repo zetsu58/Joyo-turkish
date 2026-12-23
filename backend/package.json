@@ -21,7 +21,8 @@
     "test:fcm-config": "tsx --test src/config.test.ts",
     "test:health": "tsx --test src/health.test.ts",
     "test:publisher-quota": "tsx --test src/publisher-quota.test.ts",
-    "test:livekit-webhook": "tsx --test src/livekit-webhook.test.ts src/livekit-webhook-utils.test.ts"
+    "test:livekit-webhook": "tsx --test src/livekit-webhook.test.ts src/livekit-webhook-utils.test.ts",
+    "test:voice-permissions": "tsx --test src/voice-permissions.test.ts",
   },
   "dependencies": {
     "@fastify/cors": "^10.0.2",
