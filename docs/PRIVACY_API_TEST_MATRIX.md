@@ -137,3 +137,21 @@ Endpoint: `GET /api/v1/profiles/:userId`
 
 
 79. Run `npm run test:social-actor-ref`; viewer binding, ciphertext tampering, expiry and malformed-input unit tests pass.
+
+
+## Actor-reference chat UI migration
+
+80. Tapping the chat action on a fresh Moment passes the viewer-bound actorRef, not the Moment author's raw UUID.
+81. Opening an actor-reference conversation requests the sanitized profile and message list using the actorRef endpoints.
+82. Actor-reference chat state is isolated from the legacy friend-chat state.
+83. A late profile/message response for a previously selected actorRef cannot overwrite a newer conversation or a closed chat.
+84. Actor-reference chat message projections render using INCOMING/OUTGOING direction without senderId or recipientId.
+85. Sending a message uses POST `/api/v1/social/actors/{actorRef}/messages` and never the UUID-based `/api/v1/messages/{peerId}` endpoint.
+86. A 404 caused by an expired actorRef tells the user to refresh the Moment feed and reopen the chat.
+87. A 403 block response is surfaced as a safe message and does not reveal the peer UUID.
+88. Closing the actor-reference chat clears its actorRef, profile, messages, loading state and error.
+89. Cached legacy Moments with a null actorRef remain compatible during the staged migration.
+90. `ActorReferenceChatScreenTest` verifies masked profile rendering, ID-free message rendering, input/send controls and expired-reference messaging.
+91. Android instrumentation tests are executed before release; authoring the test is not considered a pass.
+
+Current execution status: cases 80–91 are specifications only; no Android build or instrumentation run has been performed.
