@@ -16,15 +16,22 @@ import com.google.firebase.messaging.RemoteMessage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.launch
 
 class JoyoFirebaseMessagingService : FirebaseMessagingService() {
-    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-
     override fun onNewToken(token: String) {
-        serviceScope.launch {
-            JoyoPushRegistration.register(applicationContext, token)
+        val pendingResult = goAsync()
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            try {
+                withTimeout(8_000) {
+                    JoyoPushRegistration.register(applicationContext, token)
+                }
+            } catch (_: Exception) {
+                // Startup token sync retries on the next authenticated app launch.
+            } finally {
+                pendingResult.finish()
+            }
         }
     }
 
@@ -82,10 +89,6 @@ class JoyoFirebaseMessagingService : FirebaseMessagingService() {
         }
     }
 
-    override fun onDestroy() {
-        serviceScope.cancel()
-        super.onDestroy()
-    }
 
     companion object {
         const val CHANNEL_ID = "joyo_call_invites"
