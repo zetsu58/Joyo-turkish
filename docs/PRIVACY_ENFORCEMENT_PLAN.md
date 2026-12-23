@@ -75,3 +75,13 @@ The first additive migration layer is implemented: viewer-bound encrypted refere
 ## Android actor-reference persistence update
 
 The Android Moment cache now stores optional actorRef values through a non-destructive Room 6→7 migration. New feed responses persist the encrypted reference and the Moments profile preview uses it where available; legacy cached rows fall back to the UUID endpoint during rollout. Actor-reference message API/repository support is present, but the current chat UI and its local peer model have not yet been converted. Legacy UUID fields therefore remain exposed pending the full chat and friend-action migration.
+
+
+## Actor-reference action migration update
+
+- Viewer-bound actor-reference endpoints now cover friend requests, request acceptance, block/unblock and user reports.
+- Friend and incoming-request server projections include actorRef, while userId remains temporarily for compatibility.
+- Moments cards wire friend-request, block and a reason-selection report dialog through actorRef. Comment rows use actorRef for profile navigation, friend request and block.
+- Report-by-reference stores the report and block atomically. Block-by-reference stores the block and removes friendship rows atomically.
+- Android reason mapping keeps the API enum contract aligned for audio-inappropriate and scam report choices.
+- Remaining: friend-list and blocked-list UI still use local UUID-backed models; remove legacy response IDs only after those consumers and all moderation/call/report paths migrate. All tests/builds remain unexecuted.
