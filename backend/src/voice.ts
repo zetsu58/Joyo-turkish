@@ -4,7 +4,7 @@ import { SignJWT, jwtVerify } from "jose";
 import { z } from "zod";
 import type { FastifyInstance } from "fastify";
 import { config } from "./config.js";
-import { prisma } from "./db.js";
+import { prisma } from "./db.js";\nimport { splitMicSessionByUtcWeek } from "./publisher-quota.js";
 
 const accessKey = new TextEncoder().encode(config.JWT_ACCESS_SECRET);
 const roomCapacities = [8, 10, 12, 14, 16, 17, 20, 24, 30, 48] as const;
@@ -258,6 +258,45 @@ function toRoomDto(room: any, memberCount: number) {
     isLocked: Boolean(room.pinHash),
     createdAt: room.createdAt.toISOString()
   };
+}
+
+
+async function flushRoomMicSessions(roomId: string, userIds?: string[]) {
+  const members = await prisma.voiceRoomMember.findMany({
+    where: { roomId, ...(userIds ? { userId: { in: userIds } } : {}) },
+    select: { userId: true }
+  });
+  const endedAt = new Date();
+  for (const member of members) {
+    await prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${roomId + ":" + member.userId}, 0))`;
+      const current = await tx.voiceRoomMember.findUnique({
+        where: { roomId_userId: { roomId, userId: member.userId } },
+        select: { micSince: true, micLastEventAt: true }
+      });
+      if (!current?.micSince) return;
+      const sessionEnd = current.micLastEventAt && current.micLastEventAt > endedAt
+        ? current.micLastEventAt : endedAt;
+      if (sessionEnd > current.micSince) {
+        for (const segment of splitMicSessionByUtcWeek(current.micSince, sessionEnd)) {
+          await tx.publisherMicTime.upsert({
+            where: { userId_weekStartsAt_weekEndsAt: {
+              userId: member.userId, weekStartsAt: segment.weekStartsAt, weekEndsAt: segment.weekEndsAt
+            }},
+            create: {
+              userId: member.userId, weekStartsAt: segment.weekStartsAt,
+              weekEndsAt: segment.weekEndsAt, seconds: segment.seconds
+            },
+            update: { seconds: { increment: segment.seconds } }
+          });
+        }
+      }
+      await tx.voiceRoomMember.update({
+        where: { roomId_userId: { roomId, userId: member.userId } },
+        data: { micSince: null, micTrackSid: null, micLastEventAt: sessionEnd }
+      });
+    }, { isolationLevel: "Serializable" });
+  }
 }
 
 export async function registerVoiceRoutes(app: FastifyInstance) {
