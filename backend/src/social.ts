@@ -376,7 +376,7 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     const p = z.object({ actorRef: z.string().min(20).max(2048) }).safeParse(req.params);
     if (!p.success) return reply.code(400).send({ error: "INVALID_ACTOR_REF" });
     const targetId = readSocialActorRef(p.data.actorRef, viewerId);
-    if (!targetId || targetId === viewerId) return reply.code(404).send({ error: "ACTOR_NOT_FOUND" });
+    if (!targetId) return reply.code(404).send({ error: "ACTOR_NOT_FOUND" });
     if (await hasBlockBetween(viewerId, targetId)) return reply.code(403).send({ error: "USER_BLOCKED" });
     const target = await prisma.user.findUnique({
       where: { id: targetId, status: "ACTIVE" },
