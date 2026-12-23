@@ -26,6 +26,9 @@ class RemoteAccountRepository(
         if (!response.isSuccessful) {
             val raw = runCatching { response.errorBody()?.string() }.getOrNull()
             val code = runCatching { JSONObject(raw ?: "{}").optString("error") }.getOrDefault("")
+            if (code == "GOOGLE_REGISTRATION_DETAILS_REQUIRED") {
+                throw GoogleRegistrationDetailsRequiredException()
+            }
             val message = when (code) {
                 "EMAIL_IN_USE" -> "Bu e-posta adresi zaten kayıtlı."
                 "INVALID_CREDENTIALS" -> "E-posta veya şifre hatalı."
