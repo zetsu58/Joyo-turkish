@@ -3,7 +3,8 @@ import type { FastifyInstance } from "fastify";
 import { verifyLiveKitWebhookSignature } from "./livekit-webhook-utils.js";
 import { z } from "zod";
 import { config } from "./config.js";
-import { prisma } from "./db.js";\nimport { splitMicSessionByUtcWeek } from "./publisher-quota.js";
+import { prisma } from "./db.js";
+import { splitMicSessionByUtcWeek } from "./publisher-quota.js";
 
 const eventSchema = z.object({
   event: z.string().min(1).max(64),
