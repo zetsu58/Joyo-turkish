@@ -64,7 +64,7 @@ export function splitMicSessionByUtcWeek(startedAt: Date, endedAt: Date) {
     weekStartsAt.setUTCDate(weekStartsAt.getUTCDate() - ((weekStartsAt.getUTCDay() + 6) % 7));
     const weekEndsAt = new Date(weekStartsAt.getTime() + 7 * 86400000);
     const segmentEnd = Math.min(end, weekEndsAt.getTime());
-    const seconds = Math.floor((segmentEnd - cursor) / 1000);
+    const seconds = Math.floor((segmentEnd - start) / 1000) - Math.floor((cursor - start) / 1000);
     if (seconds > 0) segments.push({ weekStartsAt, weekEndsAt, seconds });
     cursor = segmentEnd;
   }
