@@ -596,6 +596,6 @@ Discovery UI follow-up: the profile card now exposes a confirmation step for blo
 
 ## Publisher quota follow-up (2026-12-23)
 - Added publisher-owned paginated quota claim history and allowlisted admin paginated claim audit endpoints.
-- Tightened quota claim route parameter validation to a UUID schema and removed a redundant wallet upsert before the balance update.
+- Tightened quota claim route parameter validation to a UUID schema. The wallet-account upsert is intentionally retained because first-time publishers may not yet have a wallet row.
 - Added pure microphone-session duration/accumulation helpers and edge-case tests for UTC boundary handling, partial seconds, invalid intervals and integer overflow.
 - **Still blocked:** no LiveKit webhook receiver is connected. The backend package manifest does not currently include the LiveKit server SDK, and no backend lockfile exists. Do not enable microphone-time quota plans as production-eligible until signature-verified webhook ingestion, duplicate/out-of-order event handling, migration/client generation, builds and integration tests are completed.
