@@ -496,3 +496,15 @@ Execution status: cases 286–292 are specifications; no Prisma-backed integrati
 300. Docker container startup never executes Prisma db push or mutates database schema implicitly.
 
 Execution status: cases 293–300 are test specifications only; no build, config boot test or database test has been executed.
+
+
+## FCM environment validation unit cases
+
+301. All three FCM settings absent is accepted, preserving deployments that have not enabled push yet.
+302. Supplying only one or two FCM settings is rejected.
+303. A valid 32-byte base64 encryption key is accepted.
+304. Keys that decode to fewer/more than 32 bytes or contain invalid base64 are rejected.
+305. Malformed service-account JSON is rejected without printing credential contents.
+306. Service-account project_id mismatch is rejected before the sender initializes.
+
+Execution status: cases 301–306 are test specifications; the dedicated config unit test file is authored separately and has not been run.
