@@ -423,3 +423,15 @@ Execution status: cases 246–252 are authored specifications only. Android buil
 259. Foreground, background and terminated-app notification delivery, permission denial and two-device logout isolation pass on physical devices.
 
 Execution status: cases 253–259 are release-gate specifications only; they have not been executed.
+
+## FCM background notification routing hardening
+
+260. Direct-call FCM payload is data-only; no top-level or Android notification object is present.
+261. Android receives the data event and creates the notification with the custom call-invite action.
+262. Each PendingIntent uses a unique invitation URI so two invite notifications cannot overwrite each other's tap target.
+263. Malformed/non-UUID invite identifiers are ignored before notification creation.
+264. Notification small icon resolves to the dedicated monochrome drawable, not the adaptive launcher icon.
+265. FCM payload contains only the event type and invite ID; it excludes caller identity, phone, message body and LiveKit credentials.
+266. Delivery TTL is 45 seconds, priority is HIGH and collapse key coalesces obsolete pending call-invite pushes.
+
+Execution status: cases 260–266 are authored release checks; not executed on a device.
