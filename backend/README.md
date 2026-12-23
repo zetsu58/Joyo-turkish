@@ -164,7 +164,7 @@ The actor-reference chat UI includes isolated ViewModel state, safe 401/403/404/
 
 ### Actor-reference friend, block and report actions
 
-Authenticated action routes now accept viewer-bound encrypted actor references for friend requests, accepting incoming requests, block/unblock and user reports. Friend and incoming-request list responses include actorRef but retain userId during the staged client migration. The Android Retrofit/repository/ViewModel layers expose these actions, and fresh Moments cards wire friend-request and block. The report-by-reference method is wired to the user-facing reason-selection dialog. Report creation and auto-block are committed atomically. Tests and builds have not been executed.
+Authenticated action routes now accept viewer-bound encrypted actor references for friend requests, accepting incoming requests, block/unblock and user reports. Friend and incoming-request list responses now return viewer-bound actorRef without raw peer UUIDs. Android uses the opaque reference as the transient UI identity; it is not a database account ID. The Android Retrofit/repository/ViewModel layers expose these actions, and fresh Moments cards wire friend-request and block. The report-by-reference method is wired to the user-facing reason-selection dialog. Report creation and auto-block are committed atomically. Tests and builds have not been executed.
 
 
 ### Blocked-list actor references
@@ -175,3 +175,6 @@ The blocks list now returns a viewer-bound encrypted actorRef and applies the ac
 ### Friends and requests
 
 The friends and incoming-request projections now provide viewer-bound actor references and masked display names. Android's Messages contacts view refreshes these projections when opened, and accept/decline actions use actorRef endpoints. Accepted friend chat opens through actor-reference profile and message APIs. The local Room friend list is retained as a fallback if remote reads fail. Legacy identifiers remain in the projection for existing voice-call compatibility; removal is pending a call-flow migration.
+
+
+Friend-list hardening (2026-12-23): accepted-friend and incoming-request projections are now UUID-free. The Android list uses actorRef as a transient identifier and guards overlapping refreshes against stale-response replacement. The legacy local-only audio-call path is hidden/blocked for these actor-reference peers until a server-authoritative call invitation and session API is implemented. No tests or builds are claimed as executed.
