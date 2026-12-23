@@ -297,3 +297,17 @@ Publisher quota audit endpoints:
 - Webhook payload hashes are stored under a unique constraint for duplicate delivery protection. Member-level advisory locks, event timestamps and active track SIDs protect against replay, stale ordering and unrelated track-unpublish events.
 - Completed sessions are split at UTC Monday boundaries before incrementing `PublisherMicTime`; client-submitted microphone duration is never accepted.
 - Apply the new migration `202612230002_livekit_mic_webhooks` only after review in a disposable database. The migration is committed but not applied.
+
+
+## Room moderation endpoints
+
+All moderation endpoints require an authenticated, verified room member and use room-scoped opaque participant keys for member targeting.
+
+- `POST /api/v1/rooms/:roomId/moderation/mute` — body: `{ participantKey, muted, reason? }`
+- `POST /api/v1/rooms/:roomId/moderation/kick` — body: `{ participantKey, reason? }`
+- `POST /api/v1/rooms/:roomId/moderation/ban` — body: `{ participantKey, durationHours: number | null, reason? }`; returns an opaque `actionId`.
+- `POST /api/v1/rooms/:roomId/moderation/unban` — body: `{ actionId }`; use the ban action ID rather than exposing a hidden user's account ID.
+- `POST /api/v1/rooms/:roomId/moderation/moderator` — host-only body: `{ participantKey, moderator, reason? }`.
+- `GET /api/v1/rooms/:roomId/moderation/actions?limit=30&before=<ISO date>` — host/moderator audit history.
+
+Room bans are checked before membership creation and again inside the serializable join transaction. Mute state is persisted and reflected in both newly issued LiveKit tokens and connected participant permissions.
