@@ -153,7 +153,7 @@ class PlayBillingCoordinator(
         }
     }
 
-    fun launchPurchase(activity: Activity, productId: String): BillingResult {
+    fun launchPurchase(activity: Activity, userId: String, productId: String): BillingResult {
         if (!billingClient.isReady) {
             connectToPlayStore()
             return BillingResult.newBuilder()
@@ -192,6 +192,7 @@ class PlayBillingCoordinator(
         }
         val flowParams = BillingFlowParams.newBuilder()
             .setProductDetailsParamsList(listOf(productParams.build()))
+            .setObfuscatedAccountId(PlayAccountObfuscator.forUser(userId))
             .build()
         return billingClient.launchBillingFlow(activity, flowParams)
     }
@@ -263,7 +264,7 @@ class PlayBillingCoordinator(
         }
 
         val tokenDigest = MessageDigest.getInstance("SHA-256").digest(cleanToken.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
-        val nonceKey = "play_purchase:$tokenDigest"
+        val nonceKey = "play_purchase:$userId:$tokenDigest"
         val priorClaim = featureDao.getClaimedNonce(nonceKey)
         val isSubscription = PlayBillingCatalog.products
             .firstOrNull { it.productId == productId }
