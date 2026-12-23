@@ -482,3 +482,11 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 
 
 - Direct-call invitation creation now takes a PostgreSQL transaction-scoped advisory lock on the sorted user pair before checking for an existing RINGING invitation and inserting a new one. This closes the simultaneous opposite-direction invite race across API instances; no schema migration is required.
+
+
+## FCM backend scaffold (2026-12-23)
+
+- Added authenticated Android push-token registration/removal endpoints. Token values are AES-256-GCM encrypted at rest; SHA-256 hashes are used for unique lookup, and token request bodies are redacted from application logs.
+- Added a best-effort Firebase Cloud Messaging HTTP v1 sender for new direct-call invitations. Lock-screen text is generic; data payload contains only the event type and invitation ID. Unregistered tokens are deleted. FCM delivery failure does not prevent invitation creation or foreground inbox polling.
+- Required hosting secrets: `FIREBASE_PROJECT_ID`, `FIREBASE_SERVICE_ACCOUNT_JSON`, and `FCM_TOKEN_ENCRYPTION_KEY` (base64-encoded 32-byte AES key). Do not commit service-account JSON or encryption keys.
+- Outstanding before this can be enabled: generate Prisma client, review/apply the additive PushDeviceToken migration in a controlled database, add Android Firebase Messaging service/dependency and token registration/unregistration, configure Firebase app package/SHA as required, then run backend/Android builds and real-device push tests. No credentials, migration, build, or delivery test has been performed.
