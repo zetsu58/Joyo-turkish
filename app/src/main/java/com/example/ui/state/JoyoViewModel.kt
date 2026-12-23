@@ -2009,6 +2009,54 @@ class JoyoViewModel(
         }
     }
 
+    fun refreshActorFriendLists() {
+        viewModelScope.launch {
+            val friendsResult = repository.fetchActorFriends()
+            val requestsResult = repository.fetchActorFriendRequests()
+            val remoteFriends = friendsResult.getOrNull()
+            val incomingRequests = requestsResult.getOrNull()
+            if (remoteFriends == null || incomingRequests == null) {
+                val error = friendsResult.exceptionOrNull() ?: requestsResult.exceptionOrNull()
+                if (error != null && _friends.value.isEmpty()) {
+                    _uiState.update { it.copy(bannerMessage = error.message ?: "Arkadaş listesi yüklenemedi.", bannerIsError = true) }
+                }
+                return@launch
+            }
+
+            val acceptedItems = remoteFriends.map { item ->
+                FriendItem(
+                    friendshipId = item.actorRef,
+                    peer = UserProfile(
+                        id = item.userId,
+                        email = "",
+                        username = item.username?.takeIf { it.isNotBlank() } ?: "JOYO üyesi",
+                        city = item.city,
+                        country = item.country,
+                        actorRef = item.actorRef
+                    ),
+                    status = FriendshipStatus.ACCEPTED,
+                    isOnlineVisible = false
+                )
+            }
+            val incomingItems = incomingRequests.map { item ->
+                FriendItem(
+                    friendshipId = item.actorRef,
+                    peer = UserProfile(
+                        id = item.userId,
+                        email = "",
+                        username = item.username?.takeIf { it.isNotBlank() } ?: "JOYO üyesi",
+                        city = item.city,
+                        country = item.country,
+                        actorRef = item.actorRef
+                    ),
+                    status = FriendshipStatus.PENDING_INCOMING,
+                    isOnlineVisible = false
+                )
+            }
+            _friends.value = acceptedItems + incomingItems
+        }
+    }
+
     fun acceptFriendRequestByReference(actorRef: String) {
         viewModelScope.launch {
             repository.acceptFriendRequestByActorRef(actorRef)
@@ -2023,6 +2071,25 @@ class JoyoViewModel(
 
     fun respondToFriendRequest(friendshipId: String, accept: Boolean) {
         viewModelScope.launch {
+            if (friendshipId.startsWith("v1.")) {
+                val result = if (accept) {
+                    repository.acceptFriendRequestByActorRef(friendshipId)
+                } else {
+                    repository.declineFriendRequestByActorRef(friendshipId)
+                }
+                result.onSuccess {
+                    refreshActorFriendLists()
+                    _uiState.update {
+                        it.copy(
+                            bannerMessage = if (accept) "Arkadaşlık isteği kabul edildi." else "İstek reddedildi.",
+                            bannerIsError = false
+                        )
+                    }
+                }.onFailure { error ->
+                    _uiState.update { it.copy(bannerMessage = error.message ?: "Arkadaşlık isteği işlenemedi.", bannerIsError = true) }
+                }
+                return@launch
+            }
             repository.respondToFriendRequest(friendshipId, accept)
                 .onSuccess {
                     _uiState.update {
@@ -2036,6 +2103,10 @@ class JoyoViewModel(
     }
 
     fun openChatWith(peer: UserProfile) {
+        peer.actorRef?.takeIf { it.startsWith("v1.") }?.let {
+            openChatByReference(it)
+            return
+        }
         _uiState.update { it.copy(activeChatPeer = peer) }
         viewModelScope.launch {
             repository.markConversationRead(currentUserId, peer.id)
