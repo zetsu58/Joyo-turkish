@@ -44,6 +44,21 @@ class RoomModerationDtosTest {
     }
 
     @Test
+    fun moderationRequestUsesOpaqueKeyAndSupportsTimedBan() {
+        val json = moshi.adapter(RoomModerationRequestDto::class.java).toJson(
+            RoomModerationRequestDto(
+                participantKey = "0123456789abcdef0123456789abcdef01234567",
+                reason = "Spam",
+                durationHours = 24
+            )
+        )
+
+        assertTrue(json.contains("\"participantKey\""))
+        assertTrue(json.contains("\"durationHours\":24"))
+        assertFalse(json.contains("targetUserId"))
+    }
+
+    @Test
     fun moderatorRequestCarriesOnlyRoomScopedParticipantKey() {
         val json = moshi.adapter(RoomModeratorRequestDto::class.java)
             .toJson(RoomModeratorRequestDto("0123456789abcdef0123456789abcdef01234567", true, "Güvenilir ekip üyesi"))
