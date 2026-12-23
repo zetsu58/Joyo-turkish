@@ -819,11 +819,15 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
     try {
       await removeLiveKitParticipant(room.id, target.userId);
       await flushRoomMicSessions(room.id, [target.userId]);
-      await prisma.$transaction(async tx => {
-        await tx.voiceRoomModerationAction.create({ data: { roomId: room.id, actorUserId: actorId, targetUserId: target.userId, action: "BAN", reason: body.data.reason, expiresAt } });
+      const banAction = await prisma.$transaction(async tx => {
+        const action = await tx.voiceRoomModerationAction.create({
+          data: { roomId: room.id, actorUserId: actorId, targetUserId: target.userId, action: "BAN", reason: body.data.reason, expiresAt }
+        });
         await tx.voiceRoomMember.deleteMany({ where: { id: target.id, userId: target.userId } });
+        return action;
       }, { isolationLevel: "Serializable" });
       await removeLiveKitParticipant(room.id, target.userId);
+      return reply.code(200).send({ accepted: true, actionId: banAction.id, expiresAt: expiresAt?.toISOString() ?? null });
     } catch (error) {
       req.log.error({ err: error, roomId: room.id, targetUserId: target.userId }, "Room ban failed");
       return reply.code(503).send({ error: "ROOM_BAN_FAILED" });
@@ -835,15 +839,14 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
     const actorId = await requireVerifiedUser(req, reply);
     if (!actorId) return;
     const params = z.object({ roomId: z.string().uuid() }).safeParse(req.params);
-    const body = z.object({ targetUserId: z.string().uuid() }).safeParse(req.body);
+    const body = z.object({ actionId: z.string().uuid() }).safeParse(req.body);
     if (!params.success || !body.success) return reply.code(400).send({ error: "INVALID_INPUT" });
     const room = await prisma.voiceRoom.findUnique({ where: { id: params.data.roomId } });
     if (!room) return reply.code(404).send({ error: "ROOM_NOT_FOUND" });
     const actor = await prisma.voiceRoomMember.findUnique({ where: { roomId_userId: { roomId: room.id, userId: actorId } }, select: { role: true } });
     if (room.hostId !== actorId && actor?.role !== "MODERATOR") return reply.code(403).send({ error: "ROOM_MODERATION_REQUIRED" });
     const ban = await prisma.voiceRoomModerationAction.findFirst({
-      where: { roomId: room.id, targetUserId: body.data.targetUserId, action: "BAN", revokedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] },
-      orderBy: { createdAt: "desc" }
+      where: { id: body.data.actionId, roomId: room.id, action: "BAN", revokedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] }
     });
     if (!ban) return reply.code(404).send({ error: "ACTIVE_ROOM_BAN_NOT_FOUND" });
     await prisma.voiceRoomModerationAction.update({ where: { id: ban.id }, data: { revokedAt: new Date() } });
