@@ -234,3 +234,14 @@ Execution status: cases 126–138 are specifications; backend integration tests,
 142. Incoming-request projections suppress city and country when the requester enables protectProfile.
 
 Execution status: cases 139–142 are specifications; they have not been executed.
+
+
+## Actor-reference friend-list identifier minimization
+
+143. `GET /api/v1/friends` returns actorRef and privacy-safe profile fields without a raw `userId`.
+144. `GET /api/v1/friends/requests` returns actorRef and privacy-safe profile fields without a raw requester ID.
+145. Android friend DTOs decode the ID-free response contract and use actorRef as the transient UI key.
+146. Overlapping friend-list refreshes cannot let an older response overwrite the latest response.
+147. Actor-reference friends cannot enter the legacy local-only audio-call flow; the UI does not expose that call action until a server-routed call contract exists.
+
+Execution status: cases 143–147 are specifications only; no backend or Android tests have been run.
