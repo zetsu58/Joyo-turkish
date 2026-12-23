@@ -310,3 +310,5 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 - The response remains an allowlist and excludes account ID, email, birth date and raw privacy preference fields.
 - `protectProfile` currently denies every non-owner, including friends. Friend exceptions require an explicit product rule and are not implied by this implementation.
 - Android has the Retrofit DTO and GET method, but public-profile UI/repository navigation is not yet connected. No build, integration test or device test is claimed for this change.
+
+- Android `JoyoFeatureRepository.fetchPublicProfile` now reads the current bearer token, calls the public-profile Retrofit endpoint, rejects missing service/token/empty body and maps 401/403/404/429 to safe user-facing errors. The screen/navigation and visibility-aware rendering are still pending.
