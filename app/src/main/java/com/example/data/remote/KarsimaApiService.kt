@@ -68,7 +68,7 @@ data class MomentCommentCreateRequestDto(val body: String)
 data class MomentReportRequestDto(val reason: String, val details: String = "")
 
 @JsonClass(generateAdapter = true)
-data class BlockedPeerDto(val userId: String, val username: String?, val createdAt: String, val city: String = "", val country: String = "Türkiye")
+data class BlockedPeerDto(val userId: String, val username: String?, val createdAt: String, val city: String = "", val country: String = "Türkiye", val actorRef: String? = null)
 
 @JsonClass(generateAdapter = true)
 data class BlockListResponseDto(val blocks: List<BlockedPeerDto>)
