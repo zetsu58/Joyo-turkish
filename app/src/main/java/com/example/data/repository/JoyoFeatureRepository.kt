@@ -255,6 +255,36 @@ class JoyoFeatureRepository(
             }
         }
 
+    suspend fun syncPrivacySettingsFromServer(userId: String) {
+        val service = apiService ?: return
+        if (userId.isBlank()) return
+        val token = sessionDataStore.sessionFlow.first().accessToken
+            ?.takeIf { it.isNotBlank() }
+            ?: return
+        val response = service.fetchPrivacySettings("Bearer $token")
+        if (!response.isSuccessful) {
+            throw IllegalStateException("Gizlilik ayarları sunucudan alınamadı (HTTP ${response.code()}).")
+        }
+        val remote = response.body()
+            ?: throw IllegalStateException("Sunucudan boş gizlilik ayarı yanıtı geldi.")
+        val local = sessionDataStore.settingsFlow.first()
+        sessionDataStore.saveSettings(
+            local.copy(
+                anonymousEverywhere = remote.anonymousEverywhere ?: local.anonymousEverywhere,
+                anonymousLeaderboard = remote.anonymousLeaderboard ?: local.anonymousLeaderboard,
+                invisibleRoomEntry = remote.invisibleRoomEntry ?: local.invisibleRoomEntry,
+                hideWinnerNotifications = remote.hideWinnerNotifications ?: local.hideWinnerNotifications,
+                protectProfile = remote.protectProfile ?: local.protectProfile,
+                hideAge = remote.hideAge ?: local.hideAge,
+                messageCloudSyncEnabled = remote.messageCloudSyncEnabled ?: local.messageCloudSyncEnabled,
+                hideCharmLevel = remote.hideCharmLevel ?: local.hideCharmLevel,
+                hidePublisherBadge = remote.hidePublisherBadge ?: local.hidePublisherBadge,
+                hideProfileViewHistory = remote.hideProfileViewHistory ?: local.hideProfileViewHistory,
+                disableGreeting = remote.disableGreeting ?: local.disableGreeting
+            )
+        )
+    }
+
     suspend fun saveSettings(settings: UserSettingsPreferences, userId: String?) {
         val service = apiService
         if (service != null && !userId.isNullOrBlank()) {
