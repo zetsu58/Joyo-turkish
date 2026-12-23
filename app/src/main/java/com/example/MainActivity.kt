@@ -69,6 +69,11 @@ import com.example.ui.theme.KarsimaTheme
 import java.util.Locale
 
 class MainActivity : FragmentActivity() {
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
