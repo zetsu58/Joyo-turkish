@@ -344,7 +344,7 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
       return reply.code(409).send({ error: "ROOM_JOIN_CONFLICT" });
     }
     const [profile, member, memberCount] = await Promise.all([
-      prisma.profile.findUnique({ where: { userId }, select: { username: true, hiddenRoomIdentity: true } }),
+      prisma.profile.findUnique({ where: { userId }, select: { username: true, hiddenRoomIdentity: true, anonymousEverywhere: true } }),
       prisma.voiceRoomMember.findUnique({
         where: { roomId_userId: { roomId: room.id, userId } },
         select: { role: true, seatIndex: true }
@@ -356,9 +356,9 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
     const liveKit = await createLiveKitToken(
       userId,
       room.id,
-      profile?.hiddenRoomIdentity ? "Gizli Kişi" : profile?.username ?? "Joyo user",
+      (profile?.hiddenRoomIdentity || profile?.anonymousEverywhere) ? "Gizli Kişi" : profile?.username ?? "Joyo user",
       canPublishAudio,
-      profile?.hiddenRoomIdentity ?? false
+      Boolean(profile?.hiddenRoomIdentity || profile?.anonymousEverywhere)
     );
     return {
       room: toRoomDto(room, memberCount),
@@ -454,14 +454,14 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
     const visibleMembers = members.filter(member => !blockedIds.has(member.userId));
     const profiles = await prisma.profile.findMany({
       where: { userId: { in: visibleMembers.map(member => member.userId) } },
-      select: { userId: true, username: true, hiddenRoomIdentity: true }
+      select: { userId: true, username: true, hiddenRoomIdentity: true, anonymousEverywhere: true }
     });
     const profileByUser = new Map(profiles.map(profile => [profile.userId, profile]));
     return {
       roomId: room.id,
       participants: visibleMembers.map(member => {
         const profile = profileByUser.get(member.userId);
-        const hidden = Boolean(profile?.hiddenRoomIdentity);
+        const hidden = Boolean(profile?.hiddenRoomIdentity || profile?.anonymousEverywhere);
         return {
           participantKey: roomParticipantKey(room.id, member.userId),
           displayName: hidden ? "Gizli Kişi" : profile?.username ?? "Joyo üyesi",
@@ -498,8 +498,9 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
     }
     const profile = await prisma.profile.findUnique({ where: { userId }, select: { username: true, hiddenRoomIdentity: true } });
     const canPublishAudio = member.role === "HOST" || member.seatIndex !== null;
-    const displayName = profile?.hiddenRoomIdentity ? "Gizli Kişi" : profile?.username ?? "Joyo user";
-    const token = await createLiveKitToken(userId, room.id, displayName, canPublishAudio, profile?.hiddenRoomIdentity ?? false);
+    const hiddenIdentity = Boolean(profile?.hiddenRoomIdentity || profile?.anonymousEverywhere);
+    const displayName = hiddenIdentity ? "Gizli Kişi" : profile?.username ?? "Joyo user";
+    const token = await createLiveKitToken(userId, room.id, displayName, canPublishAudio, hiddenIdentity);
     return {
       roomId: room.id,
       serverUrl: token.url,
