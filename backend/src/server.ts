@@ -22,6 +22,7 @@ import { registerWalletRoutes } from "./wallet.js";
 import { registerMediaRoutes } from "./media.js";
 import { registerProgressionRoutes } from "./progression.js";
 import { registerPrivacyRoutes } from "./privacy.js";
+import { registerPublisherQuotaRoutes } from "./publisher-quota-routes.js";
 import { getReadiness } from "./health.js";
 
 const app = Fastify({
@@ -96,6 +97,7 @@ await registerWalletRoutes(app, authenticatedUser);
 await registerMediaRoutes(app, authenticatedUser);
 await registerProgressionRoutes(app, authenticatedUser);
 await registerPrivacyRoutes(app, authenticatedUser);
+await registerPublisherQuotaRoutes(app, authenticatedUser);
 
 const readinessHandler = async (_req: unknown, reply: any) => {
   const result = await getReadiness({
