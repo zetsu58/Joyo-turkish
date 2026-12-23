@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.local.KarsimaDatabase
 import com.example.data.local.SessionDataStore
 import com.example.data.local.StoredSessionState
+import com.example.data.repository.GoogleRegistrationDetailsRequiredException
 import com.example.data.repository.AccountRepository
 import com.example.data.repository.LocalAccountRepository
 import com.example.data.repository.RemoteAccountRepository
