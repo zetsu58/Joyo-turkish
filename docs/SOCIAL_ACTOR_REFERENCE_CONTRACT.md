@@ -42,3 +42,22 @@ Run `npm run test:social-actor-ref` in the backend package. The suite covers vie
 - Compose instrumentation tests were added for rendering an anonymous actor chat and showing an expired-reference error. They are authored but have not been run.
 
 Remaining migration: friend-list conversations, friend/block/report actions, and old cached Moment records still use legacy UUID paths. Raw `authorId` and `userId` response fields remain intentionally present until those paths migrate.
+
+
+## Actor-reference social actions
+
+The authenticated action routes now accept the same viewer-bound encrypted reference:
+
+- `POST /api/v1/social/actors/{actorRef}/friend-request`
+- `POST /api/v1/social/actors/{actorRef}/friend-accept`
+- `POST /api/v1/social/actors/{actorRef}/block`
+- `DELETE /api/v1/social/actors/{actorRef}/block`
+- `POST /api/v1/social/actors/{actorRef}/report`
+
+Friend-list and incoming-request server projections now add a viewer-bound `actorRef`; their legacy response IDs are no longer emitted by these list projections. Existing Android local Room friend flows are not migrated to consume these server projections yet.
+
+The Android Retrofit and repository layers now expose all five actions. The Moments card offers actor-reference friend-request and block actions only when the cached post has an actorRef; old cached posts do not show inert action controls. The ViewModel exposes friend, block and report operations. Report-by-reference records the report and creates the reporter's block in one database transaction.
+
+The current Moments card UI wires friend-request and block. Report-by-reference is available in the ViewModel/repository contract but still needs a reason-selection dialog before it should replace the existing Moment-level report action.
+
+All added routes and UI paths are code changes only. API integration tests and Android build/instrumentation tests have not been executed.
