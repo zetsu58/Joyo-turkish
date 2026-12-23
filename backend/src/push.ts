@@ -68,7 +68,7 @@ export async function sendCallInvitePush(userId: string, inviteId: string): Prom
             token,
             notification: { title: "Joyo", body: "Gelen sesli arama" },
             data: { type: "DIRECT_CALL_INVITE", inviteId },
-            android: { priority: "high", ttl: "45s", notification: { channel_id: "joyo_call_invites", visibility: "PRIVATE" } }
+            android: { priority: "HIGH", ttl: "45s", notification: { channel_id: "joyo_call_invites", visibility: "PRIVATE" } }
           }
         })
       }
