@@ -632,3 +632,5 @@ Discovery UI follow-up: the profile card now exposes a confirmation step for blo
 - Added a pure permission/role projection module and eight unit tests for host, listener, speaker, moderator and seat-index-zero behavior.
 - Added a dedicated `test:voice-permissions` script and manual regression scenarios.
 - These changes are committed but tests/builds have not yet been executed.
+
+- Seat transition patches are now explicit pure helpers: promotion preserves the original role while setting a seat; demotion preserves the original role while clearing the seat. Four additional unit tests assert moderator/listener/speaker patch behavior.
