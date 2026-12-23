@@ -194,7 +194,7 @@ fun MomentsTab(
                         onDelete = { deleteTargetId = post.id },
                         onReport = { reportTargetId = post.id },
                         onOpenChat = { onOpenChatWithAuthor(post.authorId) },
-                        onOpenProfile = { onOpenPublicProfile(post.authorId) },
+                        onOpenProfile = { onOpenPublicProfile(post.actorRef ?: post.authorId) },
                         onEnterRoom = { post.activeRoomId?.let(onEnterRoom) }
                     )
                 }
