@@ -482,3 +482,17 @@ Execution status: cases 277–285 are test specifications; no provider integrati
 292. A database failure during logout rolls back both refresh-session revocation and device-token cleanup.
 
 Execution status: cases 286–292 are specifications; no Prisma-backed integration tests have been executed.
+
+
+## FCM sender bounded concurrency and configuration validation
+
+293. FCM sends to more than ten registered devices are processed in sequential batches with no more than ten concurrent provider requests.
+294. Batching preserves every registered device exactly once and does not silently drop devices.
+295. Empty and exact-boundary device lists are handled without sending extra requests.
+296. Invalid batch-size configuration is rejected before sending.
+297. Partial FCM environment configuration fails backend startup with a clear non-secret error.
+298. FCM encryption key must decode to exactly 32 bytes of valid base64.
+299. Firebase service-account JSON must parse and its project_id must match FIREBASE_PROJECT_ID.
+300. Docker container startup never executes Prisma db push or mutates database schema implicitly.
+
+Execution status: cases 293–300 are test specifications only; no build, config boot test or database test has been executed.
