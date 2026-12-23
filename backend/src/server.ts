@@ -16,6 +16,7 @@ import { prisma } from "./db.js";
 import { sendVerificationEmail } from "./email.js";
 import { registerVoiceRoutes } from "./voice.js";
 import { registerSocialRoutes } from "./social.js";
+import { registerDiscoveryRoutes } from "./discovery.js";
 import { registerAgencyRoutes } from "./agency.js";
 import { registerWalletRoutes } from "./wallet.js";
 import { registerMediaRoutes } from "./media.js";
@@ -89,6 +90,7 @@ if (redisClient) {
 }
 await registerVoiceRoutes(app);
 await registerSocialRoutes(app);
+await registerDiscoveryRoutes(app);
 await registerAgencyRoutes(app);
 await registerWalletRoutes(app, authenticatedUser);
 await registerMediaRoutes(app, authenticatedUser);
