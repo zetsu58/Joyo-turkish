@@ -311,3 +311,13 @@ All moderation endpoints require an authenticated, verified room member and use 
 - `GET /api/v1/rooms/:roomId/moderation/actions?limit=30&before=<ISO date>` — host/moderator audit history.
 
 Room bans are checked before membership creation and again inside the serializable join transaction. Mute state is persisted and reflected in both newly issued LiveKit tokens and connected participant permissions.
+
+
+## Google sign-in and Play Billing setup
+
+- Android Google sign-in uses Credential Manager with `GOOGLE_WEB_CLIENT_ID` as the server client ID. Set the identical Web application OAuth client ID in Android build secrets and backend hosting secrets. Register the Android OAuth client with application ID `com.aistudio.karsima.mxtqzp` and the actual signing-certificate fingerprints.
+- The backend verifies Google ID tokens against that audience at `POST /api/v1/auth/google`; first-time Google registration requires an 18+ birth date and explicit KVKK acceptance.
+- Play Billing product IDs are fixed in source: INAPP `joyo_coins_100`, `joyo_coins_300`, `joyo_coins_750`; SUBS `joyo_vip_monthly`, `joyo_vip_plus_monthly`. Create matching products and active subscription base plans in Play Console.
+- For receipt verification, set `GOOGLE_PLAY_PACKAGE_NAME=com.aistudio.karsima.mxtqzp` and `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` in backend secrets. Grant the service account Android Publisher access to this exact Play app. Never place the JSON key in Android or Git.
+- Configure Pub/Sub authenticated push only after the RTDN migrations are reviewed/applied and set `GOOGLE_PLAY_RTDN_PUSH_AUDIENCE` plus `GOOGLE_PLAY_RTDN_PUSH_SERVICE_ACCOUNT_EMAIL`.
+- Source integration is not a completed provider setup. OAuth consent/testing, Play Console product publication, license-test purchases, RTDN delivery, backend build, Android build and device testing remain external release gates. See [`docs/GOOGLE_INTEGRATION_TEST_PLAN.md`](../docs/GOOGLE_INTEGRATION_TEST_PLAN.md).
