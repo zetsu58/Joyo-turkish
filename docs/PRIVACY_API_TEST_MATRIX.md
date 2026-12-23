@@ -547,3 +547,9 @@ Execution status: cases 307–317 are authored specifications; no backend build,
 329. Notification cancellation for one invite does not cancel another invite with a different notification ID.
 
 Execution status: cases 324–329 are authored specifications only; Prisma concurrency tests, Android compilation and device notification tests have not been run.
+
+330. A token registration request whose access-token session ID is missing, expired, revoked or belongs to another device cannot create or reassign a push-token row.
+331. The PostgreSQL advisory lock is transaction-scoped and is released on both commit and rollback; unrelated device locks remain independent.
+332. When an incoming call is already presented in the authenticated in-app prompt, Android cancels the matching OS notification instead of reposting a duplicate alert.
+
+Execution status: cases 330–332 are authored specifications only; no backend integration/concurrency test or Android notification test has been executed.
