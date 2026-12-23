@@ -6,7 +6,7 @@ import type { FastifyInstance } from "fastify";
 import { config } from "./config.js";
 import { prisma } from "./db.js";
 import { splitMicSessionByUtcWeek } from "./publisher-quota.js";
-import { canPublishRoomAudio, roomSeatDemotionPatch, roomSeatPromotionPatch, toRoomRosterRole, toRoomTokenRole } from "./voice-permissions.js";
+import { canMemberPublishAudio, canModerateTarget, canPublishRoomAudio, roomSeatDemotionPatch, roomSeatPromotionPatch, toRoomRosterRole, toRoomTokenRole } from "./voice-permissions.js";
 
 const accessKey = new TextEncoder().encode(config.JWT_ACCESS_SECRET);
 const roomCapacities = [8, 10, 12, 14, 16, 17, 20, 24, 30, 48] as const;
@@ -132,12 +132,12 @@ async function liveKitAdminToken(roomName: string) {
 // publishing with an older token.
 async function syncLiveKitPublishPermission(roomId: string, userId: string, canPublish: boolean) {
   if (!liveKitReady()) throw new Error("LIVEKIT_NOT_CONFIGURED");
-  const profile = await prisma.profile.findUnique({ where: { userId }, select: { hiddenRoomIdentity: true } });
+  const profile = await prisma.profile.findUnique({ where: { userId }, select: { hiddenRoomIdentity: true, anonymousEverywhere: true } });
   const identities = new Set([
     userId,
     liveKitIdentity(roomId, userId, false),
     liveKitIdentity(roomId, userId, true),
-    liveKitIdentity(roomId, userId, profile?.hiddenRoomIdentity ?? false)
+    liveKitIdentity(roomId, userId, Boolean(profile?.hiddenRoomIdentity || profile?.anonymousEverywhere))
   ]);
   const roomName = `joyo_${roomId}`;
   const token = await liveKitAdminToken(roomName);
@@ -404,7 +404,7 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
       }),
       prisma.voiceRoomMember.count({ where: { roomId: room.id } })
     ]);
-    const canPublishAudio = Boolean(member && !member.isMuted && canPublishRoomAudio(member.role, member.seatIndex));
+    const canPublishAudio = Boolean(member && canMemberPublishAudio(member.role, member.seatIndex, member.isMuted));
     const grantedRole = toRoomTokenRole(member?.role ?? "LISTENER", member?.seatIndex ?? null);
     const liveKit = await createLiveKitToken(
       userId,
@@ -553,7 +553,7 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
       return reply.code(403).send({ error: "BLOCKED_ROOM_MEMBER" });
     }
     const profile = await prisma.profile.findUnique({ where: { userId }, select: { username: true, hiddenRoomIdentity: true, anonymousEverywhere: true } });
-    const canPublishAudio = !member.isMuted && canPublishRoomAudio(member.role, member.seatIndex);
+    const canPublishAudio = canMemberPublishAudio(member.role, member.seatIndex, member.isMuted);
     const hiddenIdentity = Boolean(profile?.hiddenRoomIdentity || profile?.anonymousEverywhere);
     const displayName = hiddenIdentity ? "Gizli Kişi" : profile?.username ?? "Joyo user";
     const token = await createLiveKitToken(userId, room.id, displayName, canPublishAudio, hiddenIdentity);
@@ -720,7 +720,7 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
     if (!targetId) return reply.code(404).send({ error: "ROOM_MEMBER_NOT_FOUND" });
     const target = await prisma.voiceRoomMember.findUnique({ where: { roomId_userId: { roomId: room.id, userId: targetId } } });
     if (!target) return reply.code(404).send({ error: "ROOM_MEMBER_NOT_FOUND" });
-    if (target.role === "HOST" || (room.hostId !== actorId && target.role === "MODERATOR")) {
+    if (!canModerateTarget({ actorId, actorRole: actor?.role ?? null, hostId: room.hostId, targetId: target.userId, targetRole: target.role })) {
       return reply.code(403).send({ error: "MODERATION_TARGET_PROTECTED" });
     }
     const changed = await prisma.voiceRoomMember.updateMany({
@@ -729,7 +729,7 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
     });
     if (changed.count !== 1) return reply.code(409).send({ error: "ROOM_MEMBER_STATE_CHANGED" });
     try {
-      await syncLiveKitPublishPermission(room.id, target.userId, !body.data.muted && canPublishRoomAudio(target.role, target.seatIndex));
+      await syncLiveKitPublishPermission(room.id, target.userId, canMemberPublishAudio(target.role, target.seatIndex, body.data.muted));
     } catch (error) {
       await prisma.voiceRoomMember.updateMany({
         where: { id: target.id, isMuted: body.data.muted },
@@ -762,7 +762,7 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
     if (!targetId) return reply.code(404).send({ error: "ROOM_MEMBER_NOT_FOUND" });
     const target = await prisma.voiceRoomMember.findUnique({ where: { roomId_userId: { roomId: room.id, userId: targetId } } });
     if (!target) return reply.code(404).send({ error: "ROOM_MEMBER_NOT_FOUND" });
-    if (target.role === "HOST" || (room.hostId !== actorId && target.role === "MODERATOR")) return reply.code(403).send({ error: "MODERATION_TARGET_PROTECTED" });
+    if (!canModerateTarget({ actorId, actorRole: actor?.role ?? null, hostId: room.hostId, targetId: target.userId, targetRole: target.role })) return reply.code(403).send({ error: "MODERATION_TARGET_PROTECTED" });
     try {
       await removeLiveKitParticipant(room.id, target.userId);
       await flushRoomMicSessions(room.id, [target.userId]);
@@ -796,7 +796,7 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
     if (!targetId) return reply.code(404).send({ error: "ROOM_MEMBER_NOT_FOUND" });
     const target = await prisma.voiceRoomMember.findUnique({ where: { roomId_userId: { roomId: room.id, userId: targetId } } });
     if (!target) return reply.code(404).send({ error: "ROOM_MEMBER_NOT_FOUND" });
-    if (target.role === "HOST" || (room.hostId !== actorId && target.role === "MODERATOR")) return reply.code(403).send({ error: "MODERATION_TARGET_PROTECTED" });
+    if (!canModerateTarget({ actorId, actorRole: actor?.role ?? null, hostId: room.hostId, targetId: target.userId, targetRole: target.role })) return reply.code(403).send({ error: "MODERATION_TARGET_PROTECTED" });
     const expiresAt = body.data.durationHours === null ? null : new Date(Date.now() + body.data.durationHours * 60 * 60 * 1000);
     try {
       await removeLiveKitParticipant(room.id, target.userId);
@@ -843,9 +843,9 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
       where: { roomId: room.id, ...(query.data.before ? { createdAt: { lt: query.data.before } } : {}) },
       orderBy: { createdAt: "desc" },
       take: query.data.limit,
-      select: { id: true, action: true, reason: true, createdAt: true, expiresAt: true, revokedAt: true }
+      select: { id: true, targetUserId: true, action: true, reason: true, createdAt: true, expiresAt: true, revokedAt: true }
     });
-    return { actions: actions.map(action => ({ ...action, createdAt: action.createdAt.toISOString(), expiresAt: action.expiresAt?.toISOString() ?? null, revokedAt: action.revokedAt?.toISOString() ?? null })) };
+    return { actions: actions.map(action => ({ id: action.id, participantKey: roomParticipantKey(room.id, action.targetUserId), action: action.action, reason: action.reason, createdAt: action.createdAt.toISOString(), expiresAt: action.expiresAt?.toISOString() ?? null, revokedAt: action.revokedAt?.toISOString() ?? null })) };
   });
 
 
