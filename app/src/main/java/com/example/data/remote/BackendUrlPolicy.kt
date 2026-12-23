@@ -3,7 +3,7 @@ package com.example.data.remote
 import java.net.URI
 
 object BackendUrlPolicy {
-    private val placeholder = "MY_KARSIMA_API_BASE_URL"
+    private const val placeholder = "MY_KARSIMA_API_BASE_URL"
 
     fun resolve(rawUrl: String, isDebug: Boolean): String? {
         val value = rawUrl.trim()
@@ -11,14 +11,21 @@ object BackendUrlPolicy {
         val uri = runCatching { URI(value) }.getOrNull() ?: return null
         val scheme = uri.scheme?.lowercase() ?: return null
         val host = uri.host?.lowercase() ?: return null
-        if (uri.rawUserInfo != null || uri.rawQuery != null || uri.rawFragment != null) return null
+        if (uri.isOpaque || uri.rawUserInfo != null || uri.rawQuery != null || uri.rawFragment != null) return null
         if (uri.port !in -1..65535 || uri.port == 0) return null
+
+        val localHost = host.removePrefix("[").removeSuffix("]")
         val secure = scheme == "https"
         val localDebug = isDebug && scheme == "http" &&
-            (host == "localhost" || host == "127.0.0.1" || host == "10.0.2.2" || host == "::1")
+            (localHost == "localhost" || localHost == "127.0.0.1" || localHost == "10.0.2.2" || localHost == "::1")
         if (!secure && !localDebug) return null
-        val normalizedPath = if (uri.rawPath.isNullOrEmpty()) "/" else
-            if (uri.rawPath.endsWith("/")) uri.rawPath else "${uri.rawPath}/"
-        return URI(scheme, null, host, uri.port, normalizedPath, null, null).toASCIIString()
+
+        // Keep the original escaped path; rebuilding with URI(path=...) would turn %20 into %2520.
+        val normalized = uri.toASCIIString()
+        return when {
+            uri.rawPath.isNullOrEmpty() -> "$normalized/"
+            uri.rawPath.endsWith("/") -> normalized
+            else -> "$normalized/"
+        }
     }
 }
