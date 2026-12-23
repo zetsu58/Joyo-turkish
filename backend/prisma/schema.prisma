@@ -824,3 +824,14 @@ model PublisherQuotaClaim {
   @@unique([userId, weekStartsAt, weekEndsAt])
   @@index([planId, weekStartsAt, weekEndsAt])
 }
+
+
+model LiveKitWebhookReceipt {
+  id String @id @default(uuid()) @db.Uuid
+  payloadHash String @unique @db.VarChar(64)
+  eventName String @db.VarChar(64)
+  roomId String? @db.Uuid
+  receivedAt DateTime @default(now())
+  processedAt DateTime?
+  @@index([receivedAt])
+}
