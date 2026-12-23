@@ -706,6 +706,79 @@ class JoyoFeatureRepository(
 
     // --- Engelleme ve Şikayet / Moderasyon ---
 
+    suspend fun fetchDiscoveryUsers(
+        page: Int = 1,
+        gender: String? = null,
+        country: String? = null,
+        city: String? = null,
+        interest: String? = null,
+        minAge: Int? = null,
+        maxAge: Int? = null
+    ): Result<List<com.example.data.remote.DiscoveryUserDto>> = runCatching {
+        require(page in 1..50) { "Keşfet sayfası geçersiz." }
+        require(minAge == null || minAge >= 18) { "Keşfet yalnızca 18 yaş ve üzeri içindir." }
+        require(maxAge == null || maxAge >= 18) { "Yaş filtresi geçersiz." }
+        require(minAge == null || maxAge == null || minAge <= maxAge) { "Yaş aralığı geçersiz." }
+        val api = apiService ?: throw IllegalStateException("Keşfet için sunucu bağlantısı gerekli.")
+        val response = api.fetchDiscoveryUsers(
+            "Bearer " + actorActionToken(), page, 20, gender, country, city, interest, minAge, maxAge
+        )
+        if (!response.isSuccessful) throw IllegalStateException(
+            when (response.code()) {
+                401 -> "Oturum süresi dolmuş. Yeniden giriş yap."
+                403 -> "Keşfet için doğrulanmış hesap gerekli."
+                429 -> "Çok sık istek gönderildi. Biraz sonra tekrar dene."
+                else -> "Keşfet listesi alınamadı (HTTP ${response.code()})."
+            }
+        )
+        response.body()?.users?.also { users ->
+            require(users.all { it.actorRef.startsWith("v1.") && it.actorRef.length <= 2048 }) {
+                "Sunucudan geçersiz profil referansı alındı."
+            }
+        } ?: throw IllegalStateException("Keşfet sunucusu boş yanıt döndürdü.")
+    }
+
+    suspend fun submitDiscoverySwipe(
+        actorRef: String,
+        action: String
+    ): Result<com.example.data.remote.DiscoverySwipeResponseDto> = runCatching {
+        require(actorRef.startsWith("v1.") && actorRef.length <= 2048) { "Profil referansı geçersiz." }
+        require(action == "LIKE" || action == "PASS") { "Keşfet işlemi geçersiz." }
+        val api = apiService ?: throw IllegalStateException("Keşfet için sunucu bağlantısı gerekli.")
+        val response = api.submitDiscoverySwipe(
+            "Bearer " + actorActionToken(),
+            com.example.data.remote.DiscoverySwipeRequestDto(actorRef, action)
+        )
+        if (!response.isSuccessful) throw IllegalStateException(
+            when (response.code()) {
+                401 -> "Oturum süresi dolmuş. Yeniden giriş yap."
+                403 -> "Bu profil ile işlem yapılamıyor."
+                404 -> "Profil artık keşfedilemiyor. Listeyi yenile."
+                429 -> "Beğeni sınırına ulaştın. Biraz sonra tekrar dene."
+                else -> "Keşfet işlemi kaydedilemedi (HTTP ${response.code()})."
+            }
+        )
+        response.body() ?: throw IllegalStateException("Keşfet işlemi boş yanıt döndürdü.")
+    }
+
+    suspend fun fetchDiscoveryMatches(): Result<List<com.example.data.remote.DiscoveryMatchDto>> = runCatching {
+        val api = apiService ?: throw IllegalStateException("Eşleşmeler için sunucu bağlantısı gerekli.")
+        val response = api.fetchDiscoveryMatches("Bearer " + actorActionToken())
+        if (!response.isSuccessful) throw IllegalStateException(
+            when (response.code()) {
+                401 -> "Oturum süresi dolmuş. Yeniden giriş yap."
+                403 -> "Eşleşmelerine erişilemiyor."
+                429 -> "Çok sık istek gönderildi. Biraz sonra tekrar dene."
+                else -> "Eşleşmeler alınamadı (HTTP ${response.code()})."
+            }
+        )
+        response.body()?.matches?.also { matches ->
+            require(matches.all { it.actorRef.startsWith("v1.") && it.actorRef.length <= 2048 }) {
+                "Sunucudan geçersiz eşleşme referansı alındı."
+            }
+        } ?: throw IllegalStateException("Eşleşme sunucusu boş yanıt döndürdü.")
+    }
+
     private suspend fun actorActionToken(): String =
         sessionDataStore.sessionFlow.first().accessToken?.takeIf { it.isNotBlank() }
             ?: throw IllegalStateException("Oturum süresi dolmuş. Yeniden giriş yap.")
