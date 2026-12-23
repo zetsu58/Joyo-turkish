@@ -403,3 +403,14 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 - Added a generation guard to prevent late friend-list refreshes from overwriting newer data.
 - Disabled the legacy local-only audio-call path for actor-reference peers pending a server-routed call API.
 - Regression cases 143–147 were added to `docs/PRIVACY_API_TEST_MATRIX.md`; they are specifications, not executed tests.
+
+
+## Direct-call invitation signaling (phase 1)
+
+- Added additive DirectCallInvite Prisma model with caller/callee relations and indexes.
+- Added authenticated actorRef invitation create, incoming list, accept/decline and caller cancel routes.
+- Enforced accepted friendship, no self-call, block checks, 45-second expiry, duplicate ringing prevention and rate limits.
+- Caller identity is returned as a viewer-bound actorRef; incoming list masks account-wide anonymous display names.
+- Android Retrofit DTOs and repository methods expose create/list/respond/cancel.
+- Added privacy/regression cases 148–161.
+- No Prisma migration was generated or applied, no client was regenerated, and no backend/Android build or test has run. API does not yet create LiveKit media rooms or tokens.
