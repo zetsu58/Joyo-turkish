@@ -271,33 +271,25 @@ class AccountViewModel(
     fun handleGoogleAccountReceived(account: GoogleCredentialAccount) {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
-            val existing = repository.findUserByGoogleId(account.googleId)
-            if (existing != null) {
-                repository.signInWithGoogle(
-                    googleId = account.googleId,
-                    email = account.email,
-                    birthDateIso = existing.birthDateIso,
-                    kvkkAccepted = true,
-                    idToken = account.idToken
-                ).onSuccess { profile ->
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            pendingGoogleAccount = null,
-                            stepOverride = if (profile.isProfileComplete) AppStep.MAIN_SHELL else AppStep.PROFILE_SETUP
-                        )
-                    }
-                }.onFailure { err ->
-                    _uiState.update {
-                        it.copy(isLoading = false, errorMessage = err.message)
-                    }
-                }
-            } else {
+            repository.signInWithGoogle(
+                googleId = account.googleId,
+                email = account.email,
+                birthDateIso = null,
+                kvkkAccepted = false,
+                idToken = account.idToken
+            ).onSuccess { profile ->
                 _uiState.update {
                     it.copy(
                         isLoading = false,
-                        pendingGoogleAccount = account
+                        pendingGoogleAccount = null,
+                        stepOverride = if (profile.isProfileComplete) AppStep.MAIN_SHELL else AppStep.PROFILE_SETUP
                     )
+                }
+            }.onFailure { err ->
+                if (err is GoogleRegistrationDetailsRequiredException) {
+                    _uiState.update { it.copy(isLoading = false, pendingGoogleAccount = account, errorMessage = null) }
+                } else {
+                    _uiState.update { it.copy(isLoading = false, errorMessage = err.message) }
                 }
             }
         }
