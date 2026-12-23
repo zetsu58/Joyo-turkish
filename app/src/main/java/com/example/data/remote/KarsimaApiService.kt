@@ -106,6 +106,28 @@ data class SocialActorMessageCreateRequestDto(val body: String)
 data class SocialActorReportRequestDto(val reason: String, val details: String = "")
 
 @JsonClass(generateAdapter = true)
+data class ActorFriendDto(
+    val userId: String,
+    val actorRef: String,
+    val username: String?,
+    val status: String
+)
+
+@JsonClass(generateAdapter = true)
+data class ActorFriendListResponseDto(val friends: List<ActorFriendDto>)
+
+@JsonClass(generateAdapter = true)
+data class ActorFriendRequestDto(
+    val userId: String,
+    val actorRef: String,
+    val username: String?,
+    val createdAt: String
+)
+
+@JsonClass(generateAdapter = true)
+data class ActorFriendRequestsResponseDto(val requests: List<ActorFriendRequestDto>)
+
+@JsonClass(generateAdapter = true)
 data class SocialActorActionResponseDto(
     val sent: Boolean? = null,
     val accepted: Boolean? = null,
@@ -584,6 +606,16 @@ interface KarsimaApiService {
 
     @GET("api/v1/media/{assetId}/url")
     suspend fun getMediaUrl(@Header("Authorization") bearerToken: String, @Path("assetId") assetId: String): Response<MediaUrlResponseDto>
+
+    @GET("api/v1/friends")
+    suspend fun fetchActorFriends(
+        @Header("Authorization") bearerToken: String
+    ): Response<ActorFriendListResponseDto>
+
+    @GET("api/v1/friends/requests")
+    suspend fun fetchActorFriendRequests(
+        @Header("Authorization") bearerToken: String
+    ): Response<ActorFriendRequestsResponseDto>
 
     @GET("api/v1/blocks")
     suspend fun fetchBlockedUsers(@Header("Authorization") bearerToken: String): Response<BlockListResponseDto>
