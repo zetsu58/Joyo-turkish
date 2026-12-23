@@ -242,3 +242,5 @@ FCM is not yet production-enabled: Prisma client generation, a reviewed additive
 - SIGTERM/SIGINT close Fastify gracefully; the retention timer, Redis client and Prisma client are closed through lifecycle hooks.
 - Expired-account cleanup starts after the listener is ready and uses a PostgreSQL transaction advisory lock so API replicas do not run the deletion simultaneously.
 - Run `npm run test:health` for the dependency-state helper tests.
+
+- Each PostgreSQL/Redis readiness probe has a 2.5-second timeout; a stalled dependency yields HTTP 503 instead of hanging the health endpoint.
