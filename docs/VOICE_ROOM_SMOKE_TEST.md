@@ -47,3 +47,11 @@ Status: prepared, not executed. This checklist is for a staging backend and Andr
 ## Exit criteria
 
 Do not call the voice-room flow beta-ready until all 20 cases pass on staging, backend and Android builds succeed, and two-device audio tests confirm microphone publish/subscription, moderation revocation, reconnect and clean leave. This checklist itself is not evidence that any test has passed.
+
+
+## Moderator microphone-seat regression
+- [ ] A moderator promoted to a microphone seat can publish audio while retaining the MODERATOR role in the persisted membership row.
+- [ ] A seated moderator demoted to listener loses publish permission but retains the MODERATOR role and moderation permissions.
+- [ ] A moderator can still manage seats after being demoted from a microphone seat.
+- [ ] If LiveKit permission sync fails during moderator promotion or demotion, the seat is rolled back without changing the MODERATOR role.
+- [ ] A listener promotion/demotion still changes effective audio permission and roster role as expected.
