@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { canAttemptVerification, isSixDigitCode, normalizeAuthEmail, shouldIncrementVerificationAttempt, verificationClaimFilter } from "./auth-validation.js";
+import { canAttemptVerification, isSixDigitCode, normalizeAuthEmail, shouldIncrementVerificationAttempt, verificationClaimFilter, canLinkGoogleIdentity } from "./auth-validation.js";
 const now = new Date("2026-12-23T12:00:00.000Z");
 const state = (overrides: Partial<{attempts:number;expiresAt:Date;consumedAt:Date|null}> = {}) => ({ attempts:0, expiresAt:new Date(now.getTime()+1000), consumedAt:null, ...overrides });
 test("normalizes email casing and surrounding whitespace", () => {
@@ -35,4 +35,23 @@ test("malformed verification states fail closed", () => {
  assert.equal(canAttemptVerification(state({attempts:-1}),now),false);
  assert.equal(canAttemptVerification(state({attempts:1.5}),now),false);
  assert.equal(canAttemptVerification(state({expiresAt:new Date(Number.NaN)}),now),false);
+});
+
+test("allows first Google subject link to a verified-email account", () => {
+ assert.equal(canLinkGoogleIdentity(null, "google-subject-123"), true);
+});
+test("allows the same Google subject on repeat sign-in", () => {
+ assert.equal(canLinkGoogleIdentity("google-subject-123", "google-subject-123"), true);
+});
+test("rejects linking an email account to a different Google subject", () => {
+ assert.equal(canLinkGoogleIdentity("google-subject-old", "google-subject-new"), false);
+});
+test("rejects missing Google subject", () => {
+ assert.equal(canLinkGoogleIdentity(null, ""), false);
+});
+test("rejects oversized Google subject", () => {
+ assert.equal(canLinkGoogleIdentity(null, "a".repeat(256)), false);
+});
+test("rejects non-string Google subject", () => {
+ assert.equal(canLinkGoogleIdentity(null, 123), false);
 });
