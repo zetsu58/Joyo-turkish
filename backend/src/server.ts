@@ -277,6 +277,12 @@ app.post("/api/v1/auth/logout", async (req, reply) => {
 
 
 app.get("/api/v1/profiles/:userId", { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } }, async (req, reply) => {
+  // Profile data is account-scoped and must never be cached by browsers, proxies or CDNs.
+  reply.header("Cache-Control", "private, no-store, max-age=0");
+  reply.header("Pragma", "no-cache");
+  reply.header("Expires", "0");
+  reply.header("Vary", "Authorization");
+
   const viewerId = await authenticatedUser(req, reply);
   if (!viewerId) return;
   const params = z.object({ userId: z.string().uuid() }).safeParse(req.params);
@@ -302,16 +308,17 @@ app.get("/api/v1/profiles/:userId", { config: { rateLimit: { max: 60, timeWindow
   }
 
   const profile = target.profile;
-  const today = new Date();
   let age: number | null = null;
   if (!profile.hideAge) {
+    const today = new Date();
     age = today.getUTCFullYear() - target.birthDate.getUTCFullYear();
     const beforeBirthday = today.getUTCMonth() < target.birthDate.getUTCMonth()
       || (today.getUTCMonth() === target.birthDate.getUTCMonth() && today.getUTCDate() < target.birthDate.getUTCDate());
     if (beforeBirthday) age -= 1;
+    if (age < 18) age = null;
   }
 
-  reply.header("Cache-Control", "private, no-store");
+  // Intentionally excludes target account ID, email, birth date and raw privacy flags.
   return {
     displayName: profile.anonymousEverywhere ? "Gizli Kişi" : (profile.username ?? "JOYO üyesi"),
     city: profile.city,
@@ -323,7 +330,6 @@ app.get("/api/v1/profiles/:userId", { config: { rateLimit: { max: 60, timeWindow
     publisherBadgeVisible: !profile.hidePublisherBadge
   };
 });
-
 app.get("/api/v1/users/me",async(req,reply)=>{
   const userId=await authenticatedUser(req,reply,true); if(!userId) return;
   const user=await prisma.user.findUnique({where:{id:userId},include:{profile:true}});
