@@ -80,3 +80,15 @@ Do not call the voice-room flow beta-ready until all 20 cases pass on staging, b
 - [ ] Participant roster displays persisted mute state without exposing account IDs.
 
 - [ ] Ban response returns an opaque moderation `actionId`; unban accepts that ID and never requires a hidden account UUID.
+
+## Android remote moderation UI
+- [ ] Remote roster shows persisted mute state and role/seat labels.
+- [ ] Mute/unmute actions use the opaque participant key and update the roster after server success.
+- [ ] Kick requires confirmation and removes the participant after server success.
+- [ ] 24-hour and permanent bans require confirmation and show the correct success state.
+- [ ] A moderator cannot see actions against the host or another moderator.
+- [ ] Only the host sees moderator grant/revoke controls.
+- [ ] Moderator grant/revoke refreshes roster and audit history.
+- [ ] Active ban history hides revoked and expired bans; unban submits the opaque action ID.
+- [ ] Moderation history is cleared when leaving the room and reloaded when opening the moderation panel.
+- [ ] Backend-unavailable and permission errors are shown without applying local-only moderation changes.
