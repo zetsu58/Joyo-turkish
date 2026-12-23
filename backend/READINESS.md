@@ -312,3 +312,9 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 - Android has the Retrofit DTO and GET method, but public-profile UI/repository navigation is not yet connected. No build, integration test or device test is claimed for this change.
 
 - Android `JoyoFeatureRepository.fetchPublicProfile` now reads the current bearer token, calls the public-profile Retrofit endpoint, rejects missing service/token/empty body and maps 401/403/404/429 to safe user-facing errors. The screen/navigation and visibility-aware rendering are still pending.
+
+## Social API cache isolation (2026-12-23)
+
+- The shared verified-user guard in `backend/src/social.ts` now sets `Cache-Control: private, no-store, max-age=0`, `Pragma: no-cache`, `Expires: 0` and `Vary: Authorization` before token validation. This covers authenticated blocks, Moments, messages, friends, friend requests and comment routes, including rejected requests.
+- This is a cache-isolation improvement only. It does not remove raw account IDs from Moments/comments/friends payloads; that requires a coordinated client action-reference migration.
+- No automated tests or live API checks have been run for this change.
