@@ -279,6 +279,7 @@ data class InventoryItemEntity(
 data class MomentPostEntity(
     @PrimaryKey val id: String,
     val authorId: String,
+    val actorRef: String? = null,
     val authorUsername: String,
     val authorCity: String,
     val authorVipLevel: Int = 1,
