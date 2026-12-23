@@ -518,3 +518,12 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 - Backend package manifest already declares `google-auth-library`; no backend package lockfile was found at `backend/package-lock.json`.
 - Still blocked on Firebase Console app config, private `app/google-services.json`, hosting secrets, Prisma client generation, reviewed migration, builds and real-device tests. No production migration/deployment was run.
 - Follow [docs/FCM_ANDROID_SETUP.md](../docs/FCM_ANDROID_SETUP.md) for the 18-step release gate.
+
+
+### Android notification permission follow-up (2026-12-23)
+
+- Added an explicit, optional Android 13+ POST_NOTIFICATIONS request to the onboarding permissions screen.
+- Notification permission is independent of RECORD_AUDIO; denial does not block onboarding or the in-app incoming-call inbox.
+- Android 12 and older are treated as notification-permission-granted by platform policy and do not receive the Android 13 runtime prompt.
+- Regression scenarios 267–274 were added to the test matrix. They are specifications, not executed tests.
+- Still required: verify permission behavior on Android 13/14/15 devices, including denial, app-settings return, and notification delivery.
