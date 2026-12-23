@@ -6,7 +6,7 @@ import type { FastifyInstance } from "fastify";
 import { config } from "./config.js";
 import { prisma } from "./db.js";
 import { splitMicSessionByUtcWeek } from "./publisher-quota.js";
-import { canPublishRoomAudio, toRoomRosterRole, toRoomTokenRole } from "./voice-permissions.js";
+import { canPublishRoomAudio, roomSeatDemotionPatch, roomSeatPromotionPatch, toRoomRosterRole, toRoomTokenRole } from "./voice-permissions.js";
 
 const accessKey = new TextEncoder().encode(config.JWT_ACCESS_SECRET);
 const roomCapacities = [8, 10, 12, 14, 16, 17, 20, 24, 30, 48] as const;
@@ -622,7 +622,7 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
     try {
       const promotion = await prisma.voiceRoomMember.updateMany({
         where: { id: target.id, seatIndex: null, role: target.role },
-        data: { seatIndex }
+        data: roomSeatPromotionPatch(target.role, seatIndex)
       });
       if (promotion.count !== 1) return reply.code(409).send({ error: "ROOM_MEMBER_STATE_CHANGED" });
     } catch {
@@ -633,7 +633,7 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
     } catch (error) {
       await prisma.voiceRoomMember.updateMany({
         where: { id: target.id, seatIndex, role: target.role },
-        data: { seatIndex: null }
+        data: roomSeatDemotionPatch(target.role)
       });
       await syncLiveKitPublishPermission(room.id, target.userId, target.role === "HOST" || target.seatIndex !== null).catch(rollbackError => {
         req.log.error({ err: rollbackError, roomId: room.id, targetUserId: target.userId }, "LiveKit promotion compensation failed");
@@ -678,7 +678,7 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
     } catch (error) {
       await prisma.voiceRoomMember.updateMany({
         where: { id: target.id, seatIndex: null, role: target.role },
-        data: { seatIndex: target.seatIndex }
+        data: roomSeatPromotionPatch(target.role, target.seatIndex)
       });
       await syncLiveKitPublishPermission(room.id, target.userId, target.role === "HOST" || target.seatIndex !== null).catch(rollbackError => {
         req.log.error({ err: rollbackError, roomId: room.id, targetUserId: target.userId }, "LiveKit demotion compensation failed");
