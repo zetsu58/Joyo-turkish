@@ -1,6 +1,6 @@
 import { createHash, createHmac } from "node:crypto";
 import type { FastifyInstance } from "fastify";
-import { verifyLiveKitWebhookSignature } from "./livekit-webhook-utils.js";
+import { isStaleLiveKitEvent, verifyLiveKitWebhookSignature } from "./livekit-webhook-utils.js";
 import { z } from "zod";
 import { config } from "./config.js";
 import { prisma } from "./db.js";
@@ -123,7 +123,7 @@ export async function registerLiveKitWebhookRoutes(app: FastifyInstance) {
           select: { joinedAt: true, micSince: true, micTrackSid: true, micLastEventAt: true }
         });
         if (!current || eventAt < current.joinedAt ||
-            (current.micLastEventAt && eventAt <= current.micLastEventAt)) {
+            isStaleLiveKitEvent(eventAt, current.micLastEventAt)) {
           await tx.liveKitWebhookReceipt.update({ where: { payloadHash }, data: { processedAt: new Date() } });
           return { applied: false, reason: "STALE_OR_LEFT" };
         }
