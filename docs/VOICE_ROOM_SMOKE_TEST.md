@@ -72,3 +72,9 @@ Do not call the voice-room flow beta-ready until all 20 cases pass on staging, b
 - [ ] Unban revokes the latest active ban; subsequent join is allowed.
 - [ ] Moderation history is visible only to host/moderators and does not expose participant account IDs.
 - [ ] Moderation action reasons are capped at 240 characters and list pagination is capped at 100.
+
+- [ ] Only the room owner can grant or revoke moderator authority.
+- [ ] A moderator cannot promote another moderator or change their own role.
+- [ ] Revoking moderator authority preserves an existing microphone seat and restores SPEAKER role.
+- [ ] Revoking moderator authority without a seat restores LISTENER role.
+- [ ] Participant roster displays persisted mute state without exposing account IDs.
