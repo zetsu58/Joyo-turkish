@@ -1,6 +1,6 @@
-import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import type { FastifyInstance } from "fastify";
-import { jwtVerify } from "jose";
+import { verifyLiveKitWebhookSignature } from "./livekit-webhook-utils.js";
 import { z } from "zod";
 import { config } from "./config.js";
 import { prisma } from "./db.js";\nimport { splitMicSessionByUtcWeek } from "./publisher-quota.js";
@@ -80,19 +80,9 @@ export async function registerLiveKitWebhookRoutes(app: FastifyInstance) {
     }
 
     try {
-      const token = authorization.slice(7);
-      const verified = await jwtVerify(token, new TextEncoder().encode(config.LIVEKIT_API_SECRET), {
-        issuer: config.LIVEKIT_API_KEY,
-        algorithms: ["HS256"]
-      });
-      const digest = createHash("sha256").update(raw).digest("hex");
-      const signedDigest = verified.payload.sha256;
-      if (typeof signedDigest !== "string") throw new Error("MISSING_BODY_DIGEST");
-      const expected = Buffer.from(digest, "hex");
-      const supplied = Buffer.from(signedDigest, "hex");
-      if (expected.length !== supplied.length || !timingSafeEqual(expected, supplied)) {
-        throw new Error("WEBHOOK_BODY_DIGEST_MISMATCH");
-      }
+      await verifyLiveKitWebhookSignature(
+        authorization.slice(7), raw, config.LIVEKIT_API_KEY, config.LIVEKIT_API_SECRET
+      );
     } catch {
       return reply.code(401).send({ error: "INVALID_WEBHOOK_SIGNATURE" });
     }
