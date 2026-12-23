@@ -290,3 +290,14 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 - Voice room anonymity enforcement: the room roster now returns `Gizli Kişi` when either `hiddenRoomIdentity` or the account-wide `anonymousEverywhere` preference is enabled. Initial room join tokens and token refreshes also use a room-scoped opaque LiveKit identity and the generic display name for either setting. The room roster continues to omit raw account IDs and returns room-scoped participant keys.
 - Remaining privacy work: the codebase currently has no dedicated public-profile/leaderboard API or room-entry announcement pipeline to enforce `hideAge`, `anonymousLeaderboard`, `invisibleRoomEntry`, `hideCharmLevel`, `hidePublisherBadge`, `hideWinnerNotifications`, `hideProfileViewHistory` and `disableGreeting` end-to-end. These must be wired when those surfaces/events are implemented. Message cloud-sync semantics also need a product decision because the existing direct-message API is server-persisted chat, not merely optional device backup.
 - Validation note for this change: GitHub source was updated and re-fetched, but no TypeScript build, Prisma validation, API tests, LiveKit integration test or Android build/device test was run.
+
+
+## Privacy-aware public profile API (2026-12-23)
+
+- Added authenticated `GET /api/v1/profiles/:userId` with a limited public DTO that omits account UUID, email and birth date.
+- The route applies `anonymousEverywhere` to the display name, `hideAge` to the age projection, `protectProfile` to deny non-owner access, and returns visibility booleans for charm and publisher badge.
+- Profile reads are rate-limited to 60/minute. Public profile and privacy preference responses use private no-store caching headers; preference responses also vary on Authorization.
+- Added Android Retrofit DTO and GET contract. The Android public-profile UI is not wired yet.
+- `protectProfile` currently denies all non-owner viewers; friend exceptions are not implemented. Charm level and publisher badge values are not returned by this endpoint, only their visibility flags.
+- Added `docs/PRIVACY_API_TEST_MATRIX.md` with 34 API and cross-surface test cases. The matrix is authored, not executed.
+- No backend build, Prisma validation, Android build, integration test or production deployment was performed for this change.
