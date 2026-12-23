@@ -435,3 +435,16 @@ Execution status: cases 253–259 are release-gate specifications only; they hav
 266. Delivery TTL is 45 seconds and priority is HIGH; no shared collapse key is set, so simultaneous invitations are not silently coalesced.
 
 Execution status: cases 260–266 are authored release checks; not executed on a device.
+
+## Android FCM notification permission regression cases
+
+267. Android 13+ with notification permission not granted shows an explicit optional notification-permission action on the onboarding permissions screen.
+268. Requesting POST_NOTIFICATIONS does not replace, delay or implicitly grant RECORD_AUDIO.
+269. Denying POST_NOTIFICATIONS does not block onboarding or prevent the user from continuing.
+270. Granting POST_NOTIFICATIONS updates the visible permission status immediately.
+271. Android 12 and lower treat notification permission as granted by platform policy and do not launch the Android 13 permission prompt.
+272. Returning from Android settings and reopening the permissions screen reflects the current OS notification-permission state.
+273. Notification-permission denial keeps authenticated in-app incoming-call polling available; it only disables OS notifications.
+274. Notification permission is never requested before the user sees the explanation and taps the explicit optional action.
+
+Execution status: cases 267–274 are test specifications only; they have not been executed on emulator or physical devices.
