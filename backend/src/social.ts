@@ -261,7 +261,7 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     });
     return { friends: rows.map(row => {
       const peer = row.requesterId === userId ? row.recipient : row.requester;
-      return { userId: peer.id, username: peer.profile?.anonymousEverywhere ? "Gizli Kişi" : (peer.profile?.username ?? null), status: row.status };
+      return { actorRef: createSocialActorRef(peer.id, userId), username: peer.profile?.anonymousEverywhere ? "Gizli Kişi" : (peer.profile?.username ?? null), status: row.status };
     }) };
   });
 
@@ -297,7 +297,7 @@ export async function registerSocialRoutes(app: FastifyInstance) {
       orderBy: { createdAt: "desc" }, take: 100
     });
     return { requests: requests.map(row => ({
-      userId: row.requesterId, username: row.requester.profile?.anonymousEverywhere ? "Gizli Kişi" : (row.requester.profile?.username ?? null),
+      actorRef: createSocialActorRef(row.requesterId, userId), username: row.requester.profile?.anonymousEverywhere ? "Gizli Kişi" : (row.requester.profile?.username ?? null),
       createdAt: row.createdAt.toISOString()
     })) };
   });
@@ -366,6 +366,94 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     if (!target) return reply.code(404).send({ error: "USER_NOT_FOUND" });
     await prisma.report.create({
       data: { reporterId: userId, targetUserId: target.id, reason: b.data.reason, details: cleanText(b.data.details).slice(0, 500) }
+    });
+    return { accepted: true };
+  });
+
+
+  // Actor-reference actions: target UUIDs are resolved only inside the API.
+  app.post("/api/v1/social/actors/:actorRef/friend-request", { config: { rateLimit: { max: 20, timeWindow: "1 hour" } } }, async (req, reply) => {
+    const viewerId = await requireVerifiedUser(req, reply); if (!viewerId) return;
+    const p = z.object({ actorRef: z.string().min(20).max(2048) }).safeParse(req.params);
+    if (!p.success) return reply.code(400).send({ error: "INVALID_ACTOR_REF" });
+    const peerId = readSocialActorRef(p.data.actorRef, viewerId);
+    if (!peerId || peerId === viewerId) return reply.code(404).send({ error: "ACTOR_NOT_FOUND" });
+    if (await hasBlockBetween(viewerId, peerId)) return reply.code(403).send({ error: "USER_BLOCKED" });
+    const peer = await prisma.user.findUnique({ where: { id: peerId }, select: { id: true, status: true } });
+    if (!peer || peer.status !== "ACTIVE") return reply.code(404).send({ error: "USER_NOT_FOUND" });
+    const existing = await prisma.friendship.findUnique({ where: { requesterId_recipientId: { requesterId: viewerId, recipientId: peerId } } });
+    if (existing?.status === "ACCEPTED") return { accepted: true };
+    if (existing?.status === "PENDING") return { sent: true };
+    const reverse = await prisma.friendship.findUnique({ where: { requesterId_recipientId: { requesterId: peerId, recipientId: viewerId } } });
+    if (reverse?.status === "PENDING") {
+      await prisma.friendship.update({ where: { id: reverse.id }, data: { status: "ACCEPTED" } });
+      return { accepted: true };
+    }
+    if (reverse?.status === "ACCEPTED") return { accepted: true };
+    await prisma.friendship.create({ data: { requesterId: viewerId, recipientId: peerId } });
+    return { sent: true };
+  });
+
+  app.post("/api/v1/social/actors/:actorRef/friend-accept", { config: { rateLimit: { max: 20, timeWindow: "1 hour" } } }, async (req, reply) => {
+    const viewerId = await requireVerifiedUser(req, reply); if (!viewerId) return;
+    const p = z.object({ actorRef: z.string().min(20).max(2048) }).safeParse(req.params);
+    if (!p.success) return reply.code(400).send({ error: "INVALID_ACTOR_REF" });
+    const peerId = readSocialActorRef(p.data.actorRef, viewerId);
+    if (!peerId || peerId === viewerId) return reply.code(404).send({ error: "ACTOR_NOT_FOUND" });
+    if (await hasBlockBetween(viewerId, peerId)) return reply.code(403).send({ error: "USER_BLOCKED" });
+    const result = await prisma.friendship.updateMany({
+      where: { requesterId: peerId, recipientId: viewerId, status: "PENDING" },
+      data: { status: "ACCEPTED" }
+    });
+    if (!result.count) return reply.code(404).send({ error: "REQUEST_NOT_FOUND" });
+    return { accepted: true };
+  });
+
+  app.post("/api/v1/social/actors/:actorRef/block", { config: { rateLimit: { max: 30, timeWindow: "1 hour" } } }, async (req, reply) => {
+    const viewerId = await requireVerifiedUser(req, reply); if (!viewerId) return;
+    const p = z.object({ actorRef: z.string().min(20).max(2048) }).safeParse(req.params);
+    if (!p.success) return reply.code(400).send({ error: "INVALID_ACTOR_REF" });
+    const peerId = readSocialActorRef(p.data.actorRef, viewerId);
+    if (!peerId || peerId === viewerId) return reply.code(404).send({ error: "ACTOR_NOT_FOUND" });
+    const peer = await prisma.user.findUnique({ where: { id: peerId }, select: { id: true, status: true } });
+    if (!peer || peer.status !== "ACTIVE") return reply.code(404).send({ error: "USER_NOT_FOUND" });
+    await prisma.$transaction([
+      prisma.userBlock.upsert({
+        where: { blockerId_blockedId: { blockerId: viewerId, blockedId: peerId } },
+        create: { blockerId: viewerId, blockedId: peerId }, update: {}
+      }),
+      prisma.friendship.deleteMany({ where: { OR: [
+        { requesterId: viewerId, recipientId: peerId },
+        { requesterId: peerId, recipientId: viewerId }
+      ] } })
+    ]);
+    return { blocked: true };
+  });
+
+  app.delete("/api/v1/social/actors/:actorRef/block", async (req, reply) => {
+    const viewerId = await requireVerifiedUser(req, reply); if (!viewerId) return;
+    const p = z.object({ actorRef: z.string().min(20).max(2048) }).safeParse(req.params);
+    if (!p.success) return reply.code(400).send({ error: "INVALID_ACTOR_REF" });
+    const peerId = readSocialActorRef(p.data.actorRef, viewerId);
+    if (!peerId || peerId === viewerId) return reply.code(404).send({ error: "ACTOR_NOT_FOUND" });
+    await prisma.userBlock.deleteMany({ where: { blockerId: viewerId, blockedId: peerId } });
+    return { blocked: false };
+  });
+
+  app.post("/api/v1/social/actors/:actorRef/report", { config: { rateLimit: { max: 10, timeWindow: "1 hour" } } }, async (req, reply) => {
+    const viewerId = await requireVerifiedUser(req, reply); if (!viewerId) return;
+    const p = z.object({ actorRef: z.string().min(20).max(2048) }).safeParse(req.params);
+    const b = z.object({
+      reason: z.enum(["HARASSMENT", "INAPPROPRIATE_CONTENT", "SPAM", "UNDERAGE_SUSPICION", "OTHER"]),
+      details: z.string().max(500).default("")
+    }).safeParse(req.body);
+    if (!p.success || !b.success) return reply.code(400).send({ error: "INVALID_INPUT" });
+    const peerId = readSocialActorRef(p.data.actorRef, viewerId);
+    if (!peerId || peerId === viewerId) return reply.code(404).send({ error: "ACTOR_NOT_FOUND" });
+    const peer = await prisma.user.findUnique({ where: { id: peerId }, select: { id: true, status: true } });
+    if (!peer) return reply.code(404).send({ error: "USER_NOT_FOUND" });
+    await prisma.report.create({
+      data: { reporterId: viewerId, targetUserId: peerId, reason: b.data.reason, details: cleanText(b.data.details).slice(0, 500) }
     });
     return { accepted: true };
   });
