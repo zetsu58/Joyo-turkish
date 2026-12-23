@@ -92,3 +92,6 @@ Do not call the voice-room flow beta-ready until all 20 cases pass on staging, b
 - [ ] Active ban history hides revoked and expired bans; unban submits the opaque action ID.
 - [ ] Moderation history is cleared when leaving the room and reloaded when opening the moderation panel.
 - [ ] Backend-unavailable and permission errors are shown without applying local-only moderation changes.
+
+- [ ] Android minSdk 24 devices parse ban expiry timestamps without java.time runtime dependencies.
+- [ ] Run `./gradlew :app:testDebugUnitTest` and `./gradlew :app:assembleDebug` before release.
