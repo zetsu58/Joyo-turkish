@@ -73,3 +73,14 @@ Endpoint: `GET /api/v1/profiles/:userId`
 32. UI displays `Gizli Kişi` as supplied by the server and does not substitute a locally cached username.
 33. The profile screen does not show the target account UUID or email.
 34. Avatar media is resolved only through the authenticated media URL flow; raw object keys are never exposed.
+
+
+## Authenticated social response cache isolation
+
+35. `/api/v1/blocks` sends `Cache-Control: private, no-store, max-age=0`.
+36. `/api/v1/moments` sends `Cache-Control: private, no-store, max-age=0`.
+37. `/api/v1/messages/:peerId` sends `Cache-Control: private, no-store, max-age=0`.
+38. `/api/v1/friends` and `/api/v1/friends/requests` send `Cache-Control: private, no-store, max-age=0`.
+39. `/api/v1/moments/:postId/comments` sends `Cache-Control: private, no-store, max-age=0`.
+40. All authenticated social responses include `Vary: Authorization`, `Pragma: no-cache` and `Expires: 0`, including auth failures.
+41. A response fetched under one account's token must not be reused for another account by browser, proxy or CDN cache.
