@@ -241,8 +241,10 @@ fun KarsimaApp(
                     }
 
                     // Sesli görüşme veya oda sırasında ekran kaydı / görüntüsü koruması (FLAG_SECURE)
-                    val shouldSecureScreen = (joyoState.stage == MatchFlowStage.IN_CALL ||
-                        joyoState.activeVoiceRoomId != null) &&
+                    // Keep production call/room capture protection, but allow QA screenshots in debug builds.
+                    val shouldSecureScreen = !BuildConfig.DEBUG &&
+                        (joyoState.stage == MatchFlowStage.IN_CALL ||
+                            joyoState.activeVoiceRoomId != null) &&
                         settings.blockScreenshotsInCall
                     DisposableEffect(shouldSecureScreen) {
                         val activity = context as? Activity
