@@ -452,10 +452,16 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     if (!peerId || peerId === viewerId) return reply.code(404).send({ error: "ACTOR_NOT_FOUND" });
     const peer = await prisma.user.findUnique({ where: { id: peerId }, select: { id: true, status: true } });
     if (!peer) return reply.code(404).send({ error: "USER_NOT_FOUND" });
-    await prisma.report.create({
-      data: { reporterId: viewerId, targetUserId: peerId, reason: b.data.reason, details: cleanText(b.data.details).slice(0, 500) }
-    });
-    return { accepted: true };
+    await prisma.$transaction([
+      prisma.report.create({
+        data: { reporterId: viewerId, targetUserId: peerId, reason: b.data.reason, details: cleanText(b.data.details).slice(0, 500) }
+      }),
+      prisma.userBlock.upsert({
+        where: { blockerId_blockedId: { blockerId: viewerId, blockedId: peerId } },
+        create: { blockerId: viewerId, blockedId: peerId }, update: {}
+      })
+    ]);
+    return { accepted: true, blocked: true };
   });
 
   // Opaque social actor routes. References are encrypted, viewer-bound and expire after 12 hours.
