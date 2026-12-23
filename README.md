@@ -71,3 +71,8 @@ The Android client test matrix, accessibility checks, supported-device coverage,
 - Opening the tab refreshes the current UTC-week quota snapshot and claim history. The UI displays eligible publisher status, weekly diamonds, microphone minutes, per-plan progress, claimed state and reward history.
 - Claim actions call the server-owned claim endpoint only; the Android client never submits microphone time or calculates reward eligibility as an authority.
 - Android DTO, Retrofit, repository and ViewModel wiring is committed. The new Moshi DTO unit tests are authored but not executed; run Gradle unit and Compose tests before release.
+
+
+## Android room moderation controls
+
+The active voice-room participant sheet now consumes the server roster's persisted mute state and offers remote mute/unmute, kick, 24-hour ban, permanent ban, owner-only moderator grant/revoke, moderation history refresh and ban revocation. Kick and ban require a confirmation dialog. Android sends only the room-scoped opaque `participantKey`; it does not send a hidden participant's account UUID to moderation endpoints. The Android DTO parsing tests are added but have not been run.
