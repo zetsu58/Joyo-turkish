@@ -868,7 +868,7 @@ interface KarsimaApiService {
     @GET("api/v1/agency/coin-bank/movements")
     suspend fun fetchAgencyCoinBankMovements(@Query("agencyId") agencyId: String, @Query("limit") limit: Int = 30): Response<CoinBankMovementsResponseDto>
 
-    // --- Ajans Seviye Politikası & Haftalık Bonus ---
+    // --- Yayıncı haftalık kota ve ödül ---\n    @GET("api/v1/publisher/quota")\n    suspend fun fetchPublisherQuota(): Response<PublisherQuotaSnapshotDto>\n\n    @POST("api/v1/publisher/quota/{planId}/claim")\n    suspend fun claimPublisherQuota(@Path("planId") planId: String): Response<PublisherQuotaClaimResponseDto>\n\n    @GET("api/v1/publisher/quota/history")\n    suspend fun fetchPublisherQuotaHistory(@Query("page") page: Int = 1, @Query("pageSize") pageSize: Int = 20): Response<PublisherQuotaHistoryResponseDto>\n\n    // --- Ajans Seviye Politikası & Haftalık Bonus ---
     @GET("api/v1/agencies/tier-policy")
     suspend fun fetchAgencyTierPolicy(): Response<List<AgencyTierPolicyDto>>
 
