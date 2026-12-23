@@ -60,3 +60,15 @@ Do not call the voice-room flow beta-ready until all 20 cases pass on staging, b
 - [ ] Moderator promotion compensation clears only the seat index and retains MODERATOR.
 - [ ] Moderator demotion clears only the seat index and retains MODERATOR.
 - [ ] Moderator demotion compensation restores the previous seat index and retains MODERATOR.
+
+## Room moderation API
+- [ ] Only room host or assigned moderator can mute, kick or ban.
+- [ ] Moderators cannot mute/kick/ban host or another moderator.
+- [ ] Muting a seated speaker revokes LiveKit publish permission immediately; unmuting restores it only if a seat remains assigned.
+- [ ] LiveKit permission-sync failure restores the previous persisted mute state.
+- [ ] Kicked participant is removed from LiveKit and room membership; microphone time is flushed first.
+- [ ] Banned participant is removed and cannot rejoin until ban expires or host/moderator revokes it.
+- [ ] Permanent and timed bans report correct expiry; expired bans do not block joining.
+- [ ] Unban revokes the latest active ban; subsequent join is allowed.
+- [ ] Moderation history is visible only to host/moderators and does not expose participant account IDs.
+- [ ] Moderation action reasons are capped at 240 characters and list pagination is capped at 100.
