@@ -5,7 +5,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "./db.js";
 import { getRoomGiftDefinition, isValidGiftIdempotencyKey, roomGiftRequestSchema, roomIdSchema } from "./room-gifts.js";
 import { isValidCanonicalUuid, isValidPayoutReference, isValidTurkishIban, isValidWalletIdempotencyKey, isValidWithdrawalAmount, normalizeTurkishIban } from "./wallet-validation.js";
-import { decodeCanonicalPubSubData, getCoinProduct, getVipProduct, isValidPlayOrderId, isValidPlayPackageName, isValidPlayPurchaseToken, isValidPubSubMessageId, parseBoundedAdminLimit } from "./play-billing-validation.js";
+import { decodeCanonicalPubSubData, getCoinProduct, getVipProduct, isValidPlayOrderId, isValidPlayPackageName, isValidPlayPurchaseToken, isValidPubSubMessageId, parseAllowedStatus, parseBoundedAdminLimit } from "./play-billing-validation.js";
 
 type AuthUser = (req: FastifyRequest, reply: FastifyReply, allowUnverified?: boolean) => Promise<string | null>;
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -435,6 +435,9 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
     const productId = typeof subNotice?.subscriptionId === "string" ? subNotice.subscriptionId : "";
     const notificationType = subNotice?.notificationType != null ? String(subNotice.notificationType) :
       voidedNotice ? "VOIDED_PURCHASE" : "OTHER";
+    if (purchaseToken && !isValidPlayPurchaseToken(purchaseToken)) {
+      return reply.code(400).send({ error: "INVALID_RTDN_PURCHASE_TOKEN" });
+    }
     const purchaseTokenHash = purchaseToken ? sha256(purchaseToken) : null;
     let event: any;
     try {
@@ -522,9 +525,10 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
   app.get("/api/v1/admin/billing/play/voided-purchases", async (req, reply) => {
     const adminId = await requireReconciliationAdmin(req, reply); if (!adminId) return;
     const query = req.query as { status?: string; limit?: string };
-    const allowedStatuses = ["PENDING", "REVIEW_REQUIRED", "REVERSED", "IGNORED"];
-    const status = query.status && allowedStatuses.includes(query.status) ? query.status : "PENDING";
+    const allowedStatuses = ["PENDING", "REVIEW_REQUIRED", "REVERSED", "IGNORED"] as const;
+    const status = parseAllowedStatus(query.status, allowedStatuses, "PENDING");
     const limit = parseBoundedAdminLimit(query.limit);
+    if (status === null) return reply.code(400).send({ error: "INVALID_STATUS" });
     if (limit === null) return reply.code(400).send({ error: "INVALID_LIMIT" });
     const rows = await prisma.playVoidedPurchase.findMany({
       where: { status }, orderBy: { createdAt: "asc" }, take: limit
@@ -633,9 +637,11 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
   app.get("/api/v1/admin/wallet/withdrawals", async (req, reply) => {
     const adminId = await requireReconciliationAdmin(req, reply); if (!adminId) return;
     const query = req.query as { status?: string; limit?: string };
-    const allowed = ["PENDING", "APPROVED", "REJECTED", "PAID"];
-    const status = query.status && allowed.includes(query.status) ? query.status : "PENDING";
-    const limit = Math.min(100, Math.max(1, Number(query.limit ?? 50) || 50));
+    const allowed = ["PENDING", "APPROVED", "REJECTED", "PAID"] as const;
+    const status = parseAllowedStatus(query.status, allowed, "PENDING");
+    const limit = parseBoundedAdminLimit(query.limit);
+    if (status === null) return reply.code(400).send({ error: "INVALID_STATUS" });
+    if (limit === null) return reply.code(400).send({ error: "INVALID_LIMIT" });
     const rows = await prisma.withdrawalRequest.findMany({
       where: { status }, orderBy: { createdAt: "asc" }, take: limit
     });
