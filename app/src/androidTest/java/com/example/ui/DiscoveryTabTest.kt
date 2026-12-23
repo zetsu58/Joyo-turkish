@@ -3,6 +3,7 @@ package com.example.ui
 import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import com.example.data.remote.DiscoveryMatchDto
 import com.example.data.remote.DiscoveryUserDto
@@ -38,8 +39,35 @@ class DiscoveryTabTest {
         }
 
         composeRule.onNodeWithText("Deniz").assertExists()
-        composeRule.onNodeWithText("Beğen").performClick()
+        composeRule.onNodeWithTag("discovery_like").performClick()
         assertEquals("v1.sample-reference-123456", likedRef)
+    }
+
+
+    @Test
+    fun emptyAndErrorStatesExposeRecoveryAction() {
+        var refreshCount = 0
+        composeRule.setContent {
+            KarsimaTheme {
+                DiscoveryTab(
+                    users = emptyList(),
+                    matches = emptyList(),
+                    isLoading = false,
+                    error = "Keşfet bağlantısı kurulamadı.",
+                    matchedActorRef = null,
+                    matchedName = null,
+                    onRefresh = { refreshCount++ },
+                    onLike = {},
+                    onPass = {},
+                    onDismissMatch = {},
+                    onOpenChat = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Keşfet bağlantısı kurulamadı.").assertExists()
+        composeRule.onNodeWithText("Tekrar dene").performClick()
+        assertEquals(1, refreshCount)
     }
 
     @Test
