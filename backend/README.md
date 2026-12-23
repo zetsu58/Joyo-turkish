@@ -277,6 +277,7 @@ Discovery UI follow-up: the profile card now exposes a confirmation step for blo
 
 - `GET /api/v1/publisher/quota` returns the current UTC Monday–Monday period, active publisher status, eligible settled room-gift diamonds, recorded microphone seconds, configured plans and claim state.
 - `POST /api/v1/publisher/quota/:planId/claim` atomically rechecks publisher membership and both thresholds, credits the diamond wallet, writes a wallet ledger entry and creates the unique weekly claim in one serializable transaction.
+- Admin plan management: `GET /api/v1/admin/publisher/quota-plans`, `POST /api/v1/admin/publisher/quota-plans`, and `PATCH /api/v1/admin/publisher/quota-plans/:planId`. These routes use the existing `WALLET_RECONCILIATION_ADMIN_USER_IDS` server-side UUID allowlist; client-supplied role flags are ignored.
 - The initial `Başlangıç` plan is 500 eligible diamonds + 120 microphone minutes for a 50-diamond reward.
 - `PublisherMicTime` is server-owned data. Client-supplied durations are never accepted. **LiveKit track-published/track-unpublished webhook accounting is not yet connected**, so microphone time remains zero until that trusted event pipeline is implemented; quota claims requiring microphone time will correctly fail.
 - The additive Prisma migration is committed but has NOT been applied. Run Prisma validation/client generation and test against a disposable PostgreSQL database before deployment. Do not use `db push` as a substitute.
