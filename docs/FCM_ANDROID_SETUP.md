@@ -61,3 +61,10 @@ The backend sends a data-only FCM message with high Android priority and a 45-se
 - A newly registered token replaces the previous token for the same authenticated user/device in a transaction, avoiding duplicate sends to a device after token rotation.
 - Logout revokes the matching refresh session and deletes that user's push tokens for the same device in one transaction. Other devices remain registered.
 - Database rollback, concurrent refresh and two-device isolation still require integration tests.
+
+## Backend sender limits and secret validation
+
+- FCM fan-out is processed in batches of at most ten concurrent device requests. This bounds per-invitation provider pressure without silently truncating the device list.
+- When enabling FCM, configure all three backend secrets together: Firebase project ID, service-account JSON and a base64-encoded 32-byte token-encryption key.
+- The service-account JSON project ID must match the configured Firebase project. Credentials remain server-side only.
+- Backend container startup does not run Prisma schema synchronization. Apply reviewed database migrations as an explicit release step.
