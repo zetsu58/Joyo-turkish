@@ -35,7 +35,7 @@ Bu belge, mevcut Android ve backend entegrasyonunu Google Console ayarlarıyla b
 13. Hizmet hesabını Play Console > Kullanıcılar ve izinler bölümünden davet edin; satın alma doğrulama için gerekli finansal veri/sipariş görüntüleme ve sipariş/abonelik yönetme izinlerini verin. JSON anahtarını yalnızca backend secret manager'a koyun.
 14. Backend secrets içine `GOOGLE_PLAY_PACKAGE_NAME=com.aistudio.karsima.mxtqzp` ve `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` değerlerini girin. JSON dosyasını GitHub'a veya Android APK'ya koymayın.
 15. Uygulamayı Internal testing kanalına yükleyin; lisans test kullanıcılarını ekleyip Play Store opt-in bağlantısından kurun. Sideload edilen sıradan debug APK ile gerçek Play ödeme akışını varsaymayın.
-16. Lisans testinde başarılı jeton alımını, abonelik alımını, iptal edilen ödeme akışını, bekleyen ödemeyi, uygulama yeniden açıldığında bekleyen satın alımın yeniden sorgulanmasını, aynı fişin ikinci kez kredi vermemesini ve başka JOYO hesabına ait fişin reddedilmesini deneyin.
+16. Lisans testinde başarılı jeton alımını, abonelik alımını, iptal edilen ödeme akışını, bekleyen ödemeyi, uygulama yeniden açıldığında bekleyen satın alımın yeniden sorgulanmasını, aynı fişin ikinci kez kredi vermemesini, geçici tüketim/onay hatasından sonra aynı fişin yeniden denenmesini ve başka JOYO hesabına ait fişin reddedilmesini deneyin.
 
 ### Abonelik olayları ve denetim — 17–20
 
