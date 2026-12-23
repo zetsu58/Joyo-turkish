@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.data.remote.DiscoveryMatchDto
 import com.example.data.remote.DiscoveryUserDto
@@ -63,7 +64,7 @@ fun DiscoveryTab(
                 Text("Yeni insanlarla tanış", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Text("Karşılıklı beğeniyle eşleş.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            IconButton(onClick = onRefresh, enabled = !isLoading) {
+            IconButton(onClick = onRefresh, enabled = !isLoading, modifier = Modifier.testTag("discovery_refresh")) {
                 Icon(Icons.Outlined.Refresh, contentDescription = "Keşfeti yenile")
             }
         }
@@ -99,7 +100,7 @@ fun DiscoveryTab(
             }
             current != null -> {
                 Card(
-                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    modifier = Modifier.fillMaxWidth().weight(1f).testTag("discovery_profile_card"),
                     shape = RoundedCornerShape(28.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                 ) {
@@ -135,11 +136,11 @@ fun DiscoveryTab(
                             horizontalArrangement = Arrangement.spacedBy(16.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            OutlinedButton(onClick = { onPass(current.actorRef) }, modifier = Modifier.weight(1f)) {
+                            OutlinedButton(onClick = { onPass(current.actorRef) }, modifier = Modifier.weight(1f).testTag("discovery_pass")) {
                                 Icon(Icons.Outlined.Close, contentDescription = null)
                                 Text("  Geç")
                             }
-                            Button(onClick = { onLike(current.actorRef) }, modifier = Modifier.weight(1f)) {
+                            Button(onClick = { onLike(current.actorRef) }, modifier = Modifier.weight(1f).testTag("discovery_like")) {
                                 Icon(Icons.Outlined.Favorite, contentDescription = null)
                                 Text("  Beğen")
                             }
