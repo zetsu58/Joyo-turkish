@@ -454,3 +454,18 @@ Execution status: cases 267–274 are test specifications only; they have not be
 276. Token-refresh registration is bounded to eight seconds; failure does not crash the messaging service and authenticated startup sync retries on the next app launch.
 
 Execution status: cases 275–276 are test specifications only; no FCM emulator or physical-device test has been run.
+
+
+## FCM provider error and multi-device delivery hardening
+
+277. A device token is deleted only when FCM returns a structured NOT_FOUND response containing the FcmError detail `UNREGISTERED`.
+278. Generic 404 responses (for example project/resource configuration errors) do not delete device tokens.
+279. HTTP 429 and 5xx provider errors do not delete tokens and are surfaced as best-effort delivery failures.
+280. Malformed provider error bodies never trigger stale-token deletion.
+281. A successful FCM response is never interpreted as an unregistered-token result.
+282. FCM request bodies use an eight-second abort timeout so a stalled provider request cannot hang indefinitely.
+283. One device's failed delivery does not prevent send attempts to other registered devices.
+284. Aggregate send failure is reported after all device sends settle; invitation creation remains successful because push dispatch is best-effort.
+285. Provider response bodies are not copied into thrown errors or application logs.
+
+Execution status: cases 277–285 are test specifications; no provider integration or unit test has been executed.
