@@ -323,24 +323,50 @@ class JoyoViewModel(
                             }
                         }
                         Purchase.PurchaseState.PURCHASED -> {
-                            purchase.products.forEach { productId ->
-                                val outcome = repository.verifyCompletedPlayPurchase(
-                                    userId = currentUserId,
-                                    productId = productId,
-                                    purchaseToken = purchase.purchaseToken,
-                                    orderId = purchase.orderId
-                                )
-                                val (message, isError) = when (outcome) {
-                                    is PlayPurchaseOutcome.VerifiedAndApplied ->
-                                        "Satın alma doğrulandı; cüzdan güncellendi." to false
-                                    is PlayPurchaseOutcome.PendingVerification ->
-                                        outcome.messageTr to true
-                                    is PlayPurchaseOutcome.BlockedOrUnavailable ->
-                                        outcome.reasonTr to true
-                                    is PlayPurchaseOutcome.DuplicateIgnored ->
-                                        outcome.reasonTr to true
+                            val productIds = purchase.products.distinct()
+                            if (productIds.size != 1) {
+                                _uiState.update {
+                                    it.copy(
+                                        bannerMessage = "Satın alma birden fazla ürün içeriyor. Güvenli doğrulama için destek kaydı gerekli.",
+                                        bannerIsError = true
+                                    )
                                 }
+                            } else {
+                                val productId = productIds.single()
+                                val verification = runCatching {
+                                    repository.verifyCompletedPlayPurchase(
+                                        userId = currentUserId,
+                                        productId = productId,
+                                        purchaseToken = purchase.purchaseToken,
+                                        orderId = purchase.orderId
+                                    )
+                                }
+                                val (message, isError) = verification.fold(
+                                    onSuccess = { outcome ->
+                                        when (outcome) {
+                                            is PlayPurchaseOutcome.VerifiedAndApplied ->
+                                                "Satın alma doğrulandı; cüzdan güncellendi." to false
+                                            is PlayPurchaseOutcome.PendingVerification ->
+                                                outcome.messageTr to true
+                                            is PlayPurchaseOutcome.BlockedOrUnavailable ->
+                                                outcome.reasonTr to true
+                                            is PlayPurchaseOutcome.DuplicateIgnored ->
+                                                outcome.reasonTr to true
+                                        }
+                                    },
+                                    onFailure = { error ->
+                                        (error.message ?: "Satın alma doğrulaması tamamlanamadı; aynı fiş yeniden denenebilir.") to true
+                                    }
+                                )
                                 _uiState.update { it.copy(bannerMessage = message, bannerIsError = isError) }
+                            }
+                        }
+                        else -> {
+                            _uiState.update {
+                                it.copy(
+                                    bannerMessage = "Google Play satın alma durumu henüz doğrulanamadı. Bakiye eklenmedi.",
+                                    bannerIsError = true
+                                )
                             }
                         }
                     }
