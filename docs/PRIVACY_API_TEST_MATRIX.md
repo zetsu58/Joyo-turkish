@@ -24,6 +24,13 @@ Endpoint: `GET /api/v1/profiles/:userId`
 16. `hidePublisherBadge=true` returns `publisherBadgeVisible=false`.
 17. Repeated profile reads are rate-limited after 60 requests/minute.
 18. Response includes `Cache-Control: private, no-store`.
+19. Success and error responses include `Vary: Authorization`, `Pragma: no-cache` and `Expires: 0`.
+20. Protected-profile denial responses also carry the no-store headers.
+21. Under-18 or invalid legacy birth-date data never produces a negative public age.
+22. A public profile payload contains only the documented allowlisted fields.
+23. Public profile response never includes `userId`, email, birth date or raw privacy preference values.
+24. Profile endpoint remains rate-limited when requests are malformed or denied.
+25. Two users with different bearer tokens cannot receive a cached copy of each other's profile response.
 
 ## Privacy settings endpoint
 
