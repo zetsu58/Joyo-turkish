@@ -535,3 +535,15 @@ Execution status: cases 307–317 are authored specifications; no backend build,
 321. A stalled PostgreSQL readiness probe times out and returns degraded readiness rather than hanging indefinitely.
 322. A stalled Redis readiness probe times out and returns degraded readiness rather than hanging indefinitely.
 323. PostgreSQL and Redis probes both start before either is awaited, preventing serial dependency-check latency.
+
+
+## FCM registration/logout race and notification cleanup
+
+324. Push-token registration and logout acquire the same PostgreSQL transaction advisory lock scoped to the account and device.
+325. If registration acquires the lock first, logout subsequently revokes the session and removes the just-registered device token.
+326. If logout acquires the lock first, a later token registration rechecks its exact refresh-session ID and returns SESSION_REVOKED without recreating the token.
+327. Logout for one device does not serialize or delete push tokens for another device or account.
+328. When the authenticated in-app incoming-call prompt is displayed, Android cancels the matching OS notification ID; notification permission denial remains non-fatal.
+329. Notification cancellation for one invite does not cancel another invite with a different notification ID.
+
+Execution status: cases 324–329 are authored specifications only; Prisma concurrency tests, Android compilation and device notification tests have not been run.
