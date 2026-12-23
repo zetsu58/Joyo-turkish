@@ -92,6 +92,8 @@ fun MomentsTab(
     onReportMoment: (String, String, String) -> Unit,
     onRefreshMoments: () -> Unit,
     onOpenChatWithReference: (String) -> Unit,
+    onAddFriendByReference: (String) -> Unit,
+    onBlockActorByReference: (String) -> Unit,
     publicProfile: PublicProfileDto?,
     publicProfileLoading: Boolean,
     onOpenPublicProfile: (String) -> Unit,
@@ -194,6 +196,8 @@ fun MomentsTab(
                         onDelete = { deleteTargetId = post.id },
                         onReport = { reportTargetId = post.id },
                         onOpenChat = { onOpenChatWithReference(post.actorRef ?: post.authorId) },
+                        onAddFriend = { post.actorRef?.let(onAddFriendByReference) },
+                        onBlockActor = { post.actorRef?.let(onBlockActorByReference) },
                         onOpenProfile = { onOpenPublicProfile(post.actorRef ?: post.authorId) },
                         onEnterRoom = { post.activeRoomId?.let(onEnterRoom) }
                     )
@@ -251,6 +255,8 @@ private fun MomentPostCard(
     onDelete: () -> Unit,
     onReport: () -> Unit,
     onOpenChat: () -> Unit,
+    onAddFriend: () -> Unit,
+    onBlockActor: () -> Unit,
     onOpenProfile: () -> Unit,
     onEnterRoom: () -> Unit
 ) {
@@ -329,6 +335,8 @@ private fun MomentPostCard(
                         Spacer(modifier = Modifier.width(6.dp))
                         Text("Sohbet")
                     }
+                    TextButton(onClick = onAddFriend) { Text("Arkadaş ekle") }
+                    TextButton(onClick = onBlockActor) { Text("Engelle") }
                     TextButton(onClick = onReport) { Text("Şikayet") }
                     }
                 }
