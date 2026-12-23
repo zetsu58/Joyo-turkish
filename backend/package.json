@@ -17,6 +17,7 @@
     "test:social-actor-ref": "tsx --test src/social-actor-ref.test.ts",
     "test:push": "tsx --test src/push.test.ts",
     "test:push-device-lock": "tsx --test src/push-device-lock.test.ts",
+    "test:discovery-utils": "tsx --test src/discovery-utils.test.ts",
     "test:fcm-config": "tsx --test src/config.test.ts",
     "test:health": "tsx --test src/health.test.ts"
   },
