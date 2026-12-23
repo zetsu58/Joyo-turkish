@@ -6,6 +6,11 @@ import { prisma } from "./db.js";
 
 const accessKey = new TextEncoder().encode(config.JWT_ACCESS_SECRET);
 async function requireVerifiedUser(req: any, reply: any): Promise<string | null> {
+  // Social endpoints return account-scoped data; prevent shared/proxy caches from crossing sessions.
+  reply.header("Cache-Control", "private, no-store, max-age=0");
+  reply.header("Pragma", "no-cache");
+  reply.header("Expires", "0");
+  reply.header("Vary", "Authorization");
   const header = req.headers.authorization;
   if (typeof header !== "string" || !header.startsWith("Bearer ")) {
     reply.code(401).send({ error: "UNAUTHORIZED" });
