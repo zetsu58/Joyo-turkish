@@ -141,3 +141,8 @@ Room discovery hides rooms containing users blocked by the requester in either d
 - `protectProfile` currently denies every non-owner with HTTP 403; friend exceptions are not implemented. `hideCharmLevel` and `hidePublisherBadge` are exposed as visibility booleans only; the endpoint does not return progression or agency values.
 - Profile reads are rate-limited to 60/minute and responses use `Cache-Control: private, no-store`. Privacy preference GET/PATCH responses also disable caching and vary on Authorization.
 - Android has the Retrofit response contract, but the profile UI is not yet wired to this endpoint. See `docs/PRIVACY_API_TEST_MATRIX.md`; test cases are authored, not executed.
+
+
+### Moments public profile preview
+
+The Moments feed includes a profile-preview action backed by `GET /api/v1/profiles/:userId`. It renders only the server-allowlisted public profile summary, honors protected-profile denials, shows a loading state, and discards stale profile responses. This does not yet resolve the separate raw account-ID exposure in Moment/comment DTOs.
