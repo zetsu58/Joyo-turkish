@@ -207,3 +207,22 @@ Execution status: cases 105–114 are specifications only; no Android build, ins
 125. Backend integration tests must verify that actor-reference unblock does not remove the reverse-direction block edge.
 
 Execution status: cases 115–125 are authored specifications. Android build, instrumentation and backend integration tests have not been run.
+
+
+## Friends and incoming-request actor-reference UI migration
+
+126. The authenticated friends projection returns viewer-bound actorRef plus privacy-safe display name and profile location.
+127. The incoming request projection returns viewer-bound actorRef plus privacy-safe display name and profile location.
+128. Friend DTOs accept optional location fields without requiring a Room migration.
+129. Repository rejects malformed or oversized actorRef values in friend projections.
+130. Friend list repository maps HTTP 401/403/429 into actionable errors.
+131. ViewModel seeds its list from local Room data, then replaces it with server-backed accepted friends and incoming requests after a successful fetch.
+132. The Messages tab refreshes server-backed friend data when opened.
+133. FriendsTab acceptance passes actorRef to the callback and routes to the viewer-bound accept endpoint.
+134. FriendsTab decline passes actorRef to the callback and routes to the viewer-bound decline endpoint.
+135. Friend decline endpoint only updates the authenticated viewer's incoming PENDING edge to DECLINED.
+136. Accepted friend chat opens through actorRef-based profile/message endpoints instead of the legacy UUID chat route.
+137. If the remote friend list fails, the existing local list is retained instead of being cleared.
+138. Compose instrumentation tests cover actorRef propagation for accept and decline actions.
+
+Execution status: cases 126–138 are specifications; backend integration tests, Android build and instrumentation tests have not been run.
