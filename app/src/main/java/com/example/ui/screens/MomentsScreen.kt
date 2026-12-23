@@ -93,6 +93,7 @@ fun MomentsTab(
     onRefreshMoments: () -> Unit,
     onOpenChatWithAuthor: (String) -> Unit,
     publicProfile: PublicProfileDto?,
+    publicProfileLoading: Boolean,
     onOpenPublicProfile: (String) -> Unit,
     onDismissPublicProfile: () -> Unit,
     onEnterRoom: (String) -> Unit,
@@ -201,11 +202,14 @@ fun MomentsTab(
         }
     }
 
-    publicProfile?.let { profile ->
+    if (publicProfileLoading || publicProfile != null) {
         AlertDialog(
             onDismissRequest = onDismissPublicProfile,
             title = { Text("Kullanıcı Profili") },
-            text = { PublicProfileSummaryCard(profile = profile) },
+            text = {
+                if (publicProfileLoading) Text("Profil yükleniyor...")
+                else publicProfile?.let { PublicProfileSummaryCard(profile = it) }
+            },
             confirmButton = {
                 TextButton(onClick = onDismissPublicProfile) { Text("Kapat") }
             }
