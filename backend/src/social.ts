@@ -618,7 +618,8 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     const calleeId = await requireVerifiedUser(req, reply); if (!calleeId) return;
     const now = new Date();
     await prisma.directCallInvite.updateMany({ where: { calleeId, status: "RINGING", expiresAt: { lte: now } }, data: { status: "EXPIRED", respondedAt: now } });
-    const invites = await prisma.directCallInvite.findMany({ where: { calleeId, status: "RINGING", expiresAt: { gt: now } }, orderBy: { createdAt: "desc" }, take: 10, select: { id: true, callerId: true, mode: true, createdAt: true, expiresAt: true } });
+    const blockedPeerIds = await getBlockedPeerIds(calleeId);
+    const invites = await prisma.directCallInvite.findMany({ where: { calleeId, callerId: { notIn: blockedPeerIds }, status: "RINGING", expiresAt: { gt: now } }, orderBy: { createdAt: "desc" }, take: 10, select: { id: true, callerId: true, mode: true, createdAt: true, expiresAt: true } });
     const profiles = await prisma.profile.findMany({ where: { userId: { in: invites.map(x => x.callerId) } }, select: { userId: true, username: true, anonymousEverywhere: true } });
     const byId = new Map(profiles.map(x => [x.userId, x]));
     return { invites: invites.map(x => { const p = byId.get(x.callerId); return { id: x.id, callerRef: createSocialActorRef(x.callerId, calleeId), displayName: p?.anonymousEverywhere ? "Gizli Kişi" : p?.username ?? "JOYO üyesi", mode: x.mode, createdAt: x.createdAt.toISOString(), expiresAt: x.expiresAt.toISOString() }; }) };
@@ -632,18 +633,50 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     const now = new Date();
     const invite = await prisma.directCallInvite.findFirst({ where: { id: p.data.inviteId, calleeId, status: "RINGING", expiresAt: { gt: now } }, select: { id: true, callerId: true } });
     if (!invite) return reply.code(404).send({ error: "CALL_INVITE_NOT_FOUND_OR_EXPIRED" });
-    if (await hasBlockBetween(invite.callerId, calleeId)) { await prisma.directCallInvite.updateMany({ where: { id: invite.id, status: "RINGING" }, data: { status: "CANCELLED", respondedAt: now } }); return reply.code(403).send({ error: "USER_BLOCKED" }); }
     const status = b.data.decision === "ACCEPT" ? "ACCEPTED" : "DECLINED";
-    const changed = await prisma.directCallInvite.updateMany({ where: { id: invite.id, calleeId, status: "RINGING", expiresAt: { gt: now } }, data: { status, respondedAt: now } });
-    if (changed.count !== 1) return reply.code(409).send({ error: "CALL_INVITE_ALREADY_HANDLED" });
+    const transition = await prisma.$transaction(async tx => {
+      const block = await tx.userBlock.findFirst({ where: { OR: [
+        { blockerId: invite.callerId, blockedId: calleeId },
+        { blockerId: calleeId, blockedId: invite.callerId }
+      ] }, select: { id: true } });
+      if (block) {
+        await tx.directCallInvite.updateMany({ where: { id: invite.id, calleeId, status: "RINGING" }, data: { status: "CANCELLED", respondedAt: now } });
+        return "BLOCKED" as const;
+      }
+      if (b.data.decision === "ACCEPT") {
+        const friendship = await tx.friendship.findFirst({ where: { status: "ACCEPTED", OR: [
+          { requesterId: invite.callerId, recipientId: calleeId },
+          { requesterId: calleeId, recipientId: invite.callerId }
+        ] }, select: { id: true } });
+        if (!friendship) return "FRIENDSHIP_REQUIRED" as const;
+      }
+      const changed = await tx.directCallInvite.updateMany({
+        where: { id: invite.id, calleeId, status: "RINGING", expiresAt: { gt: now } },
+        data: { status, respondedAt: now }
+      });
+      return changed.count === 1 ? "UPDATED" as const : "CONFLICT" as const;
+    });
+    if (transition === "BLOCKED") return reply.code(403).send({ error: "USER_BLOCKED" });
+    if (transition === "FRIENDSHIP_REQUIRED") return reply.code(403).send({ error: "ACCEPTED_FRIENDSHIP_REQUIRED" });
+    if (transition !== "UPDATED") return reply.code(409).send({ error: "CALL_INVITE_ALREADY_HANDLED" });
     return { inviteId: invite.id, status, callerRef: createSocialActorRef(invite.callerId, calleeId) };
   });
 
   app.post("/api/v1/social/call-invites/:inviteId/cancel", { config: { rateLimit: { max: 12, timeWindow: "1 minute" } } }, async (req, reply) => {
     const callerId = await requireVerifiedUser(req, reply); if (!callerId) return;
     const p = z.object({ inviteId: z.string().uuid() }).safeParse(req.params); if (!p.success) return reply.code(400).send({ error: "INVALID_INPUT" });
-    const changed = await prisma.directCallInvite.updateMany({ where: { id: p.data.inviteId, callerId, status: "RINGING" }, data: { status: "CANCELLED", respondedAt: new Date() } });
-    if (changed.count !== 1) return reply.code(404).send({ error: "CALL_INVITE_NOT_FOUND" });
+    const now = new Date();
+    const changed = await prisma.directCallInvite.updateMany({
+      where: { id: p.data.inviteId, callerId, status: "RINGING", expiresAt: { gt: now } },
+      data: { status: "CANCELLED", respondedAt: now }
+    });
+    if (changed.count !== 1) {
+      await prisma.directCallInvite.updateMany({
+        where: { id: p.data.inviteId, callerId, status: "RINGING", expiresAt: { lte: now } },
+        data: { status: "EXPIRED", respondedAt: now }
+      });
+      return reply.code(404).send({ error: "CALL_INVITE_NOT_FOUND_OR_EXPIRED" });
+    }
     return { cancelled: true };
   });
 
