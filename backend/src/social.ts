@@ -384,6 +384,10 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     const existing = await prisma.friendship.findUnique({ where: { requesterId_recipientId: { requesterId: viewerId, recipientId: peerId } } });
     if (existing?.status === "ACCEPTED") return { accepted: true };
     if (existing?.status === "PENDING") return { sent: true };
+    if (existing?.status === "DECLINED") {
+      await prisma.friendship.update({ where: { id: existing.id }, data: { status: "PENDING" } });
+      return { sent: true };
+    }
     const reverse = await prisma.friendship.findUnique({ where: { requesterId_recipientId: { requesterId: peerId, recipientId: viewerId } } });
     if (reverse?.status === "PENDING") {
       await prisma.friendship.update({ where: { id: reverse.id }, data: { status: "ACCEPTED" } });
