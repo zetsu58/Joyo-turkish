@@ -24,10 +24,13 @@ test("LiveKit accepts secure websocket endpoints", () => {
   }));
 });
 
-test("LiveKit rejects insecure remote endpoints", () => {
+test("LiveKit rejects insecure remote endpoints and URLs with embedded credentials", () => {
   assert.throws(() => validateIntegrationEnvironment({
     LIVEKIT_URL: "http://voice.example.com", LIVEKIT_API_KEY: "key", LIVEKIT_API_SECRET: "s".repeat(32)
   }), /https or wss/);
+  assert.throws(() => validateIntegrationEnvironment({
+    LIVEKIT_URL: "wss://user:pass@voice.example.com", LIVEKIT_API_KEY: "key", LIVEKIT_API_SECRET: "s".repeat(32)
+  }), /without credentials/);
 });
 
 test("Play service credentials require a package name", () => {
@@ -66,6 +69,10 @@ test("RTDN requires HTTPS audience and valid service-account email", () => {
     GOOGLE_PLAY_RTDN_PUSH_SERVICE_ACCOUNT_EMAIL: "push@joyo.iam.gserviceaccount.com"
   }), /must use HTTPS/);
   assert.throws(() => validateIntegrationEnvironment({
+    GOOGLE_PLAY_RTDN_PUSH_AUDIENCE: "https://user:pass@api.joyoapp.com/rtdn",
+    GOOGLE_PLAY_RTDN_PUSH_SERVICE_ACCOUNT_EMAIL: "push@joyo.iam.gserviceaccount.com"
+  }), /without credentials/);
+  assert.throws(() => validateIntegrationEnvironment({
     GOOGLE_PLAY_RTDN_PUSH_AUDIENCE: "https://api.joyoapp.com/rtdn",
     GOOGLE_PLAY_RTDN_PUSH_SERVICE_ACCOUNT_EMAIL: "not-an-email"
   }), /valid email/);
@@ -98,9 +105,20 @@ test("S3 accepts HTTPS endpoints and local HTTP endpoints", () => {
   }));
 });
 
-test("S3 rejects insecure remote endpoints", () => {
+test("S3 rejects insecure remote endpoints and URL-embedded secrets", () => {
   assert.throws(() => validateIntegrationEnvironment({
     S3_BUCKET: "joyo-media", S3_ACCESS_KEY_ID: "key", S3_SECRET_ACCESS_KEY: "secret",
     S3_ENDPOINT: "http://storage.example.com"
   }), /must use HTTPS/);
+  assert.throws(() => validateIntegrationEnvironment({
+    S3_BUCKET: "joyo-media", S3_ACCESS_KEY_ID: "key", S3_SECRET_ACCESS_KEY: "secret",
+    S3_ENDPOINT: "https://user:secret@storage.example.com"
+  }), /must not contain credentials/);
+});
+
+test("blank optional integration values are treated as unset", () => {
+  assert.doesNotThrow(() => validateIntegrationEnvironment({
+    LIVEKIT_URL: "   ", LIVEKIT_API_KEY: "", LIVEKIT_API_SECRET: "",
+    GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: " ", S3_BUCKET: ""
+  }));
 });
