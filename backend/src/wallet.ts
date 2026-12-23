@@ -5,18 +5,10 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "./db.js";
 import { getRoomGiftDefinition, isValidGiftIdempotencyKey, roomGiftRequestSchema, roomIdSchema } from "./room-gifts.js";
 import { isValidCanonicalUuid, isValidPayoutReference, isValidTurkishIban, isValidWalletIdempotencyKey, isValidWithdrawalAmount, normalizeTurkishIban } from "./wallet-validation.js";
+import { decodeCanonicalPubSubData, getCoinProduct, getVipProduct, isValidPlayOrderId, isValidPlayPackageName, isValidPlayPurchaseToken, isValidPubSubMessageId, parseBoundedAdminLimit } from "./play-billing-validation.js";
 
 type AuthUser = (req: FastifyRequest, reply: FastifyReply, allowUnverified?: boolean) => Promise<string | null>;
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
-const coinProducts: Record<string, number> = {
-  joyo_coins_100: 100,
-  joyo_coins_300: 300,
-  joyo_coins_750: 750
-};
-const vipProducts: Record<string, "VIP" | "VIP_PLUS"> = {
-  joyo_vip_monthly: "VIP",
-  joyo_vip_plus_monthly: "VIP_PLUS"
-};
 const publisherScope = "https://www.googleapis.com/auth/androidpublisher";
 let googleAuth: GoogleAuth | null = null;
 
@@ -98,7 +90,8 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
   app.get("/api/v1/wallet/transactions", async (req, reply) => {
     const userId = await authenticate(req, reply); if (!userId) return;
     const query = req.query as { category?: string; limit?: string };
-    const limit = Math.min(100, Math.max(1, Number(query.limit ?? 50) || 50));
+    const limit = parseBoundedAdminLimit(query.limit);
+    if (limit === null) return reply.code(400).send({ error: "INVALID_LIMIT" });
     const rows = await prisma.walletLedgerEntry.findMany({
       where: { userId, ...(query.category && query.category !== "ALL" ? { category: query.category } : {}) },
       orderBy: { createdAt: "desc" }, take: limit
@@ -209,13 +202,13 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
     const purchaseToken = typeof body?.purchaseToken === "string" ? body.purchaseToken.trim() : "";
     const packageName = typeof body?.packageName === "string" ? body.packageName : "";
     const idempotencyKey = req.headers["x-idempotency-key"];
-    if (!purchaseToken || purchaseToken.length > 4096 || !isValidWalletIdempotencyKey(idempotencyKey)) {
+    if (!isValidPlayPurchaseToken(purchaseToken) || !isValidWalletIdempotencyKey(idempotencyKey)) {
       return reply.code(400).send({ error: "INVALID_PURCHASE_INPUT" });
     }
     const expectedPackage = process.env.GOOGLE_PLAY_PACKAGE_NAME;
-    if (!expectedPackage || packageName !== expectedPackage) return reply.code(400).send({ error: "PACKAGE_NAME_MISMATCH" });
-    const coins = coinProducts[productId];
-    const vipTier = vipProducts[productId];
+    if (!isValidPlayPackageName(expectedPackage) || packageName !== expectedPackage) return reply.code(400).send({ error: "PACKAGE_NAME_MISMATCH" });
+    const coins = getCoinProduct(productId);
+    const vipTier = getVipProduct(productId);
     if (!coins && !vipTier) return reply.code(400).send({ error: "UNKNOWN_PRODUCT" });
     const tokenHash = sha256(purchaseToken);
     const existing = await prisma.playPurchase.findUnique({ where: { purchaseTokenHash: tokenHash } });
@@ -283,7 +276,7 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
       if (coins) {
         purchase = await publisherRequest(`/purchases/products/${encodeURIComponent(productId)}/tokens/${encodeURIComponent(purchaseToken)}`);
         if (purchase.purchaseState !== 0) return reply.code(409).send({ error: "PURCHASE_NOT_COMPLETED" });
-        if (body?.orderId && purchase.orderId !== body.orderId) return reply.code(409).send({ error: "ORDER_ID_MISMATCH" });
+        if (body?.orderId && (!isValidPlayOrderId(body.orderId) || purchase.orderId !== body.orderId)) return reply.code(409).send({ error: "ORDER_ID_MISMATCH" });
       } else {
         const sub = await publisherRequest(`/purchases/subscriptionsv2/tokens/${encodeURIComponent(purchaseToken)}`);
         const line = Array.isArray(sub.lineItems) ? sub.lineItems.find((x: any) => x.productId === productId) : null;
@@ -418,16 +411,21 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
     }
 
     const envelope = req.body as any;
-    const messageId = typeof envelope?.message?.messageId === "string" ? envelope.message.messageId : "";
-    const encoded = typeof envelope?.message?.data === "string" ? envelope.message.data : "";
-    if (!messageId || messageId.length > 256 || !encoded || encoded.length > 900_000) {
+    const messageId = envelope?.message?.messageId;
+    const encoded = envelope?.message?.data;
+    if (!isValidPubSubMessageId(messageId) || typeof encoded !== "string") {
       return reply.code(400).send({ error: "INVALID_RTDN_ENVELOPE" });
     }
+    const decodedPayload = decodeCanonicalPubSubData(encoded);
+    if (decodedPayload === null) return reply.code(400).send({ error: "INVALID_RTDN_PAYLOAD" });
     let notification: any;
-    try { notification = JSON.parse(Buffer.from(encoded, "base64").toString("utf8")); }
+    try { notification = JSON.parse(decodedPayload); }
     catch { return reply.code(400).send({ error: "INVALID_RTDN_PAYLOAD" }); }
+    if (!notification || typeof notification !== "object" || Array.isArray(notification)) {
+      return reply.code(400).send({ error: "INVALID_RTDN_PAYLOAD" });
+    }
     const packageName = process.env.GOOGLE_PLAY_PACKAGE_NAME;
-    if (!packageName || notification?.packageName !== packageName) {
+    if (!isValidPlayPackageName(packageName) || notification?.packageName !== packageName) {
       return reply.code(400).send({ error: "RTDN_PACKAGE_MISMATCH" });
     }
     const subNotice = notification?.subscriptionNotification;
@@ -452,7 +450,7 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
 
     try {
       if (subNotice) {
-        if (!purchaseToken || !productId || !vipProducts[productId]) {
+        if (!isValidPlayPurchaseToken(purchaseToken) || !productId || !getVipProduct(productId)) {
           throw new Error("UNSUPPORTED_SUBSCRIPTION_NOTIFICATION");
         }
         const ownedPurchase = await prisma.playPurchase.findUnique({ where: { purchaseTokenHash: sha256(purchaseToken) } });
@@ -476,7 +474,7 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
           // Ignore stale notifications for an older token/period.
           if (currentExpiry > notifiedExpiry) return;
           await tx.walletAccount.update({ where: { userId: ownedPurchase.userId }, data: entitled && expiry ? {
-            vipTier: vipProducts[productId], vipExpiresAt: expiry
+            vipTier: getVipProduct(productId)!, vipExpiresAt: expiry
           } : { vipTier: "STANDARD", vipExpiresAt: null } });
         });
       } else if (voidedNotice) {
@@ -526,7 +524,8 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
     const query = req.query as { status?: string; limit?: string };
     const allowedStatuses = ["PENDING", "REVIEW_REQUIRED", "REVERSED", "IGNORED"];
     const status = query.status && allowedStatuses.includes(query.status) ? query.status : "PENDING";
-    const limit = Math.min(100, Math.max(1, Number(query.limit ?? 50) || 50));
+    const limit = parseBoundedAdminLimit(query.limit);
+    if (limit === null) return reply.code(400).send({ error: "INVALID_LIMIT" });
     const rows = await prisma.playVoidedPurchase.findMany({
       where: { status }, orderBy: { createdAt: "asc" }, take: limit
     });
@@ -557,7 +556,7 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
     const params = req.params as { id?: string };
     const body = req.body as { action?: string };
     const id = typeof params.id === "string" ? params.id : "";
-    if (!/^[0-9a-f-]{36}$/i.test(id) || !["REVERSE", "REVIEW", "IGNORE"].includes(body?.action ?? "")) {
+    if (!isValidCanonicalUuid(id) || !["REVERSE", "REVIEW", "IGNORE"].includes(body?.action ?? "")) {
       return reply.code(400).send({ error: "INVALID_RECONCILIATION_INPUT" });
     }
     const action = body.action!;
@@ -584,12 +583,16 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
         if (current.status === "REVERSED") {
           return { status: "REVERSED", reversalLedgerEntryId: current.reversalLedgerEntryId };
         }
-        if (!["PENDING", "REVIEW_REQUIRED"].includes(current.status)) throw new Error("RECONCILIATION_STATE_CHANGED");
+        const claimed = await tx.playVoidedPurchase.updateMany({
+          where: { id, status: { in: ["PENDING", "REVIEW_REQUIRED"] } },
+          data: { status: "REVERSED", reviewedByUserId: adminId, reviewedAt: new Date() }
+        });
+        if (claimed.count !== 1) throw new Error("RECONCILIATION_STATE_CHANGED");
         const purchase = current.purchaseTokenHash
           ? await tx.playPurchase.findUnique({ where: { purchaseTokenHash: current.purchaseTokenHash } })
           : current.orderId ? await tx.playPurchase.findUnique({ where: { orderId: current.orderId } }) : null;
         if (!purchase) throw new Error("PURCHASE_NOT_FOUND_FOR_VOID");
-        if (!coinProducts[purchase.productId]) throw new Error("NON_COIN_PURCHASE_REQUIRES_MANUAL_REVIEW");
+        if (getCoinProduct(purchase.productId) === null) throw new Error("NON_COIN_PURCHASE_REQUIRES_MANUAL_REVIEW");
         const original = await tx.walletLedgerEntry.findUnique({ where: { id: purchase.ledgerEntryId } });
         if (!original || original.type !== "PLAY_PURCHASE" || original.amountCoins <= 0n || original.status !== "COMPLETED") {
           throw new Error("ORIGINAL_CREDIT_NOT_REVERSIBLE");
@@ -611,7 +614,7 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
         }});
         await tx.playVoidedPurchase.update({
           where: { id },
-          data: { status: "REVERSED", reversalLedgerEntryId: reversal.id, reviewedByUserId: adminId, reviewedAt: new Date() }
+          data: { reversalLedgerEntryId: reversal.id }
         });
         return { status: "REVERSED", reversalLedgerEntryId: reversal.id, newCoinBalance: Number(updatedWallet.coinBalance) };
       }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
