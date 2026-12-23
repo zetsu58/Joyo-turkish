@@ -262,7 +262,7 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     });
     return { friends: rows.map(row => {
       const peer = row.requesterId === userId ? row.recipient : row.requester;
-      return { userId: peer.id, actorRef: createSocialActorRef(peer.id, userId), username: peer.profile?.anonymousEverywhere ? "Gizli Kişi" : (peer.profile?.username ?? null), status: row.status };
+      return { userId: peer.id, actorRef: createSocialActorRef(peer.id, userId), username: peer.profile?.anonymousEverywhere ? "Gizli Kişi" : (peer.profile?.username ?? null), city: peer.profile?.city ?? "", country: peer.profile?.country ?? "TR", status: row.status };
     }) };
   });
 
@@ -298,7 +298,7 @@ export async function registerSocialRoutes(app: FastifyInstance) {
       orderBy: { createdAt: "desc" }, take: 100
     });
     return { requests: requests.map(row => ({
-      userId: row.requesterId, actorRef: createSocialActorRef(row.requesterId, userId), username: row.requester.profile?.anonymousEverywhere ? "Gizli Kişi" : (row.requester.profile?.username ?? null),
+      userId: row.requesterId, actorRef: createSocialActorRef(row.requesterId, userId), username: row.requester.profile?.anonymousEverywhere ? "Gizli Kişi" : (row.requester.profile?.username ?? null), city: row.requester.profile?.city ?? "", country: row.requester.profile?.country ?? "TR",
       createdAt: row.createdAt.toISOString()
     })) };
   });
