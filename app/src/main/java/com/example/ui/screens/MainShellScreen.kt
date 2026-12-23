@@ -22,7 +22,9 @@ import androidx.compose.material.icons.outlined.GraphicEq
 import androidx.compose.material.icons.outlined.MeetingRoom
 import androidx.compose.material.icons.outlined.OpenInFull
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
+import androidx.compose.material3.Button
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -36,6 +38,7 @@ import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -64,6 +67,7 @@ import com.example.domain.model.UserProfile
 import com.example.ui.state.AccountUiState
 import com.example.ui.state.JoyoViewModel
 import com.example.ui.state.MatchFlowStage
+import com.example.notifications.JoyoNotificationHelper
 import com.example.ui.theme.JoyoNavigationBackground
 import com.example.ui.theme.JoyoNavigationContent
 import com.example.ui.theme.JoyoNavigationIndicator
@@ -110,6 +114,23 @@ fun MainShellScreen(
     var showNotificationsDialog by rememberSaveable { mutableStateOf(false) }
 
     val joyoState by joyoViewModel.uiState.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) {
+        while (true) {
+            joyoViewModel.refreshIncomingDirectCallInvites()
+            kotlinx.coroutines.delay(5_000L)
+        }
+    }
+    val firstIncomingDirectCall = joyoState.incomingDirectCallInvites.firstOrNull()
+    LaunchedEffect(firstIncomingDirectCall?.id) {
+        firstIncomingDirectCall?.let { invite ->
+            JoyoNotificationHelper.postLocalNotification(
+                context = LocalContext.current,
+                notificationId = invite.id.hashCode(),
+                title = "Gelen JOYO sesli araması",
+                body = invite.displayName?.takeIf { it.isNotBlank() } ?: "Bir arkadaşın seni sesli görüşmeye davet ediyor."
+            )
+        }
+    }
     val localContext = LocalContext.current
     val billingActivity = remember(localContext) {
         var currentContext: Context = localContext
@@ -790,6 +811,63 @@ fun MainShellScreen(
                 }
             }
         }
+    }
+
+    if (firstIncomingDirectCall != null && joyoState.activeDirectCallInviteId == null) {
+        AlertDialog(
+            onDismissRequest = { },
+            title = { Text("Gelen sesli arama") },
+            text = { Text("${firstIncomingDirectCall.displayName?.takeIf { it.isNotBlank() } ?: "JOYO üyesi"} seni sesli görüşmeye davet ediyor.") },
+            confirmButton = {
+                Button(onClick = {
+                    joyoViewModel.acceptIncomingDirectCall(
+                        firstIncomingDirectCall.id,
+                        firstIncomingDirectCall.displayName?.takeIf { it.isNotBlank() } ?: "JOYO üyesi"
+                    )
+                }) { Text("Kabul et") }
+            },
+            dismissButton = {
+                TextButton(onClick = { joyoViewModel.declineIncomingDirectCall(firstIncomingDirectCall.id) }) { Text("Reddet") }
+            }
+        )
+    }
+
+    if (joyoState.activeDirectCallInviteId != null) {
+        AlertDialog(
+            onDismissRequest = { },
+            title = { Text(if (joyoState.directCallConnected) "JOYO sesli görüşme" else "Sesli arama") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(joyoState.directCallPeerLabel ?: "Arkadaş")
+                    Text(
+                        when {
+                            joyoState.directCallConnected -> "Bağlantı kuruldu"
+                            joyoState.directCallConnecting -> "Bağlantı kuruluyor…"
+                            else -> "Karşı tarafın yanıtı bekleniyor…"
+                        }
+                    )
+                    joyoState.directCallError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    if (joyoState.directCallConnected) {
+                        Text(if (joyoState.isMicMuted) "Mikrofon kapalı" else "Mikrofon açık")
+                    }
+                }
+            },
+            confirmButton = {
+                if (joyoState.directCallConnected) {
+                    Button(onClick = { joyoViewModel.setDirectCallMicrophoneEnabled(joyoState.isMicMuted) }) {
+                        Text(if (joyoState.isMicMuted) "Mikrofonu aç" else "Mikrofonu kapat")
+                    }
+                } else {
+                    TextButton(onClick = joyoViewModel::cancelPendingDirectCall) { Text("İptal et") }
+                }
+            },
+            dismissButton = {
+                if (joyoState.directCallConnected) {
+                    TextButton(onClick = joyoViewModel::toggleAudioRoute) { Text("Ses çıkışını değiştir") }
+                    TextButton(onClick = joyoViewModel::endActiveDirectCall) { Text("Görüşmeyi bitir") }
+                }
+            }
+        )
     }
 
     if (showNotificationsDialog) {
