@@ -826,7 +826,6 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
         await tx.voiceRoomMember.deleteMany({ where: { id: target.id, userId: target.userId } });
         return action;
       }, { isolationLevel: "Serializable" });
-      await removeLiveKitParticipant(room.id, target.userId);
       return reply.code(200).send({ accepted: true, actionId: banAction.id, expiresAt: expiresAt?.toISOString() ?? null });
     } catch (error) {
       req.log.error({ err: error, roomId: room.id, targetUserId: target.userId }, "Room ban failed");
