@@ -1949,6 +1949,36 @@ class JoyoViewModel(
         }
     }
 
+    fun sendFriendRequestByReference(actorRef: String) {
+        viewModelScope.launch {
+            repository.sendFriendRequestByActorRef(actorRef)
+                .onSuccess { message ->
+                    _uiState.update { it.copy(bannerMessage = message, bannerIsError = false) }
+                    refreshMoments()
+                }
+                .onFailure { error -> _uiState.update { it.copy(bannerMessage = error.message ?: "İstek gönderilemedi.", bannerIsError = true) } }
+        }
+    }
+
+    fun blockActorByReference(actorRef: String) {
+        viewModelScope.launch {
+            repository.blockActorByRef(actorRef)
+                .onSuccess {
+                    refreshMoments()
+                    _uiState.update { it.copy(bannerMessage = "Kullanıcı engellendi.", bannerIsError = false) }
+                }
+                .onFailure { error -> _uiState.update { it.copy(bannerMessage = error.message ?: "Kullanıcı engellenemedi.", bannerIsError = true) } }
+        }
+    }
+
+    fun reportActorByReference(actorRef: String, reason: ReportReason, details: String) {
+        viewModelScope.launch {
+            repository.reportActorByRef(actorRef, reason, details)
+                .onSuccess { _uiState.update { it.copy(bannerMessage = "Kullanıcı şikayetin alındı.", bannerIsError = false) } }
+                .onFailure { error -> _uiState.update { it.copy(bannerMessage = error.message ?: "Şikayet gönderilemedi.", bannerIsError = true) } }
+        }
+    }
+
     fun sendFriendRequest(targetId: String) {
         viewModelScope.launch {
             repository.sendFriendRequest(currentUserId, targetId)
