@@ -7,6 +7,22 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlayBillingResponsePolicyTest {
+    @Test fun computesKnownSha256TokenDigest() {
+        assertEquals("0eb44391e3db2044eedd39f3edbbc5598d2741bcaaecc37824986d9124ecde16", PlayBillingResponsePolicy.tokenDigest("sample-token-123"))
+    }
+
+    @Test fun tokenDigestIsStableAcrossRetries() {
+        assertEquals(PlayBillingResponsePolicy.tokenDigest("sample-token-123"), PlayBillingResponsePolicy.tokenDigest("sample-token-123"))
+    }
+
+    @Test fun rejectsEmptyPurchaseTokenForDigest() {
+        assertThrows(IllegalArgumentException::class.java) { PlayBillingResponsePolicy.tokenDigest("") }
+    }
+
+    @Test fun rejectsOverlongPurchaseTokenForDigest() {
+        assertThrows(IllegalArgumentException::class.java) { PlayBillingResponsePolicy.tokenDigest("a".repeat(4097)) }
+    }
+
     @Test fun retriesRequestTimeout() {
         assertTrue(PlayBillingResponsePolicy.isRetryableHttpStatus(408))
     }
