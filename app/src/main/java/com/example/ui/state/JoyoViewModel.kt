@@ -2255,7 +2255,7 @@ class JoyoViewModel(
     }
 
     private suspend fun waitForDirectCallAcceptance(inviteId: String, peerLabel: String) {
-        repeat(23) {
+        repeat(22) {
             if (_uiState.value.activeDirectCallInviteId != inviteId) return
             delay(2_000L)
             if (_uiState.value.activeDirectCallInviteId != inviteId) return
@@ -2296,9 +2296,35 @@ class JoyoViewModel(
                 }
             }
         }
-        repository.cancelActorCallInvite(inviteId)
+        if (_uiState.value.activeDirectCallInviteId != inviteId) return
+
+        // A final server check closes the race where the callee accepts during the last poll.
+        val cancelResult = repository.cancelActorCallInvite(inviteId)
+        if (cancelResult.isFailure) {
+            val finalStatus = repository.fetchDirectCallInviteStatus(inviteId).getOrNull()?.status
+            if (_uiState.value.activeDirectCallInviteId != inviteId) return
+            if (finalStatus == "ACCEPTED") {
+                runCatching { connectAcceptedDirectCall(inviteId, peerLabel) }.onFailure { error ->
+                    runCatching { liveKitVoiceRoomSession?.disconnect() }
+                    repository.endDirectCall(inviteId)
+                    _uiState.update {
+                        it.copy(
+                            activeDirectCallInviteId = null,
+                            directCallConnecting = false,
+                            directCallConnected = false,
+                            directCallPeerLabel = null,
+                            directCallError = error.message ?: "Ses bağlantısı kurulamadı.",
+                            bannerIsError = true
+                        )
+                    }
+                    stopAudioSessionIfIdle()
+                }
+                return
+            }
+        }
+
         _uiState.update {
-            it.copy(
+            if (it.activeDirectCallInviteId != inviteId) it else it.copy(
                 activeDirectCallInviteId = null,
                 directCallConnecting = false,
                 directCallConnected = false,
