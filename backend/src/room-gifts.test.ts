@@ -1,0 +1,33 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { getRoomGiftDefinition, isValidGiftIdempotencyKey, roomGiftRequestSchema, roomIdSchema } from "./room-gifts.js";
+
+const validUserId = "123e4567-e89b-42d3-a456-426614174000";
+const validRoomId = "123e4567-e89b-42d3-a456-426614174001";
+const validKey = "123e4567-e89b-42d3-a456-426614174002";
+
+test("coffee gift has server-owned price and reward", () => assert.deepEqual(getRoomGiftDefinition("COFFEE"), { coinCost: 15n, diamondReward: 12n, minVip: false }));
+test("microphone gift has server-owned price and reward", () => assert.deepEqual(getRoomGiftDefinition("MICROPHONE"), { coinCost: 40n, diamondReward: 32n, minVip: false }));
+test("spark gift has server-owned price and reward", () => assert.deepEqual(getRoomGiftDefinition("SPARK"), { coinCost: 60n, diamondReward: 48n, minVip: false }));
+test("crown gift has server-owned price and reward", () => assert.deepEqual(getRoomGiftDefinition("CROWN"), { coinCost: 150n, diamondReward: 120n, minVip: false }));
+test("galaxy jet is VIP-only", () => assert.equal(getRoomGiftDefinition("GALAXY_JET")?.minVip, true));
+test("diamond heart has server-owned price and reward", () => assert.deepEqual(getRoomGiftDefinition("DIAMOND_HEART"), { coinCost: 500n, diamondReward: 400n, minVip: false }));
+test("unknown gift returns null", () => assert.equal(getRoomGiftDefinition("UNKNOWN"), null));
+test("empty gift returns null", () => assert.equal(getRoomGiftDefinition(""), null));
+test("null gift returns null", () => assert.equal(getRoomGiftDefinition(null), null));
+test("numeric gift returns null", () => assert.equal(getRoomGiftDefinition(1), null));
+test("object gift returns null", () => assert.equal(getRoomGiftDefinition({}), null));
+test("prototype constructor is not a gift", () => assert.equal(getRoomGiftDefinition("constructor"), null));
+test("prototype toString is not a gift", () => assert.equal(getRoomGiftDefinition("toString"), null));
+test("prototype __proto__ is not a gift", () => assert.equal(getRoomGiftDefinition("__proto__"), null));
+test("valid gift body parses", () => assert.equal(roomGiftRequestSchema.safeParse({ recipientId: validUserId, giftType: "COFFEE" }).success, true));
+test("invalid recipient UUID is rejected", () => assert.equal(roomGiftRequestSchema.safeParse({ recipientId: "not-a-uuid", giftType: "COFFEE" }).success, false));
+test("extra client price field is rejected", () => assert.equal(roomGiftRequestSchema.safeParse({ recipientId: validUserId, giftType: "COFFEE", coinCost: 1 }).success, false));
+test("missing gift type is rejected", () => assert.equal(roomGiftRequestSchema.safeParse({ recipientId: validUserId }).success, false));
+test("valid room UUID parses", () => assert.equal(roomIdSchema.safeParse(validRoomId).success, true));
+test("malformed room UUID is rejected", () => assert.equal(roomIdSchema.safeParse("0000-bad").success, false));
+test("canonical idempotency UUID is accepted", () => assert.equal(isValidGiftIdempotencyKey(validKey), true));
+test("short idempotency key is rejected", () => assert.equal(isValidGiftIdempotencyKey("abc"), false));
+test("non-string idempotency key is rejected", () => assert.equal(isValidGiftIdempotencyKey(42), false));
+test("idempotency key with path characters is rejected", () => assert.equal(isValidGiftIdempotencyKey("../gift"), false));
+test("uppercase UUID idempotency key is accepted", () => assert.equal(isValidGiftIdempotencyKey(validKey.toUpperCase()), true));
