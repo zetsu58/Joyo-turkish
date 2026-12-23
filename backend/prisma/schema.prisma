@@ -55,6 +55,8 @@ model User {
   ownedAgencies Agency[] @relation("AgencyOwner")
   agencyMemberships AgencyMember[]
   publisherWeeklyBonuses PublisherWeeklyBonus[]
+  publisherMicTimes PublisherMicTime[]
+  publisherQuotaClaims PublisherQuotaClaim[]
   walletAccount WalletAccount?
   walletLedgerEntries WalletLedgerEntry[]
   playPurchases PlayPurchase[]
@@ -178,6 +180,7 @@ model VoiceRoomMember {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   @@unique([roomId, userId])
   @@unique([roomId, seatIndex])
+  micSince DateTime?
   @@index([userId, joinedAt])
 }
 
@@ -298,6 +301,7 @@ model Agency {
   members AgencyMember[]
   periods AgencyPeriod[]
   publisherBonuses PublisherWeeklyBonus[]
+  quotaPlans PublisherQuotaPlan[]
   outgoingTransfers AgencyTransfer[] @relation("TransferFromAgency")
   incomingTransfers AgencyTransfer[] @relation("TransferToAgency")
   messages AgencyMessage[]
@@ -393,6 +397,7 @@ model WalletLedgerEntry {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   playPurchase PlayPurchase?
   withdrawalRequest WithdrawalRequest?
+  publisherQuotaClaim PublisherQuotaClaim?
   @@index([userId, createdAt])
   @@index([userId, category, createdAt])
 }
@@ -774,4 +779,48 @@ model UserMatch {
   @@unique([userAId, userBId])
   @@index([userAId, matchedAt])
   @@index([userBId, matchedAt])
+}
+
+
+model PublisherQuotaPlan {
+  id String @id @default(uuid()) @db.Uuid
+  name String @unique @db.VarChar(80)
+  targetDiamonds BigInt
+  targetMicMinutes Int
+  rewardDiamonds BigInt
+  isActive Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  agency Agency? @relation(fields: [agencyId], references: [id], onDelete: SetNull)
+  agencyId String? @db.Uuid
+  claims PublisherQuotaClaim[]
+  @@index([isActive, targetDiamonds])
+}
+
+model PublisherMicTime {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  weekStartsAt DateTime
+  weekEndsAt DateTime
+  seconds Int @default(0)
+  updatedAt DateTime @updatedAt
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@unique([userId, weekStartsAt, weekEndsAt])
+  @@index([weekStartsAt, weekEndsAt, seconds])
+}
+
+model PublisherQuotaClaim {
+  id String @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  planId String @db.Uuid
+  weekStartsAt DateTime
+  weekEndsAt DateTime
+  rewardDiamonds BigInt
+  ledgerEntryId String @unique @db.Uuid
+  createdAt DateTime @default(now())
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan PublisherQuotaPlan @relation(fields: [planId], references: [id], onDelete: Restrict)
+  ledgerEntry WalletLedgerEntry @relation(fields: [ledgerEntryId], references: [id], onDelete: Restrict)
+  @@unique([userId, weekStartsAt, weekEndsAt])
+  @@index([planId, weekStartsAt, weekEndsAt])
 }
