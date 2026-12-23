@@ -24,7 +24,7 @@ Additive production API for the existing Kotlin/Jetpack Compose Android applicat
 
 ## Discovery and mutual matching (backend added; client integration pending)
 
-- GET /api/v1/discover — authenticated, paginated 18+ profile discovery with optional gender, country, city, interest and age filters. It excludes the current user, blocked users, already-swiped profiles, existing matches and protected profiles. Hidden age and anonymous display preferences are respected.
+- GET /api/v1/discover — authenticated, paginated 18+ profile discovery with optional gender, country, city, interest and age filters. It excludes the current user, blocked users, already-swiped profiles, existing matches and protected profiles. Hidden age and anonymous display preferences are respected. Avatar data is returned as the existing avatarAssetId reference for authenticated media resolution, not as a storage URL.
 - POST /api/v1/discover/swipes — accepts a viewer-bound actorRef and LIKE or PASS; reciprocal LIKE creates one canonical match under a PostgreSQL transaction advisory lock.
 - GET /api/v1/discover/matches — returns active mutual matches using viewer-bound actor references.
 
