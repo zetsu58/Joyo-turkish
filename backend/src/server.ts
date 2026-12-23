@@ -22,7 +22,7 @@ import { registerProgressionRoutes } from "./progression.js";
 import { registerPrivacyRoutes } from "./privacy.js";
 
 const app = Fastify({
-  logger: { level: config.NODE_ENV === "production" ? "info" : "debug", redact: ["req.headers.authorization","req.body.password","req.body.idToken","req.body.refreshToken"] },
+  logger: { level: config.NODE_ENV === "production" ? "info" : "debug", redact: ["req.headers.authorization","req.body.password","req.body.idToken","req.body.refreshToken","req.body.token"] },
   bodyLimit: 1_048_576,
   trustProxy: true
 });
