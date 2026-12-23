@@ -140,6 +140,12 @@ data class JoyoFeatureUiState(
     val actorChatMessages: List<SocialActorMessageDto> = emptyList(),
     val actorChatLoading: Boolean = false,
     val actorChatError: String? = null,
+    val discoveryUsers: List<com.example.data.remote.DiscoveryUserDto> = emptyList(),
+    val discoveryMatches: List<com.example.data.remote.DiscoveryMatchDto> = emptyList(),
+    val discoveryLoading: Boolean = false,
+    val discoveryError: String? = null,
+    val discoveryMatchedActorRef: String? = null,
+    val discoveryMatchedName: String? = null,
     val activeVoiceRoomId: String? = null,
     val remoteRoomParticipants: List<VoiceRoomParticipantDto>? = null,
     val minimizedVoiceRoomId: String? = null,
@@ -198,6 +204,8 @@ class JoyoViewModel(
     private val _friends = MutableStateFlow<List<FriendItem>>(emptyList())
     val friends: StateFlow<List<FriendItem>> = _friends.asStateFlow()
     private var actorFriendRefreshGeneration: Long = 0L
+    private var discoveryRequestGeneration: Long = 0L
+    private var discoverySwipeInFlight = false
 
     val notifications: StateFlow<List<NotificationItem>> = repository.observeNotifications(currentUserId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
@@ -1963,6 +1971,67 @@ class JoyoViewModel(
                     }
                 }
         }
+    }
+
+    fun refreshDiscovery() {
+        val generation = ++discoveryRequestGeneration
+        viewModelScope.launch {
+            _uiState.update { it.copy(discoveryLoading = true, discoveryError = null) }
+            repository.fetchDiscoveryUsers()
+                .onSuccess { users ->
+                    if (generation == discoveryRequestGeneration) {
+                        _uiState.update { it.copy(discoveryUsers = users, discoveryLoading = false, discoveryError = null) }
+                    }
+                }
+                .onFailure { error ->
+                    if (generation == discoveryRequestGeneration) {
+                        _uiState.update { it.copy(discoveryLoading = false, discoveryError = error.message ?: "Keşfet yüklenemedi.") }
+                    }
+                }
+        }
+    }
+
+    fun refreshDiscoveryMatches() {
+        viewModelScope.launch {
+            repository.fetchDiscoveryMatches()
+                .onSuccess { matches -> _uiState.update { it.copy(discoveryMatches = matches) } }
+                .onFailure { error -> _uiState.update { it.copy(discoveryError = error.message ?: "Eşleşmeler yüklenemedi.") } }
+        }
+    }
+
+    fun swipeDiscovery(actorRef: String, like: Boolean) {
+        if (discoverySwipeInFlight) return
+        discoverySwipeInFlight = true
+        viewModelScope.launch {
+            try {
+                repository.submitDiscoverySwipe(actorRef, if (like) "LIKE" else "PASS")
+                    .onSuccess { result ->
+                        _uiState.update { state ->
+                            state.copy(
+                                discoveryUsers = state.discoveryUsers.filterNot { it.actorRef == actorRef },
+                                discoveryMatchedActorRef = if (result.matched) result.actorRef ?: actorRef else state.discoveryMatchedActorRef,
+                                discoveryMatchedName = if (result.matched) state.discoveryUsers.firstOrNull { it.actorRef == actorRef }?.username ?: "JOYO üyesi" else state.discoveryMatchedName,
+                                bannerMessage = if (result.matched) "Karşılıklı eşleştiniz!" else null,
+                                bannerIsError = false
+                            )
+                        }
+                        if (result.matched) refreshDiscoveryMatches()
+                        if (_uiState.value.discoveryUsers.isEmpty()) refreshDiscovery()
+                    }
+                    .onFailure { error -> _uiState.update { it.copy(discoveryError = error.message ?: "İşlem kaydedilemedi.") } }
+            } finally {
+                discoverySwipeInFlight = false
+            }
+        }
+    }
+
+    fun dismissDiscoveryMatch() {
+        _uiState.update { it.copy(discoveryMatchedActorRef = null, discoveryMatchedName = null) }
+    }
+
+    fun openDiscoveryMatchChat(actorRef: String) {
+        dismissDiscoveryMatch()
+        openChatByActorRef(actorRef)
     }
 
     fun sendFriendRequestByReference(actorRef: String) {
