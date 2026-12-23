@@ -33,20 +33,8 @@ class BackendUnavailableException(
  * - 401 yanıtında refresh token akışı için Authenticator içerir.
  */
 object NetworkClient {
-    private const val PLACEHOLDER_BASE = "MY_KARSIMA_API_BASE_URL"
-
-    fun resolveBaseUrl(rawUrl: String = BuildConfig.KARSIMA_API_BASE_URL): String? {
-        val trimmed = rawUrl.trim()
-        if (trimmed.isEmpty() || trimmed == PLACEHOLDER_BASE) return null
-        val isHttps = trimmed.startsWith("https://", ignoreCase = true)
-        val isDebugLocalHttp = BuildConfig.DEBUG && (
-            trimmed.startsWith("http://localhost", ignoreCase = true) ||
-                trimmed.startsWith("http://127.0.0.1", ignoreCase = true) ||
-                trimmed.startsWith("http://10.0.2.2", ignoreCase = true)
-            )
-        if (!isHttps && !isDebugLocalHttp) return null
-        return if (trimmed.endsWith("/")) trimmed else "$trimmed/"
-    }
+    fun resolveBaseUrl(rawUrl: String = BuildConfig.KARSIMA_API_BASE_URL): String? =
+        BackendUrlPolicy.resolve(rawUrl, BuildConfig.DEBUG)
 
     fun getConnectionStatus(): BackendConnectionStatus {
         val url = resolveBaseUrl()
