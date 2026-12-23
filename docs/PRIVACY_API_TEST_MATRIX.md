@@ -245,3 +245,23 @@ Execution status: cases 139–142 are specifications; they have not been execute
 147. Actor-reference friends cannot enter the legacy local-only audio-call flow; the UI does not expose that call action until a server-routed call contract exists.
 
 Execution status: cases 143–147 are specifications only; no backend or Android tests have been run.
+
+
+## Server-authoritative direct-call invitation scenarios
+
+148. Caller requires accepted friendship before creating an invitation.
+149. Self-invites and invalid, expired or viewer-mismatched actorRefs are rejected.
+150. Blocked peers cannot receive or accept invitations.
+151. Duplicate active ringing invitations return conflict.
+152. Incoming invitation list is restricted to the authenticated callee.
+153. Stale ringing invitations are expired before list response.
+154. Anonymous caller names are masked in incoming invitation responses.
+155. Only the callee can accept or decline an invitation.
+156. Expired invitations cannot be accepted.
+157. Concurrent accept/decline attempts permit one state transition.
+158. Only the caller can cancel their ringing invitation.
+159. All invitation routes are rate-limited.
+160. API responses do not expose raw peer account UUIDs.
+161. Accepting an invite does not issue LiveKit credentials; separate media authorization is required.
+
+Execution status: cases 148–161 are specifications only; no migration, typecheck, build or integration tests have been run.
