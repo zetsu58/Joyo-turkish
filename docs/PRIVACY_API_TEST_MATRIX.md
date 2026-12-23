@@ -326,3 +326,14 @@ Execution status: cases 182–186 are specifications only; no Android UI, build 
 198. Call controls remain unavailable before LiveKit connection succeeds.
 
 Execution status: cases 187–198 are authored specifications; Android build, UI instrumentation and real notification/device tests have not been run.
+
+
+## Incoming-call polling and acceptance state hardening
+
+199. Main-shell inbox polling does not launch overlapping repository requests while a previous refresh is active.
+200. Accepting an incoming invitation immediately enters a visible connecting state before the response/token network calls complete.
+201. Failed invitation acceptance clears the pending active-call UI state and surfaces an error.
+202. Incoming call polling is cancelled automatically when MainShell leaves composition.
+203. Incoming call prompt remains in-app available when notification permission is denied.
+
+Execution status: cases 199–203 are specifications only and have not been executed.
