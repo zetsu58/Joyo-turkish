@@ -597,7 +597,7 @@ fun MainShellScreen(
                         onDeleteMoment = joyoViewModel::deleteMomentPost,
                         onReportMoment = joyoViewModel::reportMomentPost,
                         onRefreshMoments = joyoViewModel::refreshMoments,
-                        onOpenChatWithAuthor = joyoViewModel::openChatByReference,
+                        onOpenChatWithReference = joyoViewModel::openChatByReference,
                         publicProfile = publicProfile,
                         publicProfileLoading = publicProfileLoading,
                         onOpenPublicProfile = joyoViewModel::openPublicProfileReference,
