@@ -281,3 +281,10 @@ Discovery UI follow-up: the profile card now exposes a confirmation step for blo
 - The initial `Başlangıç` plan is 500 eligible diamonds + 120 microphone minutes for a 50-diamond reward.
 - `PublisherMicTime` is server-owned data. Client-supplied durations are never accepted. **LiveKit track-published/track-unpublished webhook accounting is not yet connected**, so microphone time remains zero until that trusted event pipeline is implemented; quota claims requiring microphone time will correctly fail.
 - The additive Prisma migration is committed but has NOT been applied. Run Prisma validation/client generation and test against a disposable PostgreSQL database before deployment. Do not use `db push` as a substitute.
+
+
+Publisher quota audit endpoints:
+- Publishers can inspect their own paginated reward history at `GET /api/v1/publisher/quota/history?page=1&pageSize=20`. Responses are private/no-store and never accept a user ID from the client.
+- Allowlisted administrators can inspect paginated claim records at `GET /api/v1/admin/publisher/quota-claims?page=1&pageSize=25`. The response exposes only claim identifiers, publisher IDs, plan labels, week boundaries, reward amounts and timestamps.
+- Claim IDs are validated as UUIDs before database access. The wallet claim transaction credits the existing `WalletAccount.diamondBalance` and writes a matching `WalletLedgerEntry`; no parallel balance column is introduced.
+- Microphone session duration helpers reject invalid/reversed timestamps, floor partial seconds, and reject unsafe accumulated totals. They are preparatory primitives only: verified LiveKit webhook ingestion is not yet connected, so microphone seconds are not currently accrued from live rooms.
