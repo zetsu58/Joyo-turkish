@@ -583,3 +583,12 @@ The Android app now contains discovery DTOs, Retrofit calls for list/swipe/match
 
 
 Discovery UI follow-up: the profile card now exposes a confirmation step for blocking and a reason selector for reports. These actions reuse the existing actor-reference moderation endpoints; after success the ViewModel refreshes discovery and match lists so blocked/reported accounts disappear. Compose tests cover swipe dispatch, empty/error recovery and match-to-chat handoff; moderation dialog behavior still needs device/UI test execution.
+
+
+## Publisher weekly quota
+
+- Prisma models and additive migration draft added for editable quota plans, per-user UTC-week microphone seconds, and one claim per user/week.
+- Initial plan: 500 settled room-gift diamonds + 120 recorded microphone minutes => 50 diamonds.
+- Read and claim APIs use verified authentication, active publisher membership, bounded requests, a serializable transaction, a per-user/week PostgreSQL advisory lock, a unique weekly claim and a wallet ledger credit.
+- Microphone time is deliberately server-owned. LiveKit track event/webhook accounting is NOT yet wired to populate `PublisherMicTime`; therefore the default claim cannot satisfy a positive microphone-minute target yet. This is a release blocker, not a client-side workaround.
+- Migration is committed as a draft only. It has not been applied; Prisma validation/client generation, backend build, unit tests, disposable-database migration test and LiveKit webhook integration remain outstanding.
