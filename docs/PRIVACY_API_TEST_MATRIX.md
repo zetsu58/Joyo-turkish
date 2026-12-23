@@ -123,3 +123,14 @@ Endpoint: `GET /api/v1/profiles/:userId`
 69. Existing UUID-based profile and messaging endpoints remain backward-compatible during the staged migration.
 70. Legacy UUIDs are not removed from Moments/comment DTOs until Android persistence and all consumer paths have migrated.
 71. Secret rotation invalidates actor references; verify expected 404 behavior and client feed refresh.
+
+
+## Android persistence and navigation cases
+
+72. Room 6→7 migration adds nullable `moment_posts.actorRef` without dropping existing Moment rows.
+73. Legacy cached Moment rows with a null actorRef continue to open profiles through the legacy UUID endpoint during rollout.
+74. Fresh remote Moments persist actorRef into Room and restore it through `MomentPostItem`.
+75. Moments profile navigation selects the actor-reference endpoint when the cached actorRef begins with the supported version prefix.
+76. A stale actorRef returns a safe refresh message; the user can refresh the feed and obtain a new reference.
+77. Room migration 5→6→7 runs sequentially and retains the speaker-request lease column.
+78. New actor-reference message repository methods do not deserialize sender or recipient UUIDs.
