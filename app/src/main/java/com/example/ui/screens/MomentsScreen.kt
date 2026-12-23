@@ -67,6 +67,7 @@ import com.example.domain.model.FriendItem
 import com.example.domain.model.FriendshipStatus
 import com.example.domain.model.MomentFilter
 import com.example.domain.model.MomentPostItem
+import com.example.domain.model.ReportReason
 import com.example.data.remote.MomentCommentDto
 import com.example.data.remote.PublicProfileDto
 import com.example.domain.model.LevelCatalog
@@ -94,6 +95,7 @@ fun MomentsTab(
     onOpenChatWithReference: (String) -> Unit,
     onAddFriendByReference: (String) -> Unit,
     onBlockActorByReference: (String) -> Unit,
+    onReportActorByReference: (String, ReportReason, String) -> Unit,
     publicProfile: PublicProfileDto?,
     publicProfileLoading: Boolean,
     onOpenPublicProfile: (String) -> Unit,
@@ -105,6 +107,7 @@ fun MomentsTab(
     var commentTargetId by remember { mutableStateOf<String?>(null) }
     var deleteTargetId by remember { mutableStateOf<String?>(null) }
     var reportTargetId by remember { mutableStateOf<String?>(null) }
+    var reportActorTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
     val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(lifecycleOwner) {
         onRefreshMoments()
@@ -199,6 +202,7 @@ fun MomentsTab(
                         hasActorReference = !post.actorRef.isNullOrBlank(),
                         onAddFriend = { post.actorRef?.let(onAddFriendByReference) },
                         onBlockActor = { post.actorRef?.let(onBlockActorByReference) },
+                        onReportActor = { post.actorRef?.let { ref -> reportActorTarget = ref to (post.authorUsername ?: "JOYO üyesi") } },
                         onOpenProfile = { onOpenPublicProfile(post.actorRef ?: post.authorId) },
                         onEnterRoom = { post.activeRoomId?.let(onEnterRoom) }
                     )
@@ -228,6 +232,16 @@ fun MomentsTab(
     }
     deleteTargetId?.let { postId ->
         AlertDialog(onDismissRequest = { deleteTargetId = null }, title = { Text("Moment silinsin mi?") }, text = { Text("Bu paylaşım ve yorumları kalıcı olarak silinecek.") }, confirmButton = { Button(onClick = { onDeleteMoment(postId); deleteTargetId = null }) { Text("Sil") } }, dismissButton = { TextButton(onClick = { deleteTargetId = null }) { Text("Vazgeç") } })
+    }
+    reportActorTarget?.let { (actorRef, username) ->
+        ReportUserDialog(
+            targetUsername = username,
+            onDismiss = { reportActorTarget = null },
+            onSubmit = { reason, details ->
+                onReportActorByReference(actorRef, reason, details)
+                reportActorTarget = null
+            }
+        )
     }
     reportTargetId?.let { postId ->
         MomentReportDialog(
@@ -262,6 +276,7 @@ private fun MomentPostCard(
     hasActorReference: Boolean,
     onAddFriend: () -> Unit,
     onBlockActor: () -> Unit,
+    onReportActor: () -> Unit,
     onOpenProfile: () -> Unit,
     onEnterRoom: () -> Unit
 ) {
@@ -343,6 +358,7 @@ private fun MomentPostCard(
                     if (hasActorReference) {
                         TextButton(onClick = onAddFriend) { Text("Arkadaş ekle") }
                         TextButton(onClick = onBlockActor) { Text("Engelle") }
+                        TextButton(onClick = onReportActor) { Text("Kullanıcıyı şikayet et") }
                     }
                     TextButton(onClick = onReport) { Text("Şikayet") }
                     }
