@@ -390,7 +390,7 @@ export async function registerSocialRoutes(app: FastifyInstance) {
       }
     });
     if (!target?.profile) return reply.code(404).send({ error: "PROFILE_NOT_FOUND" });
-    if (target.profile.protectProfile) return reply.code(403).send({ error: "PROFILE_PROTECTED" });
+    if (target.profile.protectProfile && targetId !== viewerId) return reply.code(403).send({ error: "PROFILE_PROTECTED" });
     let age: number | null = null;
     if (!target.profile.hideAge) {
       const today = new Date();
