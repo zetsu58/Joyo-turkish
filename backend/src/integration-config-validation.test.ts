@@ -6,7 +6,7 @@ const serviceAccount = JSON.stringify({
   type: "service_account",
   project_id: "joyo-test",
   client_email: "joyo-play@joyo-test.iam.gserviceaccount.com",
-  private_key: "-----BEGIN PRIVATE KEY-----\\nTEST\\n-----END PRIVATE KEY-----"
+  private_key: "-----BEGIN PRIVATE KEY-----\nTEST\n-----END PRIVATE KEY-----"
 });
 
 test("all external integrations may remain disabled for local API smoke tests", () => {
