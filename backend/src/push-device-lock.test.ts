@@ -24,6 +24,6 @@ test("push-device lock uses a transaction-scoped PostgreSQL advisory lock", asyn
     }
   } as unknown as Prisma.TransactionClient;
   await lockPushDevice(tx, "user-a", "device-a");
-  assert.match(capturedSql, /pg_advisory_xact_lock\\(hashtextextended\\(\\?, \\?\\)\\)/);
+  assert.ok(capturedSql.includes("pg_advisory_xact_lock(hashtextextended(?, ?))"));
   assert.deepEqual(capturedValues, ["joyo-push-device:user-a:device-a", 0]);
 });
