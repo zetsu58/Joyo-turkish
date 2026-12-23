@@ -63,3 +63,11 @@ Backend, gerçek ödeme/çekim ve tam oda moderasyon sistemi tamamlanmadan finan
 ## Android QA and release
 
 The Android client test matrix, accessibility checks, supported-device coverage, and release gates are documented in [docs/ANDROID_QA_CHECKLIST.md](docs/ANDROID_QA_CHECKLIST.md). The welcome-screen critical copy now has localization coverage for all seven shipped locales. This does not replace physical-device or backend integration testing.
+
+
+## Android publisher quota integration
+
+- The Agency Hub now includes a **Yayıncı Kotası** tab backed by the authenticated publisher quota endpoints.
+- Opening the tab refreshes the current UTC-week quota snapshot and claim history. The UI displays eligible publisher status, weekly diamonds, microphone minutes, per-plan progress, claimed state and reward history.
+- Claim actions call the server-owned claim endpoint only; the Android client never submits microphone time or calculates reward eligibility as an authority.
+- Android DTO, Retrofit, repository and ViewModel wiring is committed. The new Moshi DTO unit tests are authored but not executed; run Gradle unit and Compose tests before release.
