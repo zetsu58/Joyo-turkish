@@ -154,3 +154,6 @@ The authenticated Moments and comment APIs now add viewer-bound, 12-hour encrypt
 
 
 Android persists the optional Moment `actorRef` in Room schema version 7 (non-destructive 6→7 migration). Fresh Moments use the opaque-reference profile endpoint; older cached rows temporarily fall back to the legacy UUID endpoint. The actor-reference message repository contract is available, but the existing chat UI still needs migration before raw UUID fields can be removed.
+
+
+Actor-reference helper tests are available with `npm run test:social-actor-ref` (not yet executed in this workspace).
