@@ -654,5 +654,5 @@ Discovery UI follow-up: the profile card now exposes a confirmation step for blo
 - Added repository and ViewModel orchestration with server-result handling and remote roster refresh.
 - Participant sheet now displays server mute state, offers host/moderator actions, confirms kick/ban, shows active ban records and allows unban by opaque action ID.
 - Host-only moderator controls are exposed separately from moderator mute/kick/ban controls.
-- Added Android DTO parsing tests for mute-state compatibility, ban response, moderation history and opaque moderator request.
+- Added five Android DTO parsing tests for mute-state compatibility, timed/permanent ban response, moderation history, opaque moderator request and timed-ban request serialization. The active-ban date filter uses an API 24-compatible parser.
 - Android Gradle tests/build and live API integration are not run yet.
