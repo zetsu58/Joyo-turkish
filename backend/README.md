@@ -231,3 +231,5 @@ FCM is not yet production-enabled: Prisma client generation, a reviewed additive
 - If FCM is enabled, project ID, service-account JSON and a valid base64 AES-256-GCM key are required together. The service-account project ID must match the configured Firebase project.
 - FCM configuration is validated at backend startup; do not place service-account credentials or encryption keys in source control.
 - Container startup no longer runs `prisma db push`. Schema changes must be applied as a separately reviewed release step.
+
+- Run `npm run test:fcm-config` to exercise FCM environment validation before enabling the sender.
