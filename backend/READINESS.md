@@ -549,3 +549,5 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 - FCM configuration now fails fast on partial credentials, malformed/non-32-byte base64 encryption keys, invalid service-account JSON, or project-ID mismatch.
 - Docker startup no longer runs `prisma db push`; schema changes must be explicit and reviewed.
 - Regression scenarios 293–300 were authored, not executed.
+
+- Added a dedicated `test:fcm-config` command for optional/partial secret sets, key length/encoding and service-account project matching. It has not been executed.
