@@ -2417,7 +2417,8 @@ class JoyoViewModel(
                 startAudioSessionFor(
                     "JOYO Sesli Görüşme",
                     "${_uiState.value.directCallPeerLabel ?: "Arkadaş"} ile görüşme",
-                    isMuted = false
+                    isMuted = false,
+                    useSystemMicMute = false
                 )
             } else {
                 appContext?.let { VoiceSessionForegroundService.stop(it) }
