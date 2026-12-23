@@ -22,6 +22,14 @@ Additive production API for the existing Kotlin/Jetpack Compose Android applicat
 - `GET /api/v1/profiles/:userId` — verified-session public profile read with anonymous display-name masking, age/charm/publisher visibility flags, protected-profile denial, rate limiting and no-store response headers. It intentionally omits account ID, email, birth date and raw privacy flags. Protected profiles currently allow only their owner; friend exceptions are not implemented.
 - Frozen accounts and deletion requests can be cancelled by authenticating again during the 30-day grace period. Expired deletion requests are purged by the API worker.
 
+## Discovery and mutual matching (backend added; client integration pending)
+
+- GET /api/v1/discover — authenticated, paginated 18+ profile discovery with optional gender, country, city, interest and age filters. It excludes the current user, blocked users, already-swiped profiles, existing matches and protected profiles. Hidden age and anonymous display preferences are respected.
+- POST /api/v1/discover/swipes — accepts a viewer-bound actorRef and LIKE or PASS; reciprocal LIKE creates one canonical match under a PostgreSQL transaction advisory lock.
+- GET /api/v1/discover/matches — returns active mutual matches using viewer-bound actor references.
+
+The Prisma UserSwipe and UserMatch models and API routes are committed, but the Prisma client has not been regenerated and no migration has been created or applied. Android Discover UI/repository wiring and runtime tests are still pending. Do not enable these endpoints in a deployed environment until a reviewed migration is applied and the backend is built and integration-tested.
+
 ## Android integration
 
 When `KARSIMA_API_BASE_URL` is set as a Gradle property or environment variable, the Android app uses `RemoteAccountRepository` for account registration, login, Google login, profile reads/updates, email verification, password reset, token rotation, freeze, deletion and logout. Room remains a profile cache for the existing UI. A release build fails closed when the API URL is missing; the local repository is retained for debug builds only.
