@@ -368,7 +368,23 @@ fun MainShellScreen(
         }
     }
 
-    // 3) Tam ekran birebir sohbet ekranı
+    // 3) Encrypted actor-reference chat; no peer UUID is passed to this screen.
+    val actorChatRef = joyoState.activeActorChatRef
+    if (actorChatRef != null) {
+        ActorReferenceChatScreen(
+            profile = joyoState.actorChatProfile,
+            messages = joyoState.actorChatMessages,
+            isLoading = joyoState.actorChatLoading,
+            error = joyoState.actorChatError,
+            onRefresh = joyoViewModel::refreshActorChat,
+            onSendMessage = joyoViewModel::sendActorChatMessage,
+            onBack = joyoViewModel::closeChat,
+            modifier = modifier
+        )
+        return
+    }
+
+    // 4) Legacy friend conversation retained for existing friend-list flows.
     val chatPeer = joyoState.activeChatPeer
     if (chatPeer != null) {
         val conversation by joyoViewModel.observeConversation(chatPeer.id)
@@ -581,7 +597,7 @@ fun MainShellScreen(
                         onDeleteMoment = joyoViewModel::deleteMomentPost,
                         onReportMoment = joyoViewModel::reportMomentPost,
                         onRefreshMoments = joyoViewModel::refreshMoments,
-                        onOpenChatWithAuthor = joyoViewModel::openChatByAuthorId,
+                        onOpenChatWithAuthor = joyoViewModel::openChatByReference,
                         publicProfile = publicProfile,
                         publicProfileLoading = publicProfileLoading,
                         onOpenPublicProfile = joyoViewModel::openPublicProfileReference,
