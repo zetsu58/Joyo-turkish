@@ -106,12 +106,12 @@ const readinessHandler = async (_req: unknown, reply: any) => {
     timestamp: new Date().toISOString()
   });
 };
-app.get("/health/live", async (_req, reply) => {
+app.get("/health/live", { config: { rateLimit: false } }, async (_req, reply) => {
   reply.header("Cache-Control", "no-store");
   return { status: "ok" };
 });
-app.get("/health/ready", readinessHandler);
-app.get("/health", readinessHandler);
+app.get("/health/ready", { config: { rateLimit: false } }, readinessHandler);
+app.get("/health", { config: { rateLimit: false } }, readinessHandler);
 
 app.post("/api/v1/auth/register", { config: { rateLimit: { max: 5, timeWindow: "15 minutes" } } }, async(req,reply)=>{
   const parsed=register.safeParse(req.body);
@@ -482,6 +482,7 @@ let shutdownPromise: Promise<void> | undefined;
 const shutdown = (signal: "SIGTERM" | "SIGINT"): Promise<void> => {
   if (shutdownPromise) return shutdownPromise;
   shutdownPromise = (async () => {
+    if (purgeTimer) { clearInterval(purgeTimer); purgeTimer = undefined; }
     app.log.info({ signal }, "graceful shutdown started");
     try { await app.close(); }
     catch (error) { app.log.error({ err: error, signal }, "graceful shutdown failed"); process.exitCode = 1; }
