@@ -380,6 +380,17 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
     }
     try {
       await prisma.$transaction(async tx => {
+        const transactionBan = await tx.voiceRoomModerationAction.findFirst({
+          where: {
+            roomId: room.id,
+            targetUserId: userId,
+            action: "BAN",
+            revokedAt: null,
+            OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }]
+          },
+          select: { id: true, expiresAt: true }
+        });
+        if (transactionBan) throw new Error("ROOM_BANNED");
         const existing = await tx.voiceRoomMember.findUnique({
           where: { roomId_userId: { roomId: room.id, userId } }
         });
@@ -393,6 +404,9 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
     } catch (error) {
       if (error instanceof Error && error.message === "ROOM_FULL") {
         return reply.code(409).send({ error: "ROOM_FULL" });
+      }
+      if (error instanceof Error && error.message === "ROOM_BANNED") {
+        return reply.code(403).send({ error: "ROOM_BANNED" });
       }
       return reply.code(409).send({ error: "ROOM_JOIN_CONFLICT" });
     }
@@ -804,10 +818,11 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
     try {
       await removeLiveKitParticipant(room.id, target.userId);
       await flushRoomMicSessions(room.id, [target.userId]);
-      await prisma.$transaction([
-        prisma.voiceRoomModerationAction.create({ data: { roomId: room.id, actorUserId: actorId, targetUserId: target.userId, action: "BAN", reason: body.data.reason, expiresAt } }),
-        prisma.voiceRoomMember.deleteMany({ where: { id: target.id, userId: target.userId } })
-      ]);
+      await prisma.$transaction(async tx => {
+        await tx.voiceRoomModerationAction.create({ data: { roomId: room.id, actorUserId: actorId, targetUserId: target.userId, action: "BAN", reason: body.data.reason, expiresAt } });
+        await tx.voiceRoomMember.deleteMany({ where: { id: target.id, userId: target.userId } });
+      }, { isolationLevel: "Serializable" });
+      await removeLiveKitParticipant(room.id, target.userId);
     } catch (error) {
       req.log.error({ err: error, roomId: room.id, targetUserId: target.userId }, "Room ban failed");
       return reply.code(503).send({ error: "ROOM_BAN_FAILED" });
