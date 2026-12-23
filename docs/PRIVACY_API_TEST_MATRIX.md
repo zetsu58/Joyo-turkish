@@ -604,3 +604,13 @@ Execution status: cases 333–352 are specifications only. No Prisma validation,
 369. Microphone seconds are not considered production-trusted until LiveKit track event/webhook accounting is connected and verified.
 
 Execution status: cases 358–369 are specifications only. Migration is a draft and has not been applied. Prisma validation, client generation, backend build, tests, disposable PostgreSQL migration test and LiveKit webhook integration have not been executed.
+
+370. Only UUIDs in the server-side WALLET_RECONCILIATION_ADMIN_USER_IDS allowlist can list, create or update quota plans.
+371. Creating a quota plan rejects zero/negative thresholds, invalid minute bounds, malformed agency IDs and duplicate names.
+372. Updating a quota plan accepts only explicit plan fields and rejects empty or unknown-field payloads.
+373. Disabling a quota plan prevents new progress/claim eligibility without deleting historical claims.
+374. An agency-scoped plan is visible only to an active publisher in that same active agency.
+375. A global plan is visible to active publishers without requiring a particular agency.
+376. Quota plan management never changes existing wallet balances or historical claim/ledger rows.
+
+Execution status: cases 370–376 are specifications only; no route integration test or admin authorization test has been executed.
