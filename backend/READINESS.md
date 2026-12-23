@@ -634,3 +634,12 @@ Discovery UI follow-up: the profile card now exposes a confirmation step for blo
 - These changes are committed but tests/builds have not yet been executed.
 
 - Seat transition patches are now explicit pure helpers: promotion preserves the original role while setting a seat; demotion preserves the original role while clearing the seat. Four additional unit tests assert moderator/listener/speaker patch behavior.
+
+### Room moderation API (2026-12-23)
+- Added persisted room mute state and moderation action audit records.
+- Added host/moderator endpoints for mute/unmute, kick, timed/permanent ban, unban and paginated moderation history.
+- New room joins are checked against active bans before membership creation.
+- Mute state controls both newly issued LiveKit tokens and permission updates for connected participants.
+- Kick/ban flush active microphone sessions before membership deletion.
+- Moderation responses use room-scoped participant keys; history omits actor and target account IDs.
+- Migration is committed but has not been applied. Backend typecheck, Prisma validation and endpoint tests remain pending.
