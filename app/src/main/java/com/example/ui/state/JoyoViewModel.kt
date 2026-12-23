@@ -121,6 +121,7 @@ data class JoyoFeatureUiState(
     val directCallPeerLabel: String? = null,
     val directCallConnecting: Boolean = false,
     val directCallError: String? = null,
+    val incomingDirectCallInvites: List<DirectCallInviteDto> = emptyList(),
     val lastEndedPeer: UserProfile? = null,
     val lastEndedSessionId: String? = null,
     val lastCallEndReason: String? = null,
@@ -2224,6 +2225,34 @@ class JoyoViewModel(
         repository.cancelActorCallInvite(inviteId)
         _uiState.update { it.copy(activeDirectCallInviteId = null, directCallConnecting = false, directCallError = "Çağrı süresi doldu.", bannerIsError = true) }
         stopAudioSessionIfIdle()
+    }
+
+    fun refreshIncomingDirectCallInvites() {
+        viewModelScope.launch {
+            repository.fetchIncomingCallInvites().onSuccess { invites ->
+                _uiState.update { it.copy(incomingDirectCallInvites = invites) }
+            }.onFailure { error ->
+                _uiState.update { it.copy(directCallError = error.message ?: "Gelen çağrılar yenilenemedi.") }
+            }
+        }
+    }
+
+    fun declineIncomingDirectCall(inviteId: String) {
+        viewModelScope.launch {
+            repository.respondToActorCallInvite(inviteId, accept = false).fold(
+                onSuccess = { _uiState.update { state -> state.copy(incomingDirectCallInvites = state.incomingDirectCallInvites.filterNot { it.id == inviteId }) } },
+                onFailure = { error -> _uiState.update { it.copy(directCallError = error.message ?: "Çağrı reddedilemedi.", bannerIsError = true) } }
+            )
+        }
+    }
+
+    fun cancelPendingDirectCall() {
+        val inviteId = _uiState.value.activeDirectCallInviteId ?: return
+        viewModelScope.launch {
+            repository.cancelActorCallInvite(inviteId)
+            _uiState.update { it.copy(activeDirectCallInviteId = null, directCallPeerLabel = null, directCallConnecting = false, directCallError = null) }
+            stopAudioSessionIfIdle()
+        }
     }
 
     fun acceptIncomingDirectCall(inviteId: String, callerLabel: String) {
