@@ -998,8 +998,8 @@ class JoyoViewModel(
                     liveAudioMicEnabled = false,
                     remoteRoomParticipants = null
                 )
-            _remoteRoomModerationActions.value = emptyList()
             }
+            _remoteRoomModerationActions.value = emptyList()
             stopAudioSessionIfIdle()
         }
     }
