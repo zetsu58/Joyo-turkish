@@ -24,4 +24,15 @@ if (!result.success) throw new Error("Invalid environment configuration: " + res
 if ([result.data.LIVEKIT_URL, result.data.LIVEKIT_API_KEY, result.data.LIVEKIT_API_SECRET].some(Boolean) && ![result.data.LIVEKIT_URL, result.data.LIVEKIT_API_KEY, result.data.LIVEKIT_API_SECRET].every(Boolean)) {
   throw new Error("LIVEKIT_URL, LIVEKIT_API_KEY and LIVEKIT_API_SECRET must be configured together");
 }
+const fcmValues = [result.data.FIREBASE_PROJECT_ID, result.data.FIREBASE_SERVICE_ACCOUNT_JSON, result.data.FCM_TOKEN_ENCRYPTION_KEY];
+if (fcmValues.some(Boolean) && !fcmValues.every(Boolean)) throw new Error("FIREBASE_PROJECT_ID, FIREBASE_SERVICE_ACCOUNT_JSON and FCM_TOKEN_ENCRYPTION_KEY must be configured together");
+if (result.data.FCM_TOKEN_ENCRYPTION_KEY) {
+  const key = Buffer.from(result.data.FCM_TOKEN_ENCRYPTION_KEY, "base64");
+  if (key.length !== 32 || key.toString("base64").replace(/=+$/, "") !== result.data.FCM_TOKEN_ENCRYPTION_KEY.replace(/=+$/, "")) throw new Error("FCM_TOKEN_ENCRYPTION_KEY must be a valid base64-encoded 32-byte key");
+}
+if (result.data.FIREBASE_SERVICE_ACCOUNT_JSON) {
+  let credentials: unknown;
+  try { credentials = JSON.parse(result.data.FIREBASE_SERVICE_ACCOUNT_JSON); } catch { throw new Error("FIREBASE_SERVICE_ACCOUNT_JSON must contain valid JSON"); }
+  if (!credentials || typeof credentials !== "object" || (credentials as { project_id?: unknown }).project_id !== result.data.FIREBASE_PROJECT_ID) throw new Error("FIREBASE_SERVICE_ACCOUNT_JSON project_id must match FIREBASE_PROJECT_ID");
+}
 export const config = { ...result.data, origins: result.data.APP_ORIGINS.split(",").map(v => v.trim()).filter(Boolean) };
