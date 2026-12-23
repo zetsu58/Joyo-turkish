@@ -367,6 +367,6 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 - Friend list and incoming-request responses now include actorRef while retaining legacy userId fields temporarily for client compatibility.
 - Android Retrofit and repository methods call the actor-reference action routes.
 - Moments cards now expose friend-request and block actions only for posts with a fresh actorRef; legacy cached rows do not display these controls.
-- ViewModel friend/block/report-by-reference operations are available. The Moments UI currently wires friend and block; a report-reason dialog is still needed before report-by-reference replaces existing report UI.
+- ViewModel friend/block/report-by-reference operations are available. The Moments UI wires friend request, block and user report through the reason-selection dialog.
 - Report-by-reference writes the report and creates the reporter's block in one Prisma transaction. Block-by-reference writes the block and removes friendship rows in one transaction.
 - No backend typecheck/build, API integration tests, Android build or instrumentation tests have been run.
