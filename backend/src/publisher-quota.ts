@@ -51,3 +51,23 @@ export function addMicSessionSeconds(currentSeconds: number, sessionSeconds: num
   }
   return currentSeconds + sessionSeconds;
 }
+
+export function splitMicSessionByUtcWeek(startedAt: Date, endedAt: Date) {
+  const start = startedAt.getTime();
+  const end = endedAt.getTime();
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) throw new Error("INVALID_MIC_SESSION");
+  const segments: Array<{ weekStartsAt: Date; weekEndsAt: Date; seconds: number }> = [];
+  let cursor = start;
+  while (cursor < end) {
+    const at = new Date(cursor);
+    const weekStartsAt = new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate()));
+    weekStartsAt.setUTCDate(weekStartsAt.getUTCDate() - ((weekStartsAt.getUTCDay() + 6) % 7));
+    const weekEndsAt = new Date(weekStartsAt.getTime() + 7 * 86400000);
+    const segmentEnd = Math.min(end, weekEndsAt.getTime());
+    const seconds = Math.floor((segmentEnd - cursor) / 1000);
+    if (seconds > 0) segments.push({ weekStartsAt, weekEndsAt, seconds });
+    cursor = segmentEnd;
+  }
+  return segments;
+}
+
