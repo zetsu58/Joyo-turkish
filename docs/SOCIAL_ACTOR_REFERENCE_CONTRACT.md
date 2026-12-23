@@ -27,3 +27,8 @@ All routes require a verified authenticated session, apply private no-store cach
 - Do not remove legacy UUID fields until Room persistence, followed-feed filtering, own-post detection, profile navigation, comment actions, and the complete chat UI have all moved to actor references.
 - Actor references expire after 12 hours. The client must refresh the feed or comment list after an expired-reference response.
 - Rotate `JWT_ACCESS_SECRET` only with a planned session/token migration; rotation invalidates actor references and existing access tokens.
+
+
+## Unit test command
+
+Run `npm run test:social-actor-ref` in the backend package. The suite covers viewer binding, authenticated-ciphertext tampering, expiry, malformed/oversized tokens and invalid viewer IDs. Tests are authored but not yet run.
