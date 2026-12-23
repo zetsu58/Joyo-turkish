@@ -242,7 +242,10 @@ fun MomentsTab(
         MomentCommentDialog(
             comments = comments,
             onDismiss = { commentTargetId = null },
-            onSubmit = { body -> onAddComment(postId, body) }
+            onSubmit = { body -> onAddComment(postId, body) },
+            onOpenProfile = { reference -> onOpenPublicProfile(reference) },
+            onAddFriend = onAddFriendByReference,
+            onBlockActor = onBlockActorByReference
         )
     }
 }
@@ -541,7 +544,10 @@ private fun MomentReportDialog(
 private fun MomentCommentDialog(
     comments: List<MomentCommentDto>,
     onDismiss: () -> Unit,
-    onSubmit: (String) -> Unit
+    onSubmit: (String) -> Unit,
+    onOpenProfile: (String) -> Unit,
+    onAddFriend: (String) -> Unit,
+    onBlockActor: (String) -> Unit
 ) {
     var body by remember { mutableStateOf("") }
     AlertDialog(
@@ -558,11 +564,24 @@ private fun MomentCommentDialog(
                     ) {
                         items(comments, key = { it.id }) { comment ->
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    text = "@${comment.username ?: "joyo_uyesi"}",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = "@${comment.username ?: "joyo_uyesi"}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    if (!comment.actorRef.isNullOrBlank()) {
+                                        Row {
+                                            TextButton(onClick = { onOpenProfile(comment.actorRef) }) { Text("Profil") }
+                                            TextButton(onClick = { onAddFriend(comment.actorRef) }) { Text("Ekle") }
+                                            TextButton(onClick = { onBlockActor(comment.actorRef) }) { Text("Engelle") }
+                                        }
+                                    }
+                                }
                                 Text(comment.body, style = MaterialTheme.typography.bodyMedium)
                             }
                         }
