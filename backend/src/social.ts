@@ -419,15 +419,19 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     if (!peer || peer.status !== "ACTIVE") return reply.code(404).send({ error: "RECIPIENT_NOT_FOUND" });
     const messages = await prisma.directMessage.findMany({
       where: { OR: [{ senderId: viewerId, recipientId: peerId }, { senderId: peerId, recipientId: viewerId }] },
+      select: { id: true, senderId: true, body: true, createdAt: true, readAt: true },
       orderBy: { createdAt: "desc" }, take: 100
     });
+    const readAt = new Date();
     await prisma.directMessage.updateMany({
-      where: { senderId: peerId, recipientId: viewerId, readAt: null }, data: { readAt: new Date() }
+      where: { senderId: peerId, recipientId: viewerId, readAt: null }, data: { readAt }
     });
     return { messages: messages.reverse().map(message => ({
       id: message.id, direction: message.senderId === viewerId ? "OUTGOING" : "INCOMING",
       body: message.body, createdAt: message.createdAt.toISOString(),
-      readAt: message.readAt?.toISOString() ?? null
+      readAt: message.senderId === viewerId
+        ? message.readAt?.toISOString() ?? null
+        : (message.readAt ?? readAt).toISOString()
     })) };
   });
 
@@ -443,7 +447,10 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     if (!peer || peer.status !== "ACTIVE") return reply.code(404).send({ error: "RECIPIENT_NOT_FOUND" });
     const body = cleanText(b.data.body).slice(0, 500);
     if (!body) return reply.code(400).send({ error: "EMPTY_CONTENT" });
-    const message = await prisma.directMessage.create({ data: { senderId: viewerId, recipientId: peerId, body } });
+    const message = await prisma.directMessage.create({
+      data: { senderId: viewerId, recipientId: peerId, body },
+      select: { id: true, body: true, createdAt: true, readAt: true }
+    });
     return reply.code(201).send({
       id: message.id, direction: "OUTGOING", body: message.body,
       createdAt: message.createdAt.toISOString(), readAt: null
