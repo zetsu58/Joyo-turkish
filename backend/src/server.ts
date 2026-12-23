@@ -20,6 +20,7 @@ import { registerWalletRoutes } from "./wallet.js";
 import { registerMediaRoutes } from "./media.js";
 import { registerProgressionRoutes } from "./progression.js";
 import { registerPrivacyRoutes } from "./privacy.js";
+import { getReadiness } from "./health.js";
 
 const app = Fastify({
   logger: { level: config.NODE_ENV === "production" ? "info" : "debug", redact: ["req.headers.authorization","req.body.password","req.body.idToken","req.body.refreshToken","req.body.token"] },
@@ -27,6 +28,7 @@ const app = Fastify({
   trustProxy: true
 });
 const accessKey = new TextEncoder().encode(config.JWT_ACCESS_SECRET);
+let purgeTimer: NodeJS.Timeout | undefined;
 const redisClient = config.REDIS_URL
   ? new Redis(config.REDIS_URL, {
       connectTimeout: 10_000,
@@ -92,10 +94,24 @@ await registerMediaRoutes(app, authenticatedUser);
 await registerProgressionRoutes(app, authenticatedUser);
 await registerPrivacyRoutes(app, authenticatedUser);
 
-app.get("/health",async(_req,reply)=>{
-  try { await prisma.$queryRaw`SELECT 1`; return {status:"ok",database:"connected",timestamp:new Date().toISOString()}; }
-  catch { return reply.code(503).send({status:"degraded",database:"unavailable"}); }
+const readinessHandler = async (_req: unknown, reply: any) => {
+  const result = await getReadiness({
+    database: () => prisma.$queryRaw`SELECT 1`,
+    ...(redisClient ? { redis: () => redisClient.ping() } : {})
+  });
+  reply.header("Cache-Control", "no-store");
+  return reply.code(result.ready ? 200 : 503).send({
+    status: result.ready ? "ok" : "degraded",
+    checks: result.checks,
+    timestamp: new Date().toISOString()
+  });
+};
+app.get("/health/live", async (_req, reply) => {
+  reply.header("Cache-Control", "no-store");
+  return { status: "ok" };
 });
+app.get("/health/ready", readinessHandler);
+app.get("/health", readinessHandler);
 
 app.post("/api/v1/auth/register", { config: { rateLimit: { max: 5, timeWindow: "15 minutes" } } }, async(req,reply)=>{
   const parsed=register.safeParse(req.body);
@@ -428,23 +444,49 @@ app.delete("/api/v1/users/me",async(req,reply)=>{
 async function purgeExpiredAccounts() {
   const cutoff = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
   try {
-    const result = await prisma.user.deleteMany({
-      where: { status: "PENDING_DELETION", deletionRequestedAt: { lte: cutoff } }
+    const count = await prisma.$transaction(async tx => {
+      const locks = await tx.$queryRaw<Array<{ locked: boolean }>>`SELECT pg_try_advisory_xact_lock(1246644047::bigint) AS locked`;
+      if (!locks[0]?.locked) return 0;
+      const result = await tx.user.deleteMany({
+        where: { status: "PENDING_DELETION", deletionRequestedAt: { lte: cutoff } }
+      });
+      return result.count;
     });
-    if (result.count > 0) app.log.info({ count: result.count }, "expired accounts purged");
+    if (count > 0) app.log.info({ count }, "expired accounts purged");
   } catch (error) {
     app.log.error({ err: error }, "account purge failed");
   }
 }
-void purgeExpiredAccounts();
-const purgeTimer = setInterval(purgeExpiredAccounts, 24 * 60 * 60 * 1000);
-purgeTimer.unref();
 
 app.setErrorHandler((error,req,reply)=>{
   req.log.error({err:error},"request failed");
   const status=error.statusCode && error.statusCode>=400?error.statusCode:500;
   return reply.code(status).send({error:status>=500?"INTERNAL_SERVER_ERROR":"REQUEST_FAILED",requestId:req.id});
 });
-app.addHook("onClose",async()=>{await prisma.$disconnect();});
-try { await app.listen({host:config.HOST,port:config.PORT}); }
-catch(e) { app.log.error(e); await prisma.$disconnect(); process.exit(1); }
+app.addHook("onClose", async () => {
+  if (purgeTimer) clearInterval(purgeTimer);
+});
+app.addHook("onClose", async () => { await prisma.$disconnect(); });
+try {
+  await app.listen({ host: config.HOST, port: config.PORT });
+  // Run retention cleanup only after the HTTP server is accepting traffic.
+  void purgeExpiredAccounts();
+  purgeTimer = setInterval(() => { void purgeExpiredAccounts(); }, 24 * 60 * 60 * 1000);
+  purgeTimer.unref();
+} catch (error) {
+  app.log.error(error);
+  await app.close();
+  process.exitCode = 1;
+}
+let shutdownPromise: Promise<void> | undefined;
+const shutdown = (signal: "SIGTERM" | "SIGINT"): Promise<void> => {
+  if (shutdownPromise) return shutdownPromise;
+  shutdownPromise = (async () => {
+    app.log.info({ signal }, "graceful shutdown started");
+    try { await app.close(); }
+    catch (error) { app.log.error({ err: error, signal }, "graceful shutdown failed"); process.exitCode = 1; }
+  })();
+  return shutdownPromise;
+};
+process.once("SIGTERM", () => { void shutdown("SIGTERM"); });
+process.once("SIGINT", () => { void shutdown("SIGINT"); });
