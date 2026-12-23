@@ -114,6 +114,14 @@ test("S3 rejects insecure remote endpoints and URL-embedded secrets", () => {
     S3_BUCKET: "joyo-media", S3_ACCESS_KEY_ID: "key", S3_SECRET_ACCESS_KEY: "secret",
     S3_ENDPOINT: "https://user:secret@storage.example.com"
   }), /must not contain credentials/);
+  assert.throws(() => validateIntegrationEnvironment({
+    S3_BUCKET: "joyo-media", S3_ACCESS_KEY_ID: "key", S3_SECRET_ACCESS_KEY: "secret",
+    S3_ENDPOINT: "https://storage.example.com/?signature=leak"
+  }), /must not contain credentials/);
+  assert.throws(() => validateIntegrationEnvironment({
+    S3_BUCKET: "joyo-media", S3_ACCESS_KEY_ID: "key", S3_SECRET_ACCESS_KEY: "secret",
+    S3_ENDPOINT: "https://storage.example.com/#fragment"
+  }), /must not contain credentials/);
 });
 
 test("blank optional integration values are treated as unset", () => {
