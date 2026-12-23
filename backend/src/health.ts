@@ -2,7 +2,6 @@ function runProbeWithTimeout<T>(probe: () => Promise<T>, timeoutMs: number): Pro
   let timer: NodeJS.Timeout | undefined;
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject(new Error("HEALTH_CHECK_TIMEOUT")), timeoutMs);
-    timer.unref();
   });
   return Promise.race([Promise.resolve().then(probe), timeout]).finally(() => {
     if (timer) clearTimeout(timer);
