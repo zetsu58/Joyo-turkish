@@ -297,3 +297,14 @@ Execution status: cases 162–171 are specifications only; no LiveKit cloud requ
 181. Failed media-token or SDK connection attempts end the server call and clear local pending state.
 
 Execution status: cases 172–181 are specifications only; Android compilation, coroutine tests and two-device LiveKit tests have not been run.
+
+
+## Direct-call final authorization and incoming inbox cases
+
+182. Media-token issuance rechecks accepted friendship in addition to active account and block state.
+183. If friendship is removed after invitation acceptance but before token issuance, media credentials are denied.
+184. Android can refresh its incoming call invitation inbox from the authenticated endpoint.
+185. Android can decline an incoming invitation and removes it from local pending state only after server success.
+186. Caller can explicitly cancel a pending invitation from the ViewModel.
+
+Execution status: cases 182–186 are specifications only; no Android UI, build or runtime test has been executed.
