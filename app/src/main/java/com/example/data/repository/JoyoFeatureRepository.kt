@@ -1306,3 +1306,19 @@ class JoyoFeatureRepository(
         val response = api.cancelCallInvite("Bearer $token", inviteId)
         if (!response.isSuccessful) throw IllegalStateException("Çağrı daveti iptal edilemedi (HTTP ${response.code()}).")
     }
+
+
+    suspend fun fetchDirectCallMediaToken(inviteId: String): Result<DirectCallMediaTokenDto> = runCatching {
+        require(runCatching { UUID.fromString(inviteId) }.isSuccess) { "Geçersiz çağrı kimliği." }
+        val token = actorActionToken()
+        val response = api.fetchDirectCallMediaToken("Bearer $token", inviteId)
+        if (!response.isSuccessful) throw IllegalStateException(if (response.code() == 503) "Sesli arama sunucusu henüz yapılandırılmadı." else "Ses bağlantısı alınamadı (HTTP ${response.code()}).")
+        response.body() ?: throw IllegalStateException("Ses bağlantısı yanıtı boş.")
+    }
+
+    suspend fun endDirectCall(inviteId: String): Result<Unit> = runCatching {
+        require(runCatching { UUID.fromString(inviteId) }.isSuccess) { "Geçersiz çağrı kimliği." }
+        val token = actorActionToken()
+        val response = api.endDirectCall("Bearer $token", inviteId)
+        if (!response.isSuccessful) throw IllegalStateException("Çağrı sonlandırılamadı (HTTP ${response.code()}).")
+    }
