@@ -320,3 +320,12 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 - No automated tests or live API checks have been run for this change.
 
 - Android now includes `PublicProfileSummaryCard`, which renders only server-approved public display name, location, bio and non-null age. A Compose instrumentation test covers anonymous-name rendering and hidden-age suppression. The component is reusable but has not yet been connected to profile navigation; the test has been authored, not executed.
+
+
+## Public profile UI integration update
+
+- The Moments feed now exposes a "Profili Gör" action for non-owner posts.
+- The action calls the existing authenticated public-profile repository contract and renders `PublicProfileSummaryCard` in a dismissible dialog.
+- The ViewModel tracks loading state, cancels an older request when another profile is selected, and ignores stale results.
+- This is UI wiring only; it does not remove raw author UUIDs from the Moments API or complete anonymous identity protection.
+- Instrumentation/build validation has not been run.
