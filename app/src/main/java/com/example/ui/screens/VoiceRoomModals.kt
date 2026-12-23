@@ -74,6 +74,7 @@ import com.example.domain.model.SpeakerRequestItem
 import com.example.domain.model.VoiceRoomSeat
 import com.example.domain.model.VoiceRoomSummary
 import java.text.SimpleDateFormat
+import java.time.Instant
 import java.util.Date
 import java.util.Locale
 
@@ -302,7 +303,12 @@ fun SpeakerQueueAndParticipantsSheet(
                             Text("Moderasyon geçmişi", style = MaterialTheme.typography.titleSmall)
                             TextButton(onClick = onRefreshModerationActions) { Text("Yenile") }
                         }
-                        val activeBans = moderationActions.filter { it.action == "BAN" && it.revokedAt == null }
+                        val activeBans = moderationActions.filter { action ->
+                            action.action == "BAN" && action.revokedAt == null &&
+                                (action.expiresAt == null || runCatching {
+                                    Instant.parse(action.expiresAt).isAfter(Instant.now())
+                                }.getOrDefault(false))
+                        }
                         if (activeBans.isEmpty()) {
                             Text("Aktif yasak kaydı görünmüyor.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         } else {
