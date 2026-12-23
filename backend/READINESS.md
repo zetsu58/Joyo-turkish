@@ -756,3 +756,13 @@ Discovery UI follow-up: the profile card now exposes a confirmation step for blo
 - Use `npm run test:services:up` and `npm run test:services:check` for loopback-only PostgreSQL/Redis.
 - `npm run test:local` combines the non-mutating dependency check with Prisma validation, TypeScript compilation and the unit suite.
 - `npm run test:services:down` stops containers but retains named volumes. The local test environment is never a production configuration.
+
+
+## Follow-up static audit — 2026-12-23
+
+- Corrected Firebase service-account email validation and aligned the mismatch regression expectation.
+- Google Play package name and service-account JSON are now required as a complete pair; service-account email/private-key fields and RTDN audience query strings are validated.
+- LiveKit webhook event ordering now tolerates equal second-precision timestamps and compares event-vs-join time at second precision to avoid dropping valid events within the join second.
+- Added focused regression cases for stale/equal/new event timestamps and join-time precision.
+- A separate local Node.js check executed 19 focused assertions for the Firebase/Play validators and LiveKit time-ordering rules. This is **not** a run of the repository's full TypeScript test suite.
+- Still pending: install backend dependencies, run `npm run db:validate`, `npm run build`, `npm run test:unit`, replay migrations on disposable PostgreSQL, and run Android Gradle unit/build/device tests. Docker and repository checkout are not available in this execution environment; no CI run exists for the latest push.
