@@ -27,6 +27,12 @@ Optional integrations (enable only after configuring the corresponding provider)
 
 Never commit real credentials to GitHub. Set them in the hosting provider's secret/environment settings.
 
+## Startup configuration validation
+
+- `config.ts` validates LiveKit credential pairing and secure URL scheme, Google Play package/service-account JSON, RTDN audience/email pairing, 32-byte payout encryption key, and complete S3 credentials/secure endpoint before the API starts.
+- Optional integrations may remain unset for basic API smoke tests; partial configurations fail at startup instead of failing later on a user request.
+- Run `npm run test:config` for the environment validation suite. The tests are authored but have not been executed in this session.
+
 ## Google identity and Play billing release gate
 
 - Google sign-in source flow exists on Android (Credential Manager) and backend (`POST /api/v1/auth/google`). It is disabled until `GOOGLE_WEB_CLIENT_ID` is set on both sides to the same Web OAuth client ID. Android OAuth client registration must use the exact `applicationId` and signing certificate fingerprints; the Web client ID is the server audience, not the Android client ID. The Android flow now asks the backend whether an account exists before showing first-registration details, uses Google's stable `uniqueId` plus the credential email, and rejects conflicting subject/email links. ID tokens are size-bounded and email verification must be boolean true.
