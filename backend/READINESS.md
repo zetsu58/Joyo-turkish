@@ -318,3 +318,5 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 - The shared verified-user guard in `backend/src/social.ts` now sets `Cache-Control: private, no-store, max-age=0`, `Pragma: no-cache`, `Expires: 0` and `Vary: Authorization` before token validation. This covers authenticated blocks, Moments, messages, friends, friend requests and comment routes, including rejected requests.
 - This is a cache-isolation improvement only. It does not remove raw account IDs from Moments/comments/friends payloads; that requires a coordinated client action-reference migration.
 - No automated tests or live API checks have been run for this change.
+
+- Android now includes `PublicProfileSummaryCard`, which renders only server-approved public display name, location, bio and non-null age. A Compose instrumentation test covers anonymous-name rendering and hidden-age suppression. The component is reusable but has not yet been connected to profile navigation; the test has been authored, not executed.
