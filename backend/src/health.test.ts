@@ -39,3 +39,39 @@ test("readiness probes PostgreSQL and Redis concurrently", async () => {
   assert.equal(redisStarted, true);
   assert.equal(result.ready, true);
 });
+
+test("readiness marks a database probe timeout as unavailable", async () => {
+  const result = await getReadiness({
+    database: () => new Promise(() => undefined)
+  }, 5);
+  assert.equal(result.ready, false);
+  assert.equal(result.checks.database, "unavailable");
+});
+
+test("readiness marks a Redis probe timeout as unavailable", async () => {
+  const result = await getReadiness({
+    database: async () => 1,
+    redis: () => new Promise(() => undefined)
+  }, 5);
+  assert.equal(result.ready, false);
+  assert.equal(result.checks.redis, "unavailable");
+});
+
+test("readiness starts both probes before either dependency resolves", async () => {
+  let databaseStarted = false;
+  let redisStarted = false;
+  let releaseDatabase: (() => void) | undefined;
+  let releaseRedis: (() => void) | undefined;
+  const databasePromise = new Promise<void>(resolve => { releaseDatabase = resolve; });
+  const redisPromise = new Promise<string>(resolve => { releaseRedis = resolve; });
+  const pending = getReadiness({
+    database: async () => { databaseStarted = true; await databasePromise; },
+    redis: async () => { redisStarted = true; return redisPromise; }
+  });
+  await Promise.resolve();
+  assert.equal(databaseStarted, true);
+  assert.equal(redisStarted, true);
+  releaseDatabase?.();
+  releaseRedis?.("PONG");
+  assert.equal((await pending).ready, true);
+});
