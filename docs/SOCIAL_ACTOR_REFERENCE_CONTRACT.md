@@ -61,3 +61,8 @@ The Android Retrofit and repository layers now expose all five actions. The Mome
 The Moments card and comment rows wire profile navigation, friend request and block through actorRef. The Moments card also opens a reason-selection user-report dialog. A report transaction stores the report, creates the viewer's block and removes either-direction friendship edges.
 
 All added routes and UI paths are code changes only. API integration tests and Android build/instrumentation tests have not been executed.
+
+
+## Blocked-list client migration
+
+The authenticated `GET /api/v1/blocks` projection now includes a viewer-bound actorRef per blocked account and masks usernames when the target enables account-wide anonymity. The legacy userId remains temporarily for compatibility. Android maps actorRef into the transient UI profile object; the blocked-user screen passes that reference to the ViewModel, which prefers the actor-reference unblock endpoint. Old cached entries without actorRef retain the legacy fallback. Actor-reference unblock is rate-limited. The Compose tests are authored but have not been executed.
