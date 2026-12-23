@@ -38,6 +38,8 @@ export async function registerPrivacyRoutes(app: FastifyInstance, authenticate: 
   app.get("/api/v1/privacy/me", {
     config: { rateLimit: { max: 60, timeWindow: "1 minute" } }
   }, async (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    reply.header("Vary", "Authorization");
     const userId = await authenticate(req, reply);
     if (!userId) return;
     const profile = await prisma.profile.upsert({
@@ -52,6 +54,8 @@ export async function registerPrivacyRoutes(app: FastifyInstance, authenticate: 
   app.patch("/api/v1/privacy/me", {
     config: { rateLimit: { max: 30, timeWindow: "1 minute" } }
   }, async (req, reply) => {
+    reply.header("Cache-Control", "private, no-store");
+    reply.header("Vary", "Authorization");
     const userId = await authenticate(req, reply);
     if (!userId) return;
     const parsed = privacyPatch.safeParse(req.body);
