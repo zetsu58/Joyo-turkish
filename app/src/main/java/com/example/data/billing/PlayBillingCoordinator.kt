@@ -57,6 +57,7 @@ class PlayBillingCoordinator(
 ) {
     private val billingConnected = AtomicBoolean(false)
     private val productQueryInFlight = AtomicBoolean(false)
+    private val connectionInFlight = AtomicBoolean(false)
     @Volatile private var connectionError: String? = null
     @Volatile private var queriedProducts: Map<String, ProductDetails> = emptyMap()
     @Volatile private var purchaseUpdateHandler: ((List<Purchase>) -> Unit)? = null
@@ -92,8 +93,10 @@ class PlayBillingCoordinator(
 
     private fun connectToPlayStore() {
         if (billingClient.isReady || billingConnected.get()) return
+        if (!connectionInFlight.compareAndSet(false, true)) return
         billingClient.startConnection(object : BillingClientStateListener {
             override fun onBillingSetupFinished(result: BillingResult) {
+                connectionInFlight.set(false)
                 if (result.responseCode == BillingClient.BillingResponseCode.OK) {
                     billingConnected.set(true)
                     connectionError = null
@@ -107,6 +110,7 @@ class PlayBillingCoordinator(
             }
 
             override fun onBillingServiceDisconnected() {
+                connectionInFlight.set(false)
                 billingConnected.set(false)
                 connectionError = "Google Play bağlantısı kesildi. Otomatik yeniden bağlantı bekleniyor."
             }
@@ -114,6 +118,7 @@ class PlayBillingCoordinator(
     }
 
     private fun queryStoreProducts() {
+        if (!billingClient.isReady) return
         if (!productQueryInFlight.compareAndSet(false, true)) return
         val products = PlayBillingCatalog.products.map { spec ->
             QueryProductDetailsParams.Product.newBuilder()
@@ -244,6 +249,8 @@ class PlayBillingCoordinator(
     fun getLoadedStoreProductIds(): Set<String> = queriedProducts.keys
 
     fun close() {
+        connectionInFlight.set(false)
+        billingConnected.set(false)
         billingClient.endConnection()
     }
 
