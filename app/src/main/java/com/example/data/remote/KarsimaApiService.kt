@@ -136,6 +136,8 @@ data class DirectCallInviteDto(val id: String, val callerRef: String? = null, va
 data class DirectCallInvitesResponseDto(val invites: List<DirectCallInviteDto> = emptyList())
 @JsonClass(generateAdapter = true)
 data class DirectCallInviteResponseRequestDto(val decision: String)
+@JsonClass(generateAdapter = true)
+data class DirectCallMediaTokenDto(val url: String, val roomName: String, val token: String, val expiresAtMillis: Long, val audioOnly: Boolean = true)
 
 @JsonClass(generateAdapter = true)
 data class SocialActorActionResponseDto(
@@ -631,6 +633,12 @@ interface KarsimaApiService {
 
     @POST("api/v1/social/call-invites/{inviteId}/respond")
     suspend fun respondToCallInvite(@Header("Authorization") bearerToken: String, @Path("inviteId") inviteId: String, @Body body: DirectCallInviteResponseRequestDto): Response<DirectCallInviteDto>
+
+    @POST("api/v1/social/call-invites/{inviteId}/media-token")
+    suspend fun fetchDirectCallMediaToken(@Header("Authorization") bearerToken: String, @Path("inviteId") inviteId: String): Response<DirectCallMediaTokenDto>
+
+    @POST("api/v1/social/call-invites/{inviteId}/end")
+    suspend fun endDirectCall(@Header("Authorization") bearerToken: String, @Path("inviteId") inviteId: String): Response<Unit>
 
     @POST("api/v1/social/call-invites/{inviteId}/cancel")
     suspend fun cancelCallInvite(@Header("Authorization") bearerToken: String, @Path("inviteId") inviteId: String): Response<Unit>
