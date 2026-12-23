@@ -41,7 +41,7 @@ Status: implementation plan based on the current `main` source review. This docu
 ## Implementation order
 
 1. Inventory and add public profile DTO/read endpoint, with age/charm/publisher badge redaction.
-2. Remove raw identity leakage from anonymous Moments/comment DTOs using opaque action references; update Android DTOs and actions together.
+2. Complete the Moments profile-preview UI using the existing privacy-filtered public-profile endpoint (implemented); then remove raw identity leakage from anonymous Moments/comment DTOs using opaque action references and update Android DTOs/actions together.
 3. Implement leaderboard filtering and anonymous row serialization.
 4. Add room-entry and winner-announcement event producers, then suppress only the relevant public event while preserving room membership and reward accounting.
 5. Implement greeting eligibility checks.
@@ -60,3 +60,8 @@ Status: implementation plan based on the current `main` source review. This docu
 ## Validation status
 
 No build, integration test, migration, load test, or production deployment is implied by this plan. Validate on a disposable environment before production rollout.
+
+
+## December 2026 UI wiring note
+
+The Moments feed now offers a profile-preview action backed by the existing public-profile API. The preview uses the server-filtered DTO and does not expose email, birth date or account ID in its rendered card. The feed's transport DTO still contains raw `authorId` and comment DTOs still contain raw `userId`; anonymous identity protection therefore remains incomplete until the opaque-reference migration is implemented end-to-end.
