@@ -26,9 +26,6 @@ import com.example.data.remote.CoinBankMovementsResponseDto
 import com.example.data.remote.PublisherQuotaSnapshotDto
 import com.example.data.remote.PublisherQuotaHistoryResponseDto
 import com.example.data.remote.PublisherQuotaClaimResponseDto
-import com.example.data.remote.PublisherQuotaSnapshotDto
-import com.example.data.remote.PublisherQuotaHistoryResponseDto
-import com.example.data.remote.PublisherQuotaClaimResponseDto
 import com.example.data.remote.BackendUnavailableException
 import com.example.data.remote.ClaimNonceRequestDto
 import com.example.data.remote.KarsimaApiService
