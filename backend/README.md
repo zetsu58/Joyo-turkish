@@ -10,6 +10,13 @@ Additive production API for the existing Kotlin/Jetpack Compose Android applicat
 4. Run `npm run dev`. For a database created from reviewed migrations, use `npm run db:migrate:deploy` instead of `db:push`.
 5. Stop local dependencies with `docker compose -f docker-compose.test.yml down`; add `-v` only when you intentionally want to delete the local test data.
 
+## Validation commands
+
+- `npm run db:validate` checks the Prisma schema against the configured datasource without applying migrations.
+- `npm run build` compiles the TypeScript API.
+- `npm run test:unit` runs the backend pure/unit regression suite.
+- `npm run preflight` runs schema validation, TypeScript build and unit tests in sequence. It requires a valid `DATABASE_URL`; it does not connect to or migrate a database.
+
 ## Startup environment validation
 
 The API validates external integration settings before listening. LiveKit credentials must be a complete triplet and use a secure production URL. Google Play package/service-account settings, RTDN audience/service-account email, payout encryption key and S3 credentials are checked for completeness and format. Optional integrations may remain entirely unset for a basic API smoke test; partial configurations fail at startup. Run `npm run test:config` for the pure validation suite.
