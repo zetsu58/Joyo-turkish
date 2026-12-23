@@ -998,6 +998,7 @@ class JoyoViewModel(
                     liveAudioMicEnabled = false,
                     remoteRoomParticipants = null
                 )
+            _remoteRoomModerationActions.value = emptyList()
             }
             stopAudioSessionIfIdle()
         }
@@ -1132,6 +1133,7 @@ class JoyoViewModel(
 
 
     fun refreshRemoteRoomModerationActions(roomId: String) {
+        _remoteRoomModerationActions.value = emptyList()
         viewModelScope.launch {
             voiceAgencyRepository.fetchRemoteRoomModerationActions(roomId)
                 .onSuccess { actions -> _remoteRoomModerationActions.value = actions }
