@@ -114,6 +114,7 @@ fun MainShellScreen(
     var showNotificationsDialog by rememberSaveable { mutableStateOf(false) }
 
     val joyoState by joyoViewModel.uiState.collectAsStateWithLifecycle()
+    val localContext = LocalContext.current
     LaunchedEffect(Unit) {
         while (true) {
             joyoViewModel.refreshIncomingDirectCallInvites()
@@ -124,14 +125,13 @@ fun MainShellScreen(
     LaunchedEffect(firstIncomingDirectCall?.id) {
         firstIncomingDirectCall?.let { invite ->
             JoyoNotificationHelper.postLocalNotification(
-                context = LocalContext.current,
+                context = localContext,
                 notificationId = invite.id.hashCode(),
                 title = "Gelen JOYO sesli araması",
                 body = invite.displayName?.takeIf { it.isNotBlank() } ?: "Bir arkadaşın seni sesli görüşmeye davet ediyor."
             )
         }
     }
-    val localContext = LocalContext.current
     val billingActivity = remember(localContext) {
         var currentContext: Context = localContext
         while (currentContext is ContextWrapper && currentContext !is Activity) {
