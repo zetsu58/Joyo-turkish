@@ -46,6 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -119,6 +120,9 @@ fun AgencyHubScreen(
     BackHandler(onBack = onBack)
     var selectedTab by rememberSaveable { mutableStateOf(AgencyTab.DIRECTORY) }
     val context = LocalContext.current
+    LaunchedEffect(selectedTab) {
+        if (selectedTab == AgencyTab.PUBLISHER_QUOTA) onRefreshPublisherQuota()
+    }
 
     // Başvuru form durumları
     var inviteCodeOrId by rememberSaveable { mutableStateOf("") }
