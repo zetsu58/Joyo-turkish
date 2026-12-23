@@ -90,3 +90,14 @@ Endpoint: `GET /api/v1/profiles/:userId`
 44. Compose profile summary renders age only when a non-null value is returned by the server.
 45. Profile summary does not display account ID, email, birth date or avatar object key.
 46. `PublicProfileSummaryCardTest` instrumentation tests are executed on an Android test target before release.
+
+
+## Moments profile preview integration
+
+47. Tapping "Profili Gör" on a Moment requests the authenticated public-profile endpoint.
+48. A profile with `protectProfile=true` is not rendered to a non-owner; the API denial is surfaced safely.
+49. While the profile request is pending, the UI shows a loading state rather than an empty or stale profile.
+50. A slower response for a previously selected author cannot overwrite the latest selected profile.
+51. Closing the profile preview cancels the pending request and clears the displayed profile.
+52. The preview uses only `PublicProfileSummaryCard` and server-returned allowlisted fields.
+53. The profile preview has an explicit close action and supports system back/dismiss behavior.
