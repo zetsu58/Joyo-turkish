@@ -670,7 +670,7 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
     if (target.seatIndex === null) return reply.code(409).send({ error: "MEMBER_NOT_ON_SEAT" });
     const demotion = await prisma.voiceRoomMember.updateMany({
       where: { id: target.id, seatIndex: target.seatIndex, role: target.role },
-      data: { seatIndex: null }
+      data: roomSeatDemotionPatch(target.role)
     });
     if (demotion.count !== 1) return reply.code(409).send({ error: "ROOM_MEMBER_STATE_CHANGED" });
     try {
