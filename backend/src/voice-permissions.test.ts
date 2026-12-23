@@ -75,3 +75,30 @@ test("demoting a speaker preserves speaker role in the stored record", () => {
     seatIndex: null
   });
 });
+
+import { canMemberPublishAudio, canModerateTarget } from "./voice-permissions.js";
+
+test("muted seated speaker cannot publish", () => {
+  assert.equal(canMemberPublishAudio("SPEAKER", 2, true), false);
+});
+
+test("unmuted seated moderator can publish", () => {
+  assert.equal(canMemberPublishAudio("MODERATOR", 3, false), true);
+});
+
+test("unmuted listener without seat cannot publish", () => {
+  assert.equal(canMemberPublishAudio("LISTENER", null, false), false);
+});
+
+test("moderator cannot moderate host, another moderator or self", () => {
+  const base = { actorId: "moderator-1", actorRole: "MODERATOR", hostId: "host", targetId: "user", targetRole: "LISTENER" };
+  assert.equal(canModerateTarget({ ...base, targetId: "host", targetRole: "HOST" }), false);
+  assert.equal(canModerateTarget({ ...base, targetId: "moderator-2", targetRole: "MODERATOR" }), false);
+  assert.equal(canModerateTarget({ ...base, targetId: "moderator-1" }), false);
+});
+
+test("host can moderate members but cannot target self", () => {
+  const base = { actorId: "host", actorRole: "HOST", hostId: "host", targetId: "member", targetRole: "MODERATOR" };
+  assert.equal(canModerateTarget(base), true);
+  assert.equal(canModerateTarget({ ...base, targetId: "host", targetRole: "HOST" }), false);
+});
