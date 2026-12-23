@@ -50,6 +50,10 @@ Google giriş, Play Console ürünleri, Android Publisher hizmet hesabı, lisans
 
 ## 4. Derleme ve Test Durumu
 
+### İlk yerel backend bağlantı testi
+
+`backend/docker-compose.test.yml` yalnızca yerel test için PostgreSQL 16 ve Redis 7 başlatır. Android emülatöründe API adresi için `KARSIMA_API_BASE_URL=http://10.0.2.2:8080/` Gradle property/environment variable kullanılır; fiziksel cihazda aynı ağdaki bilgisayarın LAN IP adresi ve yerel ağ erişimi gerekir. Üretim/release derlemesinde HTTPS zorunludur.
+
 - **Bu GitHub incelemesinde derleme/test çalıştırılmadı.** Önceki proje notlarında Android derlemesi ve JVM testlerinin geçtiği belirtilmiş olsa da bu commit serisi için yeniden doğrulanmış değildir.
 - **Android doğrulaması:** AI Studio veya Android Studio'da `./gradlew assembleDebug`, `./gradlew testDebugUnitTest` ve cihaz üzerinde mikrofon/arka plan ses oturumu testleri çalıştırılmalıdır.
 - **Backend doğrulaması:** `backend/READINESS.md` içindeki Prisma doğrulama, TypeScript build, yeni veritabanı ilk açılışı ve API smoke testleri tamamlanmalıdır.
