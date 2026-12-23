@@ -528,7 +528,14 @@ fun MainShellScreen(
                 coinBankReport = coinBankReport,
                 reportLoading = joyoState.isAgencyReportLoading,
                 reportError = joyoState.agencyReportError,
-                onRefreshFinancialReports = { profile.agencyId?.let { agencyId -> joyoViewModel.refreshAgencyFinancialReports(agencyId) } },\n                publisherQuota = joyoState.publisherQuota,\n                publisherQuotaHistory = joyoState.publisherQuotaHistory,\n                publisherQuotaLoading = joyoState.publisherQuotaLoading,\n                publisherQuotaError = joyoState.publisherQuotaError,\n                publisherQuotaClaimingPlanId = joyoState.publisherQuotaClaimingPlanId,\n                onRefreshPublisherQuota = joyoViewModel::refreshPublisherQuota,\n                onClaimPublisherQuota = joyoViewModel::claimPublisherQuota
+                onRefreshFinancialReports = { profile.agencyId?.let { agencyId -> joyoViewModel.refreshAgencyFinancialReports(agencyId) } },
+                publisherQuota = joyoState.publisherQuota,
+                publisherQuotaHistory = joyoState.publisherQuotaHistory,
+                publisherQuotaLoading = joyoState.publisherQuotaLoading,
+                publisherQuotaError = joyoState.publisherQuotaError,
+                publisherQuotaClaimingPlanId = joyoState.publisherQuotaClaimingPlanId,
+                onRefreshPublisherQuota = joyoViewModel::refreshPublisherQuota,
+                onClaimPublisherQuota = joyoViewModel::claimPublisherQuota
             )
             return
         }
