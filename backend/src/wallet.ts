@@ -4,6 +4,7 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:
 import { Prisma } from "@prisma/client";
 import { prisma } from "./db.js";
 import { getRoomGiftDefinition, isValidGiftIdempotencyKey, roomGiftRequestSchema, roomIdSchema } from "./room-gifts.js";
+import { isValidCanonicalUuid, isValidPayoutReference, isValidTurkishIban, isValidWalletIdempotencyKey, isValidWithdrawalAmount, normalizeTurkishIban } from "./wallet-validation.js";
 
 type AuthUser = (req: FastifyRequest, reply: FastifyReply, allowUnverified?: boolean) => Promise<string | null>;
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -66,7 +67,6 @@ function decryptPayout(value: string): string {
     decipher.final()
   ]).toString("utf8");
 }
-import { isValidCanonicalUuid, isValidPayoutReference, isValidTurkishIban, isValidWalletIdempotencyKey, isValidWithdrawalAmount, normalizeTurkishIban } from "./wallet-validation.js";
 function effectiveVip(wallet: { vipTier: string; vipExpiresAt: Date | null } | null) {
   if (!wallet || wallet.vipTier === "STANDARD") return { vipTier: "STANDARD", vipExpiresAtMillis: null };
   if (wallet.vipExpiresAt && wallet.vipExpiresAt.getTime() <= Date.now()) {
@@ -654,7 +654,7 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
     const params = req.params as { id?: string };
     const body = req.body as { action?: string };
     const id = typeof params.id === "string" ? params.id : "";
-    if (!/^[0-9a-f-]{36}$/i.test(id) || !["APPROVE", "REJECT"].includes(body?.action ?? "")) {
+    if (!isValidCanonicalUuid(id) || !["APPROVE", "REJECT"].includes(body?.action ?? "")) {
       return reply.code(400).send({ error: "INVALID_WITHDRAWAL_REVIEW_INPUT" });
     }
     try {
