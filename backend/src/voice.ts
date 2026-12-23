@@ -4,7 +4,8 @@ import { SignJWT, jwtVerify } from "jose";
 import { z } from "zod";
 import type { FastifyInstance } from "fastify";
 import { config } from "./config.js";
-import { prisma } from "./db.js";\nimport { splitMicSessionByUtcWeek } from "./publisher-quota.js";
+import { prisma } from "./db.js";
+import { splitMicSessionByUtcWeek } from "./publisher-quota.js";
 
 const accessKey = new TextEncoder().encode(config.JWT_ACCESS_SECRET);
 const roomCapacities = [8, 10, 12, 14, 16, 17, 20, 24, 30, 48] as const;
