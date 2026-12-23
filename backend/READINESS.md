@@ -690,3 +690,11 @@ Discovery UI follow-up: the profile card now exposes a confirmation step for blo
 - Admin Play billing and withdrawal list limits now reject malformed/out-of-range values instead of silently coercing them.
 - Added 43 pure Play billing/Pub/Sub regression cases and `npm run test:play-billing-validation` / `npm run test:billing`.
 - **Not executed:** Play billing unit tests, backend TypeScript build, Prisma validation, Pub/Sub authenticated delivery tests, PostgreSQL concurrent reversal tests, or deployment.
+
+
+## Media upload hardening (2026-12-23)
+
+- Upload MIME and size policy is centralized in a pure allowlist helper. Unsupported/prototype MIME keys, non-safe integers, non-positive sizes and per-type oversize files are rejected before a media row is created.
+- Completion compares exact S3 Content-Length and Content-Type with the pending asset record. A successful completion uses a conditional PENDING-to-READY update so parallel completion calls cannot both claim the transition; a rejected or changed asset cannot be resurrected by a stale request.
+- Metadata mismatch cleanup only marks a still-pending asset rejected. These checks validate object metadata, not actual file signatures or malware status; content scanning/signature inspection is still required before production public delivery.
+- Added pure regression tests and test:media-validation / test:uploads scripts. Tests have been authored but not executed in this environment.
