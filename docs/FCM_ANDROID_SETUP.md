@@ -54,3 +54,10 @@ The backend sends a data-only FCM message with high Android priority and a 45-se
 - Device sends settle independently. One failed device does not stop sends to other devices; aggregate failure is reported after all sends settle.
 - Each FCM HTTP request is bounded to eight seconds. Provider response bodies are not copied into logs/errors.
 - Invitation creation remains independent from push success; authenticated foreground inbox polling remains authoritative.
+
+
+## Token rotation and logout consistency
+
+- A newly registered token replaces the previous token for the same authenticated user/device in a transaction, avoiding duplicate sends to a device after token rotation.
+- Logout revokes the matching refresh session and deletes that user's push tokens for the same device in one transaction. Other devices remain registered.
+- Database rollback, concurrent refresh and two-device isolation still require integration tests.
