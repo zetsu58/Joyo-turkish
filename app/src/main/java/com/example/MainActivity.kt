@@ -44,7 +44,13 @@ import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.example.data.local.SessionDataStore
+import com.example.notifications.JoyoPushRegistration
 import com.example.domain.model.UserSettingsPreferences
 import com.example.security.BiometricAuthHelper
 import com.example.ui.components.KarsimaMessageBanner
@@ -66,6 +72,13 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val pushSessionStore = SessionDataStore(applicationContext)
+        lifecycleScope.launch {
+            val session = pushSessionStore.sessionFlow.first()
+            if (!session.userId.isNullOrBlank()) {
+                withContext(Dispatchers.IO) { JoyoPushRegistration.sync(applicationContext) }
+            }
+        }
         setContent {
             val sessionStore = remember(applicationContext) { SessionDataStore(applicationContext) }
             val appSettings by sessionStore.settingsFlow.collectAsStateWithLifecycle(
