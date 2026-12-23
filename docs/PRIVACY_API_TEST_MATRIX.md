@@ -190,3 +190,20 @@ Execution status: cases 92–104 have not been executed. No production database 
 114. Backend route integration tests verify viewer binding, rate limits, block/friendship side effects and report transaction rollback behavior.
 
 Execution status: cases 105–114 are specifications only; no Android build, instrumentation tests, backend typecheck or API integration tests have been run.
+
+
+## Blocked-list actor-reference rollout
+
+115. `GET /api/v1/blocks` returns a viewer-bound actorRef for every blocked user.
+116. Blocked-list usernames respect the target profile's anonymousEverywhere preference.
+117. Actor references in the blocked list cannot be reused by a different viewer.
+118. Actor-reference unblock removes only the authenticated viewer's block edge.
+119. Actor-reference unblock is rate-limited and rejects expired, malformed or tampered references.
+120. Android blocked-list mapping preserves actorRef in the transient UserProfile UI model without writing it into the Room account table.
+121. BlockedUsersScreen passes actorRef to the ViewModel when present and falls back to the legacy ID only for old cached entries.
+122. Compose test verifies referenced entries pass the opaque token to the unblock callback.
+123. Compose test verifies legacy cached entries retain their existing fallback behavior.
+124. The ViewModel chooses actor-reference unblock when the current blocked-list item has a reference, and refreshes the list after success.
+125. Backend integration tests must verify that actor-reference unblock does not remove the reverse-direction block edge.
+
+Execution status: cases 115–125 are authored specifications. Android build, instrumentation and backend integration tests have not been run.
