@@ -621,7 +621,7 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
     try {
       const promotion = await prisma.voiceRoomMember.updateMany({
         where: { id: target.id, seatIndex: null, role: target.role },
-        data: { seatIndex, role: "SPEAKER" }
+        data: { seatIndex }
       });
       if (promotion.count !== 1) return reply.code(409).send({ error: "ROOM_MEMBER_STATE_CHANGED" });
     } catch {
@@ -631,8 +631,8 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
       await syncLiveKitPublishPermission(room.id, target.userId, true);
     } catch (error) {
       await prisma.voiceRoomMember.updateMany({
-        where: { id: target.id, seatIndex: null, role: "LISTENER" },
-        data: { seatIndex: target.seatIndex, role: target.role }
+        where: { id: target.id, seatIndex, role: target.role },
+        data: { seatIndex: null }
       });
       await syncLiveKitPublishPermission(room.id, target.userId, target.role === "HOST" || target.seatIndex !== null).catch(rollbackError => {
         req.log.error({ err: rollbackError, roomId: room.id, targetUserId: target.userId }, "LiveKit promotion compensation failed");
@@ -669,15 +669,15 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
     if (target.seatIndex === null) return reply.code(409).send({ error: "MEMBER_NOT_ON_SEAT" });
     const demotion = await prisma.voiceRoomMember.updateMany({
       where: { id: target.id, seatIndex: target.seatIndex, role: target.role },
-      data: { seatIndex: null, role: "LISTENER" }
+      data: { seatIndex: null }
     });
     if (demotion.count !== 1) return reply.code(409).send({ error: "ROOM_MEMBER_STATE_CHANGED" });
     try {
       await syncLiveKitPublishPermission(room.id, target.userId, false);
     } catch (error) {
       await prisma.voiceRoomMember.updateMany({
-        where: { id: target.id, seatIndex, role: "SPEAKER" },
-        data: { seatIndex: target.seatIndex, role: target.role }
+        where: { id: target.id, seatIndex: null, role: target.role },
+        data: { seatIndex: target.seatIndex }
       });
       await syncLiveKitPublishPermission(room.id, target.userId, target.role === "HOST" || target.seatIndex !== null).catch(rollbackError => {
         req.log.error({ err: rollbackError, roomId: room.id, targetUserId: target.userId }, "LiveKit demotion compensation failed");
