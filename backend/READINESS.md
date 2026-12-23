@@ -748,3 +748,11 @@ Discovery UI follow-up: the profile card now exposes a confirmation step for blo
 - Verify both containers without writing test data using `npm run test:services:check`.
 - Stop with `npm run test:services:down`; named volumes are retained.
 - The health check does not run migrations, issue SQL writes, or access production resources.
+
+
+## Reproducible local environment
+
+- Copy `.env.test.example` to `.env` from the backend directory and replace the local JWT placeholder.
+- Use `npm run test:services:up` and `npm run test:services:check` for loopback-only PostgreSQL/Redis.
+- `npm run test:local` combines the non-mutating dependency check with Prisma validation, TypeScript compilation and the unit suite.
+- `npm run test:services:down` stops containers but retains named volumes. The local test environment is never a production configuration.
