@@ -1276,3 +1276,33 @@ class JoyoFeatureRepository(
         val isVip: Boolean
     )
 }
+
+
+    suspend fun createActorCallInvite(actorRef: String): Result<DirectCallInviteDto> = runCatching {
+        require(actorRef.startsWith("v1.") && actorRef.length <= 2048) { "Geçersiz kullanıcı referansı." }
+        val token = actorActionToken()
+        val response = api.createActorCallInvite("Bearer $token", actorRef, DirectCallInviteCreateRequestDto())
+        if (!response.isSuccessful) throw IllegalStateException("Çağrı daveti gönderilemedi (HTTP ${response.code()}).")
+        response.body() ?: throw IllegalStateException("Çağrı daveti yanıtı boş.")
+    }
+
+    suspend fun fetchIncomingCallInvites(): Result<List<DirectCallInviteDto>> = runCatching {
+        val token = actorActionToken()
+        val response = api.fetchIncomingCallInvites("Bearer $token")
+        if (!response.isSuccessful) throw IllegalStateException("Gelen çağrılar yüklenemedi (HTTP ${response.code()}).")
+        response.body()?.invites ?: emptyList()
+    }
+
+    suspend fun respondToActorCallInvite(inviteId: String, accept: Boolean): Result<Unit> = runCatching {
+        require(runCatching { UUID.fromString(inviteId) }.isSuccess) { "Geçersiz çağrı daveti." }
+        val token = actorActionToken()
+        val response = api.respondToCallInvite("Bearer $token", inviteId, DirectCallInviteResponseRequestDto(if (accept) "ACCEPT" else "DECLINE"))
+        if (!response.isSuccessful) throw IllegalStateException("Çağrı daveti yanıtlanamadı (HTTP ${response.code()}).")
+    }
+
+    suspend fun cancelActorCallInvite(inviteId: String): Result<Unit> = runCatching {
+        require(runCatching { UUID.fromString(inviteId) }.isSuccess) { "Geçersiz çağrı daveti." }
+        val token = actorActionToken()
+        val response = api.cancelCallInvite("Bearer $token", inviteId)
+        if (!response.isSuccessful) throw IllegalStateException("Çağrı daveti iptal edilemedi (HTTP ${response.code()}).")
+    }
