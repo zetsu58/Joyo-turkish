@@ -37,6 +37,7 @@ class RemoteAccountRepository(
                 "EMAIL_DELIVERY_FAILED" -> "Doğrulama e-postası gönderilemedi. Daha sonra tekrar dene."
                 "INVALID_OR_EXPIRED_CODE" -> "Kod hatalı veya süresi dolmuş."
                 "ACCOUNT_UNAVAILABLE" -> "Hesap şu anda kullanılamıyor."
+                "GOOGLE_ACCOUNT_LINK_CONFLICT" -> "Bu e-posta başka bir Google hesabına bağlı. Güvenlik için otomatik giriş engellendi."
                 else -> "Sunucu isteği başarısız oldu (" + response.code() + ")."
             }
             throw IllegalStateException(message)
