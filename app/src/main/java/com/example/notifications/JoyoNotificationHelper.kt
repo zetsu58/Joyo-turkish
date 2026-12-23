@@ -1,6 +1,7 @@
 package com.example.notifications
 
 import android.Manifest
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.PendingIntent
 import android.content.Intent
@@ -28,6 +29,7 @@ object JoyoNotificationHelper {
                     NotificationManager.IMPORTANCE_DEFAULT
                 ).apply {
                     description = "Arkadaşlık istekleri, yeni mesajlar ve güvenlik bildirimleri"
+                    lockscreenVisibility = Notification.VISIBILITY_PRIVATE
                 }
                 manager?.createNotificationChannel(channel)
             }
