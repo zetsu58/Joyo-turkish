@@ -358,7 +358,7 @@ Execution status: cases 199–203 are specifications only and have not been exec
 218. Run Android compilation, notification permission tests, lifecycle tests and two-device call tests; documentation alone is not a passing result.
 219. Direct-call microphone mute/unmute is controlled by the LiveKit participant and does not toggle Android's global `AudioManager.isMicrophoneMute` state.
 
-Execution status: cases 204–218 are authored specifications only. No Android build, instrumentation test, FCM delivery test or two-device audio test has been executed. FCM is not configured in this repository; incoming-call notifications currently depend on the active app polling the authenticated inbox.
+Execution status: cases 204–230 are authored specifications only. No Android build, instrumentation test, FCM delivery test, backend integration/concurrency test or two-device audio test has been executed. FCM is not configured in this repository; incoming-call notifications currently depend on the active app polling the authenticated inbox.
 
 
 ## Direct-call foreground polling, backend authorization and connection timeout
