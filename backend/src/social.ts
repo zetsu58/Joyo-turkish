@@ -583,16 +583,35 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     const calleeId = readSocialActorRef(p.data.actorRef, callerId);
     if (!calleeId || calleeId === callerId) return reply.code(404).send({ error: "ACTOR_NOT_FOUND" });
     if (await hasBlockBetween(callerId, calleeId)) return reply.code(403).send({ error: "USER_BLOCKED" });
-    const [callee, friendship, pending] = await Promise.all([
+    const [callee, friendship] = await Promise.all([
       prisma.user.findUnique({ where: { id: calleeId }, select: { status: true } }),
-      prisma.friendship.findFirst({ where: { status: "ACCEPTED", OR: [{ requesterId: callerId, recipientId: calleeId }, { requesterId: calleeId, recipientId: callerId }] }, select: { id: true } }),
-      prisma.directCallInvite.findFirst({ where: { status: "RINGING", expiresAt: { gt: new Date() }, OR: [{ callerId, calleeId }, { callerId: calleeId, calleeId: callerId }] }, select: { id: true } })
+      prisma.friendship.findFirst({ where: { status: "ACCEPTED", OR: [{ requesterId: callerId, recipientId: calleeId }, { requesterId: calleeId, recipientId: callerId }] }, select: { id: true } })
     ]);
     if (!callee || callee.status !== "ACTIVE" || !friendship) return reply.code(403).send({ error: "ACCEPTED_FRIENDSHIP_REQUIRED" });
-    if (pending) return reply.code(409).send({ error: "CALL_ALREADY_RINGING" });
-    const now = new Date();
-    const invite = await prisma.directCallInvite.create({ data: { callerId, calleeId, mode: "AUDIO", status: "RINGING", expiresAt: new Date(now.getTime() + 45_000) }, select: { id: true, mode: true, status: true, createdAt: true, expiresAt: true } });
-    return reply.code(201).send({ ...invite, callerRef: createSocialActorRef(callerId, calleeId) });
+
+    // Serialize both directions of a pair so simultaneous cross-invites cannot race past
+    // the pending-invite lookup. The sorted pair key is stable regardless of caller direction.
+    const pairLockKey = [callerId, calleeId].sort().join(":");
+    const result = await prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${pairLockKey}))`;
+      const pending = await tx.directCallInvite.findFirst({
+        where: {
+          status: "RINGING",
+          expiresAt: { gt: new Date() },
+          OR: [{ callerId, calleeId }, { callerId: calleeId, calleeId: callerId }]
+        },
+        select: { id: true }
+      });
+      if (pending) return { conflict: true as const };
+      const now = new Date();
+      const invite = await tx.directCallInvite.create({
+        data: { callerId, calleeId, mode: "AUDIO", status: "RINGING", expiresAt: new Date(now.getTime() + 45_000) },
+        select: { id: true, mode: true, status: true, createdAt: true, expiresAt: true }
+      });
+      return { conflict: false as const, invite };
+    });
+    if (result.conflict) return reply.code(409).send({ error: "CALL_ALREADY_RINGING" });
+    return reply.code(201).send({ ...result.invite, callerRef: createSocialActorRef(callerId, calleeId) });
   });
 
   app.get("/api/v1/social/call-invites/incoming", { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } }, async (req, reply) => {
