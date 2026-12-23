@@ -237,7 +237,7 @@ app.post("/api/v1/auth/password-reset/confirm", { config: { rateLimit: { max: 8,
   const p = z.object({ email: z.string().trim().email().max(320), code: z.string().regex(/^[0-9]{6}$/), newPassword: z.string().min(10).max(128) }).safeParse(req.body);
   if (!p.success) return reply.code(400).send({ error: "INVALID_INPUT" });
   const user = await prisma.user.findUnique({ where: { email: normalizeAuthEmail(p.data.email) } });
-  if (!user || !isSixDigitCode(p.data.code)) return reply.code(400).send({ error: "INVALID_OR_EXPIRED_CODE" });
+  if (!user || user.status !== "ACTIVE" || !isSixDigitCode(p.data.code)) return reply.code(400).send({ error: "INVALID_OR_EXPIRED_CODE" });
   const now = new Date();
   const record = await prisma.verificationCode.findFirst({ where: { userId: user.id, purpose: "PASSWORD_RESET", consumedAt: null, expiresAt: { gt: now }, attempts: { lt: 5 } }, orderBy: { createdAt: "desc" } });
   if (!record || record.codeHash !== hash(p.data.code)) {
