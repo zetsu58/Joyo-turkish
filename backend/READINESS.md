@@ -622,3 +622,5 @@ Discovery UI follow-up: the profile card now exposes a confirmation step for blo
 - The screen refreshes automatically when its tab becomes active.
 - Added two Moshi DTO parsing unit tests. They are authored but not executed.
 - **Outstanding:** run Gradle compilation/unit/Compose tests; verify the response contract against a migrated disposable PostgreSQL backend; verify a publisher, non-publisher, claim success, duplicate claim and history on two Android accounts. Do not treat the UI as production-ready until those gates pass.
+
+- Weekly claim semantics: the database uniqueness key permits one publisher quota reward per user and UTC week. The quota snapshot now marks all plans as claimed after any plan is claimed, preventing a second eligible plan from showing another active claim button.
