@@ -288,6 +288,7 @@ class JoyoViewModel(
     private var reconnectJob: Job? = null
     private var remoteRoomRosterJob: Job? = null
     private var incomingDirectCallRefreshJob: Job? = null
+    private var directCallWaitJob: Job? = null
 
     init {
         repository.setPlayPurchaseUpdateHandler { purchases ->
@@ -364,6 +365,8 @@ class JoyoViewModel(
     }
 
     override fun onCleared() {
+        directCallWaitJob?.cancel()
+        incomingDirectCallRefreshJob?.cancel()
         super.onCleared()
         repository.closePlayBillingConnection()
         stopAudioSessionIfIdle(forceRelease = true)
@@ -2177,15 +2180,44 @@ class JoyoViewModel(
     fun startDirectAudioCallWithFriend(friend: UserProfile) {
         val actorRef = friend.actorRef
         if (actorRef?.startsWith("v1.") == true) {
-            if (_uiState.value.activeDirectCallInviteId != null) return
+            val current = _uiState.value
+            if (current.activeDirectCallInviteId != null || current.directCallConnecting || current.directCallConnected) return
+            // Set the guard synchronously so rapid taps cannot create duplicate invitations.
+            _uiState.update {
+                it.copy(
+                    directCallConnecting = true,
+                    directCallError = null,
+                    directCallPeerLabel = friend.username ?: "JOYO üyesi"
+                )
+            }
             viewModelScope.launch {
-                _uiState.update { it.copy(directCallConnecting = true, directCallError = null, directCallPeerLabel = friend.username ?: "JOYO üyesi") }
                 repository.createActorCallInvite(actorRef).fold(
                     onSuccess = { invite ->
-                        _uiState.update { it.copy(activeDirectCallInviteId = invite.id, directCallConnecting = false, directCallPeerLabel = friend.username ?: "JOYO üyesi", bannerMessage = "Sesli arama daveti gönderildi.", bannerIsError = false) }
-                        waitForDirectCallAcceptance(invite.id, friend.username ?: "JOYO üyesi")
+                        _uiState.update {
+                            it.copy(
+                                activeDirectCallInviteId = invite.id,
+                                directCallConnecting = false,
+                                directCallPeerLabel = friend.username ?: "JOYO üyesi",
+                                bannerMessage = "Sesli arama daveti gönderildi.",
+                                bannerIsError = false
+                            )
+                        }
+                        directCallWaitJob?.cancel()
+                        directCallWaitJob = viewModelScope.launch {
+                            waitForDirectCallAcceptance(invite.id, friend.username ?: "JOYO üyesi")
+                        }
                     },
-                    onFailure = { error -> _uiState.update { it.copy(directCallConnecting = false, directCallError = error.message ?: "Çağrı daveti gönderilemedi.", bannerIsError = true) } }
+                    onFailure = { error ->
+                        _uiState.update {
+                            it.copy(
+                                activeDirectCallInviteId = null,
+                                directCallConnecting = false,
+                                directCallPeerLabel = null,
+                                directCallError = error.message ?: "Çağrı daveti gönderilemedi.",
+                                bannerIsError = true
+                            )
+                        }
+                    }
                 )
             }
             return
@@ -2202,31 +2234,76 @@ class JoyoViewModel(
         val liveSession = liveKitVoiceRoomSession ?: throw IllegalStateException("LiveKit oturumu kullanılamıyor.")
         val credentials = repository.fetchDirectCallMediaToken(inviteId).getOrThrow()
         liveSession.connect(inviteId, credentials.url, credentials.token, canPublishAudio = true)
-        _uiState.update { it.copy(activeDirectCallInviteId = inviteId, directCallPeerLabel = peerLabel, directCallConnecting = false, directCallConnected = true, directCallError = null, isMicMuted = true) }
-        startAudioSessionFor(title = "JOYO Sesli Görüşme", subtitle = "$peerLabel ile güvenli sesli görüşme", isMuted = true, startForegroundMicService = false, useSystemMicMute = false)
+        _uiState.update {
+            it.copy(
+                activeDirectCallInviteId = inviteId,
+                directCallPeerLabel = peerLabel,
+                directCallConnecting = false,
+                directCallConnected = true,
+                directCallError = null,
+                isMicMuted = true
+            )
+        }
+        // Start with the microphone disabled; foreground microphone service starts only after opt-in.
+        startAudioSessionFor(
+            title = "JOYO Sesli Görüşme",
+            subtitle = "$peerLabel ile güvenli sesli görüşme",
+            isMuted = true,
+            startForegroundMicService = false,
+            useSystemMicMute = false
+        )
     }
 
     private suspend fun waitForDirectCallAcceptance(inviteId: String, peerLabel: String) {
         repeat(23) {
             delay(2_000L)
-            when (repository.fetchDirectCallInviteStatus(inviteId).getOrNull()?.status) {
+            val status = repository.fetchDirectCallInviteStatus(inviteId).getOrNull()?.status
+            when (status) {
                 "ACCEPTED" -> {
                     runCatching { connectAcceptedDirectCall(inviteId, peerLabel) }.onFailure { error ->
+                        runCatching { liveKitVoiceRoomSession?.disconnect() }
                         repository.endDirectCall(inviteId)
-                        _uiState.update { it.copy(activeDirectCallInviteId = null, directCallConnecting = false, directCallConnected = false, directCallError = error.message ?: "Ses bağlantısı kurulamadı.", bannerIsError = true) }
+                        _uiState.update {
+                            it.copy(
+                                activeDirectCallInviteId = null,
+                                directCallConnecting = false,
+                                directCallConnected = false,
+                                directCallPeerLabel = null,
+                                directCallError = error.message ?: "Ses bağlantısı kurulamadı.",
+                                bannerIsError = true
+                            )
+                        }
                         stopAudioSessionIfIdle()
                     }
                     return
                 }
                 "DECLINED", "EXPIRED", "CANCELLED", "ENDED" -> {
-                    _uiState.update { it.copy(activeDirectCallInviteId = null, directCallConnecting = false, directCallConnected = false, directCallPeerLabel = null, bannerMessage = "Sesli arama daveti yanıtlanmadı.", bannerIsError = false) }
+                    _uiState.update {
+                        it.copy(
+                            activeDirectCallInviteId = null,
+                            directCallConnecting = false,
+                            directCallConnected = false,
+                            directCallPeerLabel = null,
+                            bannerMessage = "Sesli arama daveti yanıtlanmadı.",
+                            bannerIsError = false
+                        )
+                    }
                     stopAudioSessionIfIdle()
                     return
                 }
             }
         }
         repository.cancelActorCallInvite(inviteId)
-        _uiState.update { it.copy(activeDirectCallInviteId = null, directCallConnecting = false, directCallConnected = false, directCallPeerLabel = null, directCallError = "Çağrı süresi doldu.", bannerIsError = true) }
+        _uiState.update {
+            it.copy(
+                activeDirectCallInviteId = null,
+                directCallConnecting = false,
+                directCallConnected = false,
+                directCallPeerLabel = null,
+                directCallError = "Çağrı süresi doldu.",
+                bannerIsError = true
+            )
+        }
         stopAudioSessionIfIdle()
     }
 
@@ -2244,41 +2321,91 @@ class JoyoViewModel(
     fun declineIncomingDirectCall(inviteId: String) {
         viewModelScope.launch {
             repository.respondToActorCallInvite(inviteId, accept = false).fold(
-                onSuccess = { _uiState.update { state -> state.copy(incomingDirectCallInvites = state.incomingDirectCallInvites.filterNot { it.id == inviteId }) } },
-                onFailure = { error -> _uiState.update { it.copy(directCallError = error.message ?: "Çağrı reddedilemedi.", bannerIsError = true) } }
+                onSuccess = {
+                    _uiState.update { state ->
+                        state.copy(incomingDirectCallInvites = state.incomingDirectCallInvites.filterNot { it.id == inviteId })
+                    }
+                },
+                onFailure = { error ->
+                    _uiState.update { it.copy(directCallError = error.message ?: "Çağrı reddedilemedi.", bannerIsError = true) }
+                }
             )
         }
     }
 
     fun cancelPendingDirectCall() {
         val inviteId = _uiState.value.activeDirectCallInviteId ?: return
+        directCallWaitJob?.cancel()
+        directCallWaitJob = null
         viewModelScope.launch {
-            repository.cancelActorCallInvite(inviteId)
-            _uiState.update { it.copy(activeDirectCallInviteId = null, directCallPeerLabel = null, directCallConnecting = false, directCallConnected = false, directCallError = null) }
+            val cancelResult = repository.cancelActorCallInvite(inviteId)
+            _uiState.update {
+                it.copy(
+                    activeDirectCallInviteId = null,
+                    directCallPeerLabel = null,
+                    directCallConnecting = false,
+                    directCallConnected = false,
+                    directCallError = cancelResult.exceptionOrNull()?.message,
+                    bannerIsError = cancelResult.isFailure
+                )
+            }
             stopAudioSessionIfIdle()
         }
     }
 
     fun acceptIncomingDirectCall(inviteId: String, callerLabel: String) {
-        if (_uiState.value.activeDirectCallInviteId != null) return
+        val current = _uiState.value
+        if (current.activeDirectCallInviteId != null || current.directCallConnecting || current.directCallConnected) return
+        // Reserve the call slot before launching network work; rapid accept taps are ignored.
+        _uiState.update {
+            it.copy(
+                activeDirectCallInviteId = inviteId,
+                directCallPeerLabel = callerLabel,
+                directCallConnecting = true,
+                directCallConnected = false,
+                directCallError = null
+            )
+        }
         viewModelScope.launch {
-            _uiState.update { it.copy(activeDirectCallInviteId = inviteId, directCallPeerLabel = callerLabel, directCallConnecting = true, directCallConnected = false, directCallError = null) }
             repository.respondToActorCallInvite(inviteId, accept = true).fold(
                 onSuccess = {
-                    _uiState.update { state -> state.copy(incomingDirectCallInvites = state.incomingDirectCallInvites.filterNot { it.id == inviteId }) }
+                    _uiState.update { state ->
+                        state.copy(incomingDirectCallInvites = state.incomingDirectCallInvites.filterNot { it.id == inviteId })
+                    }
                     runCatching { connectAcceptedDirectCall(inviteId, callerLabel) }.onFailure { error ->
+                        runCatching { liveKitVoiceRoomSession?.disconnect() }
                         repository.endDirectCall(inviteId)
-                        _uiState.update { it.copy(activeDirectCallInviteId = null, directCallConnecting = false, directCallError = error.message ?: "Ses bağlantısı kurulamadı.", bannerIsError = true) }
+                        _uiState.update {
+                            it.copy(
+                                activeDirectCallInviteId = null,
+                                directCallPeerLabel = null,
+                                directCallConnecting = false,
+                                directCallConnected = false,
+                                directCallError = error.message ?: "Ses bağlantısı kurulamadı.",
+                                bannerIsError = true
+                            )
+                        }
                         stopAudioSessionIfIdle()
                     }
                 },
-                onFailure = { error -> _uiState.update { it.copy(activeDirectCallInviteId = null, directCallPeerLabel = null, directCallConnecting = false, directCallConnected = false, directCallError = error.message ?: "Çağrı kabul edilemedi.", bannerIsError = true) } }
+                onFailure = { error ->
+                    _uiState.update {
+                        it.copy(
+                            activeDirectCallInviteId = null,
+                            directCallPeerLabel = null,
+                            directCallConnecting = false,
+                            directCallConnected = false,
+                            directCallError = error.message ?: "Çağrı kabul edilemedi.",
+                            bannerIsError = true
+                        )
+                    }
+                }
             )
         }
     }
 
     fun setDirectCallMicrophoneEnabled(enabled: Boolean) {
-        if (_uiState.value.activeDirectCallInviteId == null) return
+        if (_uiState.value.activeDirectCallInviteId == null || !_uiState.value.directCallConnected) return
         viewModelScope.launch {
             val changed = liveKitVoiceRoomSession?.setMicrophoneEnabled(enabled) == true
             if (!changed && enabled) {
@@ -2286,17 +2413,37 @@ class JoyoViewModel(
                 return@launch
             }
             _uiState.update { it.copy(isMicMuted = !enabled) }
-            if (enabled) startAudioSessionFor("JOYO Sesli Görüşme", "${_uiState.value.directCallPeerLabel ?: "Arkadaş"} ile görüşme", isMuted = false)
-            else appContext?.let { VoiceSessionForegroundService.stop(it) }
+            if (enabled) {
+                startAudioSessionFor(
+                    "JOYO Sesli Görüşme",
+                    "${_uiState.value.directCallPeerLabel ?: "Arkadaş"} ile görüşme",
+                    isMuted = false
+                )
+            } else {
+                appContext?.let { VoiceSessionForegroundService.stop(it) }
+            }
         }
     }
 
     fun endActiveDirectCall() {
         val inviteId = _uiState.value.activeDirectCallInviteId ?: return
+        directCallWaitJob?.cancel()
+        directCallWaitJob = null
         viewModelScope.launch {
-            liveKitVoiceRoomSession?.disconnect()
-            repository.endDirectCall(inviteId)
-            _uiState.update { it.copy(activeDirectCallInviteId = null, directCallPeerLabel = null, directCallConnecting = false, directCallConnected = false, directCallError = null, isMicMuted = false, bannerMessage = "Görüşme sonlandırıldı.", bannerIsError = false) }
+            runCatching { liveKitVoiceRoomSession?.disconnect() }
+            val endResult = repository.endDirectCall(inviteId)
+            _uiState.update {
+                it.copy(
+                    activeDirectCallInviteId = null,
+                    directCallPeerLabel = null,
+                    directCallConnecting = false,
+                    directCallConnected = false,
+                    directCallError = endResult.exceptionOrNull()?.message,
+                    isMicMuted = false,
+                    bannerMessage = if (endResult.isSuccess) "Görüşme sonlandırıldı." else "Görüşme cihazda kapatıldı; sunucu durumu yenilenemedi.",
+                    bannerIsError = endResult.isFailure
+                )
+            }
             stopAudioSessionIfIdle()
         }
     }
