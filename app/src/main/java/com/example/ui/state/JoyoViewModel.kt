@@ -190,6 +190,7 @@ class JoyoViewModel(
 
     private val _friends = MutableStateFlow<List<FriendItem>>(emptyList())
     val friends: StateFlow<List<FriendItem>> = _friends.asStateFlow()
+    private var actorFriendRefreshGeneration: Long = 0L
 
     val notifications: StateFlow<List<NotificationItem>> = repository.observeNotifications(currentUserId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
@@ -2010,9 +2011,11 @@ class JoyoViewModel(
     }
 
     fun refreshActorFriendLists() {
+        val generation = ++actorFriendRefreshGeneration
         viewModelScope.launch {
             val friendsResult = repository.fetchActorFriends()
             val requestsResult = repository.fetchActorFriendRequests()
+            if (generation != actorFriendRefreshGeneration) return@launch
             val remoteFriends = friendsResult.getOrNull()
             val incomingRequests = requestsResult.getOrNull()
             if (remoteFriends == null || incomingRequests == null) {
@@ -2027,7 +2030,7 @@ class JoyoViewModel(
                 FriendItem(
                     friendshipId = item.actorRef,
                     peer = UserProfile(
-                        id = item.userId,
+                        id = item.actorRef,
                         email = "",
                         username = item.username?.takeIf { it.isNotBlank() } ?: "JOYO üyesi",
                         city = item.city,
@@ -2163,6 +2166,10 @@ class JoyoViewModel(
     }
 
     fun startDirectAudioCallWithFriend(friend: UserProfile) {
+        if (friend.actorRef?.startsWith("v1.") == true) {
+            _uiState.update { it.copy(bannerMessage = "Güvenli sunucu üzerinden sesli arama henüz etkin değil.", bannerIsError = true) }
+            return
+        }
         viewModelScope.launch {
             repository.startDirectCallWithFriend(currentUserId, friend, CallMode.AUDIO)
                 .onSuccess { session ->
