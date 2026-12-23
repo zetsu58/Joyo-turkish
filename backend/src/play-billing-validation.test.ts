@@ -8,6 +8,12 @@ import {
 
 test("resolves an allowlisted coin product", () => assert.equal(getCoinProduct("joyo_coins_100"), 100));
 test("resolves an allowlisted VIP product", () => assert.equal(getVipProduct("joyo_vip_monthly"), "VIP"));
+test("resolves the 300-coin Play product", () => assert.equal(getCoinProduct("joyo_coins_300"), 300));
+test("resolves the 750-coin Play product", () => assert.equal(getCoinProduct("joyo_coins_750"), 750));
+test("resolves the JOYO PLUS+ subscription product", () => assert.equal(getVipProduct("joyo_vip_plus_monthly"), "VIP_PLUS"));
+test("accepts the current Android application ID as Play package", () => assert.equal(isValidPlayPackageName("com.aistudio.karsima.mxtqzp"), true));
+test("rejects a Play package with uppercase characters", () => assert.equal(isValidPlayPackageName("com.JOYO.app"), false));
+
 test("rejects unknown coin product", () => assert.equal(getCoinProduct("unknown"), null));
 test("rejects unknown VIP product", () => assert.equal(getVipProduct("unknown"), null));
 test("rejects constructor as coin product prototype key", () => assert.equal(getCoinProduct("constructor"), null));
