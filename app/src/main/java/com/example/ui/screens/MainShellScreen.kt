@@ -584,7 +584,7 @@ fun MainShellScreen(
                         onOpenChatWithAuthor = joyoViewModel::openChatByAuthorId,
                         publicProfile = publicProfile,
                         publicProfileLoading = publicProfileLoading,
-                        onOpenPublicProfile = joyoViewModel::openPublicProfile,
+                        onOpenPublicProfile = joyoViewModel::openPublicProfileReference,
                         onDismissPublicProfile = joyoViewModel::dismissPublicProfile,
                         onEnterRoom = { roomId -> joyoViewModel.enterVoiceRoom(roomId) }
                     )
