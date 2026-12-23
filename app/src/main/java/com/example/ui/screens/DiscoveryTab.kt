@@ -25,12 +25,17 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -39,6 +44,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.data.remote.DiscoveryMatchDto
 import com.example.data.remote.DiscoveryUserDto
+import com.example.domain.model.ReportReason
 
 @Composable
 fun DiscoveryTab(
@@ -51,10 +57,15 @@ fun DiscoveryTab(
     onRefresh: () -> Unit,
     onLike: (String) -> Unit,
     onPass: (String) -> Unit,
+    onBlock: (String) -> Unit,
+    onReport: (String, ReportReason) -> Unit,
     onDismissMatch: () -> Unit,
     onOpenChat: (String) -> Unit
 ) {
     val current = users.firstOrNull()
+    var showBlockConfirmation by remember { mutableStateOf(false) }
+    var showReportDialog by remember { mutableStateOf(false) }
+    var selectedReportReason by remember { mutableStateOf(ReportReason.OTHER) }
     Column(
         modifier = Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -145,6 +156,10 @@ fun DiscoveryTab(
                                 Text("  Beğen")
                             }
                         }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                            TextButton(onClick = { showBlockConfirmation = true }) { Text("Engelle") }
+                            TextButton(onClick = { showReportDialog = true }) { Text("Şikayet et") }
+                        }
                     }
                 }
             }
@@ -164,6 +179,52 @@ fun DiscoveryTab(
                 }
             }
         }
+    }
+
+    if (showBlockConfirmation && current != null) {
+        AlertDialog(
+            onDismissRequest = { showBlockConfirmation = false },
+            title = { Text("Kullanıcıyı engelle?") },
+            text = { Text("Bu profil keşfet akışından kaldırılacak ve karşılıklı etkileşimler kısıtlanacak.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    onBlock(current.actorRef)
+                    showBlockConfirmation = false
+                }) { Text("Engelle") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showBlockConfirmation = false }) { Text("Vazgeç") }
+            }
+        )
+    }
+
+    if (showReportDialog && current != null) {
+        AlertDialog(
+            onDismissRequest = { showReportDialog = false },
+            title = { Text("Profili şikayet et") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    ReportReason.entries.forEach { reason ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(
+                                selected = selectedReportReason == reason,
+                                onClick = { selectedReportReason = reason }
+                            )
+                            Text(reason.labelTr)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onReport(current.actorRef, selectedReportReason)
+                    showReportDialog = false
+                }) { Text("Şikayeti gönder") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showReportDialog = false }) { Text("Vazgeç") }
+            }
+        )
     }
 
     if (matchedActorRef != null) {
