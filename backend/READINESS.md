@@ -370,3 +370,13 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 - ViewModel friend/block/report-by-reference operations are available. The Moments UI wires friend request, block and user report through the reason-selection dialog.
 - Report-by-reference writes the report and creates the reporter's block in one Prisma transaction. Block-by-reference writes the block and removes friendship rows in one transaction.
 - No backend typecheck/build, API integration tests, Android build or instrumentation tests have been run.
+
+
+## Blocked-list opaque reference update
+
+- `GET /api/v1/blocks` now returns viewer-bound actorRef values and masks anonymous usernames.
+- Actor-reference unblock is rate-limited to 30 requests/hour.
+- Android BlockedPeerDto carries the optional actorRef; ViewModel maps it into transient UserProfile state.
+- BlockedUsersScreen now invokes unblock with actorRef when present, retaining an ID fallback for old cached entries.
+- Added Compose instrumentation tests for both actor-reference and legacy fallback behavior. They are authored, not run.
+- No Android/backend build, API integration tests, production DB migration or deployment was performed.
