@@ -47,3 +47,11 @@ export function isValidPlayOrderId(value: unknown): value is string {
   return typeof value === "string" && value.length >= 1 && value.length <= 128 &&
     /^[A-Za-z0-9._-]+$/.test(value);
 }
+export function parseAllowedStatus<T extends string>(
+  value: unknown,
+  allowed: readonly T[],
+  fallback: T
+): T | null {
+  if (value === undefined || value === null || value === "") return fallback;
+  return typeof value === "string" && allowed.includes(value as T) ? value as T : null;
+}
