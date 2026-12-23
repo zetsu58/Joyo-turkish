@@ -15,7 +15,9 @@ import com.example.data.billing.PlayPurchaseOutcome
 import com.example.data.local.KarsimaDatabase
 import com.example.data.local.SessionDataStore
 import com.example.data.remote.AgencyCommissionListDto
-import com.example.data.remote.CoinBankMovementsResponseDto\nimport com.example.data.remote.PublisherQuotaSnapshotDto\nimport com.example.data.remote.PublisherQuotaHistoryResponseDto
+import com.example.data.remote.CoinBankMovementsResponseDto
+import com.example.data.remote.PublisherQuotaSnapshotDto
+import com.example.data.remote.PublisherQuotaHistoryResponseDto
 import com.example.data.remote.DirectCallInviteDto
 import com.example.data.remote.VoiceRoomParticipantDto
 import com.example.data.remote.BackendConnectionStatus
@@ -162,7 +164,12 @@ data class JoyoFeatureUiState(
     val agencyCommissionReport: AgencyCommissionListDto? = null,
     val coinBankMovements: CoinBankMovementsResponseDto? = null,
     val isAgencyReportLoading: Boolean = false,
-    val agencyReportError: String? = null,\n    val publisherQuota: PublisherQuotaSnapshotDto? = null,\n    val publisherQuotaHistory: PublisherQuotaHistoryResponseDto? = null,\n    val publisherQuotaLoading: Boolean = false,\n    val publisherQuotaError: String? = null,\n    val publisherQuotaClaimingPlanId: String? = null,
+    val agencyReportError: String? = null,
+    val publisherQuota: PublisherQuotaSnapshotDto? = null,
+    val publisherQuotaHistory: PublisherQuotaHistoryResponseDto? = null,
+    val publisherQuotaLoading: Boolean = false,
+    val publisherQuotaError: String? = null,
+    val publisherQuotaClaimingPlanId: String? = null,
     val weeklyHostBonus: WeeklyHostBonusState = WeeklyHostBonusState(),
     val backendStatus: BackendConnectionStatus = NetworkClient.getConnectionStatus(),
     val billingAvailability: BillingAvailability = BillingAvailability.Blocked("Kontrol ediliyor"),
@@ -447,7 +454,6 @@ class JoyoViewModel(
                     )
                 }
                 refreshPublisherQuota()
-                repository.refreshWalletFromServer()
             }.onFailure { error ->
                 _uiState.update { it.copy(publisherQuotaError = error.message ?: "Kota ödülü alınamadı.", bannerIsError = true) }
             }
