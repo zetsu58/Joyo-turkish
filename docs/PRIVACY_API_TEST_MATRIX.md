@@ -586,3 +586,21 @@ Execution status: cases 333–352 are specifications only. No Prisma validation,
 
 356. A swipe actorRef cannot target a legacy or otherwise persisted account whose birth date is below the 18+ threshold.
 357. Match-list serialization suppresses any legacy match whose counterpart is below 18, even if the match row already exists.
+
+
+## Publisher quota and weekly diamond reward
+
+358. UTC weekly periods start Monday 00:00 and end the following Monday 00:00.
+359. Quota progress requires both the configured settled-gift diamond threshold and recorded microphone seconds threshold.
+360. Quota plan target diamonds/reward must be positive; microphone target and accumulated seconds cannot be negative.
+361. The quota API requires an authenticated, verified user and reports only that user's weekly progress.
+362. Non-publishers cannot claim publisher quota rewards.
+363. A claim rechecks active publisher membership, active plan, settled gift totals and server-recorded mic seconds inside one serializable transaction.
+364. Concurrent claims for the same user/week serialize and at most one wallet credit and claim row are created.
+365. Wallet balance update, ledger credit and unique quota claim commit or roll back together.
+366. A repeated weekly claim is idempotent and does not credit a second reward.
+367. A client cannot submit or override microphone seconds or eligible diamond totals.
+368. A plan with unmet diamond or microphone threshold cannot be claimed.
+369. Microphone seconds are not considered production-trusted until LiveKit track event/webhook accounting is connected and verified.
+
+Execution status: cases 358–369 are specifications only. Migration is a draft and has not been applied. Prisma validation, client generation, backend build, tests, disposable PostgreSQL migration test and LiveKit webhook integration have not been executed.
