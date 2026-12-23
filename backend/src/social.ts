@@ -415,6 +415,8 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     const peerId = readSocialActorRef(p.data.actorRef, viewerId);
     if (!peerId || peerId === viewerId) return reply.code(404).send({ error: "ACTOR_NOT_FOUND" });
     if (await hasBlockBetween(viewerId, peerId)) return reply.code(403).send({ error: "USER_BLOCKED" });
+    const peer = await prisma.user.findUnique({ where: { id: peerId }, select: { status: true } });
+    if (!peer || peer.status !== "ACTIVE") return reply.code(404).send({ error: "RECIPIENT_NOT_FOUND" });
     const messages = await prisma.directMessage.findMany({
       where: { OR: [{ senderId: viewerId, recipientId: peerId }, { senderId: peerId, recipientId: viewerId }] },
       orderBy: { createdAt: "desc" }, take: 100
