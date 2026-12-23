@@ -3,7 +3,7 @@ import test from "node:test";
 import {
   decodeCanonicalPubSubData, getCoinProduct, getVipProduct, isValidPlayOrderId,
   isValidPlayPackageName, isValidPlayPurchaseToken, isValidPubSubMessageId,
-  parseAllowedStatus, parseBoundedAdminLimit, getPlayObfuscatedAccountId, isPlayAccountBoundToUser
+  parseAllowedStatus, parseBoundedAdminLimit, getPlayObfuscatedAccountId, isPlayAccountBoundToUser, isPlaySubscriptionAutoRenewing
 } from "./play-billing-validation.js";
 
 test("resolves an allowlisted coin product", () => assert.equal(getCoinProduct("joyo_coins_100"), 100));
@@ -101,4 +101,20 @@ test("rejects a receipt with a malformed obfuscated account reference", () => {
 });
 test("rejects account binding when the authenticated user ID is invalid", () => {
   assert.equal(isPlayAccountBoundToUser("not-a-uuid", getPlayObfuscatedAccountId(playUserA)), false);
+});
+
+test("reads enabled Play subscription auto-renewal", () => {
+  assert.equal(isPlaySubscriptionAutoRenewing({ autoRenewingPlan: { autoRenewEnabled: true } }), true);
+});
+test("reads disabled Play subscription auto-renewal", () => {
+  assert.equal(isPlaySubscriptionAutoRenewing({ autoRenewingPlan: { autoRenewEnabled: false } }), false);
+});
+test("defaults missing Play auto-renewal state to false", () => {
+  assert.equal(isPlaySubscriptionAutoRenewing({}), false);
+});
+test("rejects malformed Play auto-renewal state", () => {
+  assert.equal(isPlaySubscriptionAutoRenewing({ autoRenewingPlan: "true" }), false);
+});
+test("rejects array Play subscription line item", () => {
+  assert.equal(isPlaySubscriptionAutoRenewing([]), false);
 });
