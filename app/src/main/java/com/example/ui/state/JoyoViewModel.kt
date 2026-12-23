@@ -2045,7 +2045,7 @@ class JoyoViewModel(
                 FriendItem(
                     friendshipId = item.actorRef,
                     peer = UserProfile(
-                        id = item.userId,
+                        id = item.actorRef,
                         email = "",
                         username = item.username?.takeIf { it.isNotBlank() } ?: "JOYO üyesi",
                         city = item.city,
