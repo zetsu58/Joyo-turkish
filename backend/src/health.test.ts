@@ -26,3 +26,16 @@ test("readiness fails when configured Redis is unavailable or unhealthy", async 
   assert.equal(unexpected.ready, false);
   assert.equal(unexpected.checks.redis, "unavailable");
 });
+
+test("readiness probes PostgreSQL and Redis concurrently", async () => {
+  let databaseStarted = false;
+  let redisStarted = false;
+  const resultPromise = getReadiness({
+    database: async () => { databaseStarted = true; return 1; },
+    redis: async () => { redisStarted = true; return "PONG"; }
+  });
+  const result = await resultPromise;
+  assert.equal(databaseStarted, true);
+  assert.equal(redisStarted, true);
+  assert.equal(result.ready, true);
+});
