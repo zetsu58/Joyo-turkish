@@ -629,6 +629,19 @@ export async function registerSocialRoutes(app: FastifyInstance) {
   });
 
 
+  app.get("/api/v1/social/call-invites/:inviteId", { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } }, async (req, reply) => {
+    const userId = await requireVerifiedUser(req, reply); if (!userId) return;
+    const p = z.object({ inviteId: z.string().uuid() }).safeParse(req.params);
+    if (!p.success) return reply.code(400).send({ error: "INVALID_INPUT" });
+    const invite = await prisma.directCallInvite.findFirst({ where: { id: p.data.inviteId, OR: [{ callerId: userId }, { calleeId: userId }] }, select: { id: true, status: true, mode: true, createdAt: true, expiresAt: true } });
+    if (!invite) return reply.code(404).send({ error: "CALL_NOT_FOUND" });
+    if (invite.status === "RINGING" && invite.expiresAt <= new Date()) {
+      await prisma.directCallInvite.updateMany({ where: { id: invite.id, status: "RINGING" }, data: { status: "EXPIRED", respondedAt: new Date() } });
+      return { id: invite.id, status: "EXPIRED", mode: invite.mode, createdAt: invite.createdAt.toISOString(), expiresAt: invite.expiresAt.toISOString() };
+    }
+    return { id: invite.id, status: invite.status, mode: invite.mode, createdAt: invite.createdAt.toISOString(), expiresAt: invite.expiresAt.toISOString() };
+  });
+
   app.post("/api/v1/social/call-invites/:inviteId/media-token", { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } }, async (req, reply) => {
     const userId = await requireVerifiedUser(req, reply); if (!userId) return;
     if (!config.LIVEKIT_URL || !config.LIVEKIT_API_KEY || !config.LIVEKIT_API_SECRET) return reply.code(503).send({ error: "VOICE_MEDIA_NOT_CONFIGURED" });
