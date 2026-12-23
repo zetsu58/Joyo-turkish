@@ -268,10 +268,17 @@ app.post("/api/v1/auth/resend-verification", { config: { rateLimit: { max: 3, ti
 app.post("/api/v1/auth/logout", async (req, reply) => {
   const p = z.object({ refreshToken: z.string().min(40), deviceId: device }).safeParse(req.body);
   if (!p.success) return reply.code(400).send({ error: "INVALID_INPUT" });
+  const session = await prisma.refreshSession.findFirst({
+    where: { tokenHash: hash(p.data.refreshToken), deviceId: p.data.deviceId, revokedAt: null },
+    select: { userId: true }
+  });
   await prisma.refreshSession.updateMany({
     where: { tokenHash: hash(p.data.refreshToken), deviceId: p.data.deviceId, revokedAt: null },
     data: { revokedAt: new Date() }
   });
+  if (session) {
+    await prisma.pushDeviceToken.deleteMany({ where: { userId: session.userId, deviceId: p.data.deviceId } });
+  }
   return reply.code(204).send();
 });
 
