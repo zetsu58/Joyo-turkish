@@ -337,3 +337,24 @@ Execution status: cases 187–198 are authored specifications; Android build, UI
 203. Incoming call prompt remains in-app available when notification permission is denied.
 
 Execution status: cases 199–203 are specifications only and have not been executed.
+
+
+## Direct-call race, notification and session cleanup hardening
+
+204. Rapid repeated taps on the outgoing call action create at most one invitation while a request is being created.
+205. Rapid repeated taps on the incoming accept action start at most one acceptance request for the same active call slot.
+206. Cancelling an outgoing ringing invitation cancels the local acceptance polling job immediately.
+207. Ending a direct call cancels any outstanding acceptance polling job before local SDK teardown.
+208. Failed LiveKit connection attempts attempt local SDK disconnect before server-side call termination.
+209. Direct-call microphone controls remain disabled until the LiveKit connection reports connected.
+210. Notification taps open the JOYO app and do not auto-accept an incoming call.
+211. Lock-screen notification content uses generic call text and private visibility; caller display names are not exposed in notification text.
+212. Voice-session foreground notification does not offer a misleading “close call” action that only stops the service.
+213. Voice-session notification opens the app and is private on the lock screen.
+214. Notification permission denial still leaves the in-app call prompt usable.
+215. Android notification action or tap never bypasses authenticated server-side invitation acceptance.
+216. A cancelled or ended call cannot be reconnected by a stale client polling job.
+217. Call teardown reports when server-side state could not be confirmed, while still releasing local audio resources.
+218. Run Android compilation, notification permission tests, lifecycle tests and two-device call tests; documentation alone is not a passing result.
+
+Execution status: cases 204–218 are authored specifications only. No Android build, instrumentation test, FCM delivery test or two-device audio test has been executed. FCM is not configured in this repository; incoming-call notifications currently depend on the active app polling the authenticated inbox.
