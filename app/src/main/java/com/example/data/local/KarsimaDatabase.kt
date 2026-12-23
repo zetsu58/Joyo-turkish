@@ -45,7 +45,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         GiftHistoryEntity::class,
         ClaimedNonceEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 abstract class KarsimaDatabase : RoomDatabase() {
@@ -59,6 +59,12 @@ abstract class KarsimaDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE moment_posts ADD COLUMN actorRef TEXT")
+            }
+        }
+
         @Volatile
         private var instance: KarsimaDatabase? = null
 
@@ -69,7 +75,7 @@ abstract class KarsimaDatabase : RoomDatabase() {
                     KarsimaDatabase::class.java,
                     "karsima.db"
                 )
-                    .addMigrations(MIGRATION_5_6)
+                    .addMigrations(MIGRATION_5_6, MIGRATION_6_7)
                     .fallbackToDestructiveMigration(true)
                     .build()
                     .also { instance = it }
