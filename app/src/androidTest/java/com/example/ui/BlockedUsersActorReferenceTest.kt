@@ -6,6 +6,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import com.example.domain.model.UserProfile
 import com.example.ui.screens.BlockedUsersScreen
 import com.example.ui.theme.KarsimaTheme
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 
@@ -37,7 +38,7 @@ class BlockedUsersActorReferenceTest {
 
         composeRule.onNodeWithTag("unblock_user_Gizli Kişi").assertExists().performClick()
         composeRule.runOnIdle {
-            assert(received == "v1.encrypted-viewer-bound-reference")
+            assertEquals("v1.encrypted-viewer-bound-reference", received)
         }
     }
 
@@ -64,7 +65,7 @@ class BlockedUsersActorReferenceTest {
 
         composeRule.onNodeWithTag("unblock_user_Eski kayıt").assertExists().performClick()
         composeRule.runOnIdle {
-            assert(received == "legacy-user-id")
+            assertEquals("legacy-user-id", received)
         }
     }
 }
