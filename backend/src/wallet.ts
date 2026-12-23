@@ -66,14 +66,7 @@ function decryptPayout(value: string): string {
     decipher.final()
   ]).toString("utf8");
 }
-function isValidTurkishIban(iban: string): boolean {
-  if (!/^TR[0-9]{24}$/.test(iban)) return false;
-  const rearranged = iban.slice(4) + iban.slice(0, 4);
-  const expanded = rearranged.replace(/[A-Z]/g, (letter) => String(letter.charCodeAt(0) - 55));
-  let remainder = 0;
-  for (const digit of expanded) remainder = (remainder * 10 + Number(digit)) % 97;
-  return remainder === 1;
-}
+import { isValidCanonicalUuid, isValidPayoutReference, isValidTurkishIban, isValidWalletIdempotencyKey, isValidWithdrawalAmount, normalizeTurkishIban } from "./wallet-validation.js";
 function effectiveVip(wallet: { vipTier: string; vipExpiresAt: Date | null } | null) {
   if (!wallet || wallet.vipTier === "STANDARD") return { vipTier: "STANDARD", vipExpiresAtMillis: null };
   if (wallet.vipExpiresAt && wallet.vipExpiresAt.getTime() <= Date.now()) {
@@ -216,7 +209,7 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
     const purchaseToken = typeof body?.purchaseToken === "string" ? body.purchaseToken.trim() : "";
     const packageName = typeof body?.packageName === "string" ? body.packageName : "";
     const idempotencyKey = req.headers["x-idempotency-key"];
-    if (!purchaseToken || purchaseToken.length > 4096 || typeof idempotencyKey !== "string" || idempotencyKey.length < 8 || idempotencyKey.length > 128) {
+    if (!purchaseToken || purchaseToken.length > 4096 || !isValidWalletIdempotencyKey(idempotencyKey)) {
       return reply.code(400).send({ error: "INVALID_PURCHASE_INPUT" });
     }
     const expectedPackage = process.env.GOOGLE_PLAY_PACKAGE_NAME;
@@ -352,11 +345,11 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
   app.post("/api/v1/wallet/withdrawals", { config: { rateLimit: { max: 3, timeWindow: "1 hour" } } }, async (req, reply) => {
     const userId = await authenticate(req, reply); if (!userId) return;
     const body = req.body as any;
-    const iban = typeof body?.ibanOrAccount === "string" ? body.ibanOrAccount.replace(/\s/g, "").toUpperCase() : "";
-    const amount = Number(body?.diamondsAmount);
+    const iban = normalizeTurkishIban(body?.ibanOrAccount);
+    const amount = body?.diamondsAmount;
     const idempotencyKey = req.headers["x-idempotency-key"];
-    if (!isValidTurkishIban(iban) || !Number.isSafeInteger(amount) || amount < 1000 ||
-        typeof idempotencyKey !== "string" || idempotencyKey.length < 8 || idempotencyKey.length > 128) {
+    if (!isValidTurkishIban(iban) || !isValidWithdrawalAmount(amount) ||
+        !isValidWalletIdempotencyKey(idempotencyKey)) {
       return reply.code(400).send({ error: "INVALID_WITHDRAWAL_INPUT" });
     }
     const user = await prisma.user.findUnique({ where: { id: userId }, select: { payoutVerifiedAt: true } });
@@ -669,8 +662,12 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
         const request = await tx.withdrawalRequest.findUnique({ where: { id } });
         if (!request) throw new Error("WITHDRAWAL_NOT_FOUND");
         if (request.status !== "PENDING") throw new Error("WITHDRAWAL_NOT_PENDING");
+        const claimed = await tx.withdrawalRequest.updateMany({
+          where: { id, status: "PENDING" },
+          data: { status: body.action === "APPROVE" ? "APPROVED" : "REJECTED", reviewedAt: new Date(), reviewedByUserId: adminId }
+        });
+        if (claimed.count !== 1) throw new Error("WITHDRAWAL_NOT_PENDING");
         if (body.action === "APPROVE") {
-          await tx.withdrawalRequest.update({ where: { id }, data: { status: "APPROVED", reviewedAt: new Date(), reviewedByUserId: adminId } });
           await tx.walletLedgerEntry.update({ where: { id: request.ledgerEntryId }, data: { status: "APPROVED", description: "Elmas çekim talebi onaylandı; ödeme bekliyor." } });
           return { status: "APPROVED" };
         }
@@ -688,7 +685,6 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
           referenceCode: request.idempotencyKey
         }});
         await tx.walletLedgerEntry.update({ where: { id: request.ledgerEntryId }, data: { status: "REJECTED", description: "Elmas çekim talebi reddedildi; tutar iade edildi." } });
-        await tx.withdrawalRequest.update({ where: { id }, data: { status: "REJECTED", reviewedAt: new Date(), reviewedByUserId: adminId } });
         return { status: "REJECTED", refundedDiamonds: request.amountDiamonds.toString(), newDiamondBalance: updatedWallet.diamondBalance.toString() };
       }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
       return { reviewed: true, ...result };
@@ -707,7 +703,7 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
     const body = req.body as { payoutReference?: string };
     const id = typeof params.id === "string" ? params.id : "";
     const payoutReference = typeof body?.payoutReference === "string" ? body.payoutReference.trim() : "";
-    if (!/^[0-9a-f-]{36}$/i.test(id) || payoutReference.length < 4 || payoutReference.length > 128) {
+    if (!isValidCanonicalUuid(id) || !isValidPayoutReference(payoutReference)) {
       return reply.code(400).send({ error: "INVALID_PAYOUT_CONFIRMATION" });
     }
     try {
@@ -715,10 +711,11 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
         const request = await tx.withdrawalRequest.findUnique({ where: { id } });
         if (!request) throw new Error("WITHDRAWAL_NOT_FOUND");
         if (request.status !== "APPROVED") throw new Error("WITHDRAWAL_NOT_APPROVED");
-        await tx.withdrawalRequest.update({
-          where: { id },
+        const claimed = await tx.withdrawalRequest.updateMany({
+          where: { id, status: "APPROVED" },
           data: { status: "PAID", paidAt: new Date(), payoutReference, reviewedByUserId: adminId }
         });
+        if (claimed.count !== 1) throw new Error("WITHDRAWAL_NOT_APPROVED");
         await tx.walletLedgerEntry.update({
           where: { id: request.ledgerEntryId },
           data: { status: "COMPLETED", description: "Elmas çekim ödemesi manuel olarak tamamlandı." }
