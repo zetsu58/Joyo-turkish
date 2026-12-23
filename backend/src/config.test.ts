@@ -10,7 +10,7 @@ const validKey = Buffer.alloc(32, 9).toString("base64");
 const validCredentials = JSON.stringify({
   type: "service_account", project_id: "joyo-test",
   client_email: "firebase-admin@joyo-test.iam.gserviceaccount.com",
-  private_key: "-----BEGIN PRIVATE KEY-----\\nTEST\\n-----END PRIVATE KEY-----"
+  private_key: "-----BEGIN PRIVATE KEY-----\nTEST\n-----END PRIVATE KEY-----"
 });
 
 test("FCM environment may remain entirely disabled", () => {
