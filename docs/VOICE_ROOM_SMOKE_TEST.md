@@ -95,3 +95,12 @@ Do not call the voice-room flow beta-ready until all 20 cases pass on staging, b
 
 - [ ] Android minSdk 24 devices parse ban expiry timestamps without java.time runtime dependencies.
 - [ ] Run `./gradlew :app:testDebugUnitTest` and `./gradlew :app:assembleDebug` before release.
+
+
+## Moderation hardening regression checks
+- [ ] Join with `anonymousEverywhere=true`, then kick the participant; verify the exact hidden LiveKit identity is removed before membership deletion.
+- [ ] Join with `hiddenRoomIdentity=true`, then ban the participant; verify the hidden LiveKit identity is removed and the active ban blocks rejoin.
+- [ ] Join with both privacy switches false; verify the normal LiveKit identity is removed on kick/ban.
+- [ ] Two moderators submit unban for the same active action ID simultaneously; exactly one conditional update succeeds and the other receives `404 ACTIVE_ROOM_BAN_NOT_FOUND`.
+- [ ] Repeat the unban race for an expired ban and a previously revoked ban; neither can be reported as newly revoked.
+- [ ] Confirm roster, token issuance, permission synchronization and kick/ban removal agree when only `anonymousEverywhere` is enabled.
