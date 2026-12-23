@@ -359,3 +359,14 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 - Actor-message database queries now select only required columns; the API projection contains no senderId or recipientId.
 - Added `ActorReferenceChatScreenTest` and expanded privacy matrix cases 80–91. These tests are authored but not run.
 - No backend build/typecheck, Android build, instrumentation run, API integration test or deployment has been performed.
+
+
+## Actor-reference social actions update
+
+- Added viewer-bound actor-reference routes for friend request, friend acceptance, block, unblock and user report.
+- Friend list and incoming-request responses now include actorRef while retaining legacy userId fields temporarily for client compatibility.
+- Android Retrofit and repository methods call the actor-reference action routes.
+- Moments cards now expose friend-request and block actions only for posts with a fresh actorRef; legacy cached rows do not display these controls.
+- ViewModel friend/block/report-by-reference operations are available. The Moments UI currently wires friend and block; a report-reason dialog is still needed before report-by-reference replaces existing report UI.
+- Report-by-reference writes the report and creates the reporter's block in one Prisma transaction. Block-by-reference writes the block and removes friendship rows in one transaction.
+- No backend typecheck/build, API integration tests, Android build or instrumentation tests have been run.
