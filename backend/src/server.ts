@@ -277,7 +277,7 @@ app.post("/api/v1/auth/logout", async (req, reply) => {
 
 
 app.get("/api/v1/profiles/:userId", async (req, reply) => {
-  const viewerId = await authenticatedUser(req, reply, true);
+  const viewerId = await authenticatedUser(req, reply);
   if (!viewerId) return;
   const params = z.object({ userId: z.string().uuid() }).safeParse(req.params);
   if (!params.success) return reply.code(400).send({ error: "INVALID_PROFILE_ID" });
