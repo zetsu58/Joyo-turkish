@@ -447,3 +447,9 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 - Outgoing call waiting dialog supports cancellation. Connected call dialog exposes microphone toggle, audio-route cycling and end-call.
 - Accepting an invite removes it from the local inbox; pending dialog is suppressed while a direct call is active.
 - No FCM/push delivery is implemented; polling requires the app process and main shell to remain active. No Android build, UI test or device notification test has been executed.
+
+
+- Incoming invitation polling is single-flight in the ViewModel to prevent overlapping requests during slow networks.
+- Accepting an invitation immediately sets the active connecting state; failed acceptance clears that state.
+- Polling is hosted by MainShell composition and therefore stops when that shell leaves composition.
+- Test matrix now includes cases 199–203; none of the new UI/API cases have been executed.
