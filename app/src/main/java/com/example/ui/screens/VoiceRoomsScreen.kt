@@ -714,7 +714,10 @@ fun ActiveVoiceRoomScreen(
                         }
                     ) {
                         IconButton(
-                            onClick = { showParticipantsSheet = true },
+                            onClick = {
+                                showParticipantsSheet = true
+                                if (isCurrentUserHost || isCurrentUserMod) onRefreshModerationActions()
+                            },
                             modifier = Modifier
                                 .size(38.dp)
                                 .background(Color.White.copy(alpha = 0.14f), CircleShape)
