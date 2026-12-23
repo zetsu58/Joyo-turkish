@@ -293,7 +293,7 @@ Publisher quota audit endpoints:
 ### LiveKit publisher microphone accounting
 
 - Configure the LiveKit webhook URL as `/api/v1/webhooks/livekit` and send the `application/webhook+json` content type. The endpoint verifies the Bearer JWT issuer/signature and SHA-256 digest of the exact raw request body.
-- Only `track_published`, `track_unpublished` and `participant_disconnected` are processed. Microphone source is required for track events; room-scoped opaque participant identities are resolved against current room membership.
+- `track_published`, `track_unpublished`, `track_muted`, `track_unmuted` and `participant_disconnected` are processed. Muted intervals are excluded; microphone source is required for track events. Room-scoped opaque participant identities, including account-wide anonymous identities, are resolved against current room membership.
 - Webhook payload hashes are stored under a unique constraint for duplicate delivery protection. Member-level advisory locks, event timestamps and active track SIDs protect against replay, stale ordering and unrelated track-unpublish events.
 - Completed sessions are split at UTC Monday boundaries before incrementing `PublisherMicTime`; client-submitted microphone duration is never accepted.
 - Apply the new migration `202612230002_livekit_mic_webhooks` only after review in a disposable database. The migration is committed but not applied.
