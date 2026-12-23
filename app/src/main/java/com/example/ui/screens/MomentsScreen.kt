@@ -563,6 +563,7 @@ private fun MomentCommentDialog(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         items(comments, key = { it.id }) { comment ->
+                            val actorRef = comment.actorRef
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -574,11 +575,11 @@ private fun MomentCommentDialog(
                                         style = MaterialTheme.typography.labelMedium,
                                         color = MaterialTheme.colorScheme.primary
                                     )
-                                    if (!comment.actorRef.isNullOrBlank()) {
+                                    if (!actorRef.isNullOrBlank()) {
                                         Row {
-                                            TextButton(onClick = { onOpenProfile(comment.actorRef) }) { Text("Profil") }
-                                            TextButton(onClick = { onAddFriend(comment.actorRef) }) { Text("Ekle") }
-                                            TextButton(onClick = { onBlockActor(comment.actorRef) }) { Text("Engelle") }
+                                            TextButton(onClick = { onOpenProfile(actorRef) }) { Text("Profil") }
+                                            TextButton(onClick = { onAddFriend(actorRef) }) { Text("Ekle") }
+                                            TextButton(onClick = { onBlockActor(actorRef) }) { Text("Engelle") }
                                         }
                                     }
                                 }
