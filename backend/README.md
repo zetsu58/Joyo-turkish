@@ -160,3 +160,8 @@ Actor-reference helper tests are available with `npm run test:social-actor-ref` 
 
 
 The actor-reference chat UI includes isolated ViewModel state, safe 401/403/404/429 handling, expired-reference recovery through a Moment feed refresh, and a Compose instrumentation test specification. Actor-message database queries use a minimal column projection; API responses omit sender/recipient UUIDs. The UI test and all build/typecheck/integration validation remain unexecuted.
+
+
+### Actor-reference friend, block and report actions
+
+Authenticated action routes now accept viewer-bound encrypted actor references for friend requests, accepting incoming requests, block/unblock and user reports. Friend and incoming-request list responses include actorRef but retain userId during the staged client migration. The Android Retrofit/repository/ViewModel layers expose these actions, and fresh Moments cards wire friend-request and block. The report-by-reference method is present but awaits a user-facing reason-selection dialog. Report creation and auto-block are committed atomically. Tests and builds have not been executed.
