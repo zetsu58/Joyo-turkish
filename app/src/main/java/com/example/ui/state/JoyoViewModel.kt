@@ -20,6 +20,7 @@ import com.example.data.remote.VoiceRoomParticipantDto
 import com.example.data.remote.BackendConnectionStatus
 import com.example.data.remote.MomentCommentDto
 import com.example.data.remote.PublicProfileDto
+import com.example.data.remote.SocialActorMessageDto
 import com.example.data.remote.NetworkClient
 import com.example.data.repository.JoyoFeatureRepository
 import com.example.data.repository.SoMatchRepository
@@ -126,6 +127,11 @@ data class JoyoFeatureUiState(
     val rateLimitSecondsLeft: Long = 0L,
     val safetyWarningBanner: String? = null,
     val activeChatPeer: UserProfile? = null,
+    val activeActorChatRef: String? = null,
+    val actorChatProfile: PublicProfileDto? = null,
+    val actorChatMessages: List<SocialActorMessageDto> = emptyList(),
+    val actorChatLoading: Boolean = false,
+    val actorChatError: String? = null,
     val activeVoiceRoomId: String? = null,
     val remoteRoomParticipants: List<VoiceRoomParticipantDto>? = null,
     val minimizedVoiceRoomId: String? = null,
@@ -1665,6 +1671,23 @@ class JoyoViewModel(
         _publicProfile.value = null
     }
 
+    fun openChatByActorRef(actorRef: String) {
+        if (!actorRef.startsWith("v1.") || actorRef.length > 2048) return
+        _uiState.update { it.copy(activeChatPeer = null, activeActorChatRef = actorRef, actorChatProfile = null, actorChatMessages = emptyList(), actorChatLoading = true, actorChatError = null) }
+        viewModelScope.launch {
+            val profileResult = repository.fetchPublicProfileByActorRef(actorRef)
+            val messagesResult = repository.fetchMessagesByActorRef(actorRef)
+            _uiState.update { state ->
+                if (state.activeActorChatRef != actorRef) state else state.copy(
+                    actorChatProfile = profileResult.getOrNull(),
+                    actorChatMessages = messagesResult.getOrDefault(emptyList()),
+                    actorChatLoading = false,
+                    actorChatError = profileResult.exceptionOrNull()?.message ?: messagesResult.exceptionOrNull()?.message
+                )
+            }
+        }
+    }
+
     fun openChatByAuthorId(authorId: String) {
         if (authorId == currentUserId) return
         viewModelScope.launch {
@@ -1968,7 +1991,26 @@ class JoyoViewModel(
     }
 
     fun closeChat() {
-        _uiState.update { it.copy(activeChatPeer = null) }
+        _uiState.update { it.copy(activeChatPeer = null, activeActorChatRef = null, actorChatProfile = null, actorChatMessages = emptyList(), actorChatLoading = false, actorChatError = null) }
+    }
+
+    fun refreshActorChat() {
+        val actorRef = _uiState.value.activeActorChatRef ?: return
+        viewModelScope.launch {
+            repository.fetchMessagesByActorRef(actorRef).fold(
+                onSuccess = { messages -> _uiState.update { if (it.activeActorChatRef == actorRef) it.copy(actorChatMessages = messages, actorChatError = null) else it } },
+                onFailure = { error -> _uiState.update { if (it.activeActorChatRef == actorRef) it.copy(actorChatError = error.message ?: "Mesajlar yenilenemedi.") else it } }
+            )
+        }
+    }
+
+    suspend fun sendActorChatMessage(body: String): Boolean {
+        val actorRef = _uiState.value.activeActorChatRef ?: return false
+        val sent = repository.sendMessageByActorRef(actorRef, body)
+        return sent.fold(
+            onSuccess = { message -> _uiState.update { state -> if (state.activeActorChatRef == actorRef) state.copy(actorChatMessages = state.actorChatMessages + message, actorChatError = null) else state }; true },
+            onFailure = { error -> _uiState.update { state -> if (state.activeActorChatRef == actorRef) state.copy(actorChatError = error.message ?: "Mesaj gönderilemedi.") else state }; false }
+        )
     }
 
     fun observeConversation(peerId: String): Flow<List<DirectMessage>> =
