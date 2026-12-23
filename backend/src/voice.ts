@@ -6,6 +6,7 @@ import type { FastifyInstance } from "fastify";
 import { config } from "./config.js";
 import { prisma } from "./db.js";
 import { splitMicSessionByUtcWeek } from "./publisher-quota.js";
+import { canPublishRoomAudio, toRoomRosterRole, toRoomTokenRole } from "./voice-permissions.js";
 
 const accessKey = new TextEncoder().encode(config.JWT_ACCESS_SECRET);
 const roomCapacities = [8, 10, 12, 14, 16, 17, 20, 24, 30, 48] as const;
@@ -392,8 +393,8 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
       }),
       prisma.voiceRoomMember.count({ where: { roomId: room.id } })
     ]);
-    const canPublishAudio = Boolean(member && (member.role === "HOST" || member.seatIndex !== null));
-    const grantedRole = member?.role === "HOST" ? "HOST" : canPublishAudio ? "SPEAKER" : "LISTENER";
+    const canPublishAudio = Boolean(member && canPublishRoomAudio(member.role, member.seatIndex));
+    const grantedRole = toRoomTokenRole(member?.role ?? "LISTENER", member?.seatIndex ?? null);
     const liveKit = await createLiveKitToken(
       userId,
       room.id,
@@ -509,7 +510,7 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
         return {
           participantKey: roomParticipantKey(room.id, member.userId),
           displayName: hidden ? "Gizli Kişi" : profile?.username ?? "Joyo üyesi",
-          role: member.role === "HOST" ? "HOST" : member.role === "MODERATOR" ? "MODERATOR" : member.seatIndex !== null ? "SPEAKER" : "LISTENER",
+          role: toRoomRosterRole(member.role, member.seatIndex),
           seatIndex: member.seatIndex,
           joinedAt: member.joinedAt.toISOString()
         };
@@ -541,7 +542,7 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
       return reply.code(403).send({ error: "BLOCKED_ROOM_MEMBER" });
     }
     const profile = await prisma.profile.findUnique({ where: { userId }, select: { username: true, hiddenRoomIdentity: true, anonymousEverywhere: true } });
-    const canPublishAudio = member.role === "HOST" || member.seatIndex !== null;
+    const canPublishAudio = canPublishRoomAudio(member.role, member.seatIndex);
     const hiddenIdentity = Boolean(profile?.hiddenRoomIdentity || profile?.anonymousEverywhere);
     const displayName = hiddenIdentity ? "Gizli Kişi" : profile?.username ?? "Joyo user";
     const token = await createLiveKitToken(userId, room.id, displayName, canPublishAudio, hiddenIdentity);
@@ -549,7 +550,7 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
       roomId: room.id,
       serverUrl: token.url,
       participantToken: token.token,
-      grantedRole: member.role === "HOST" ? "HOST" : canPublishAudio ? "SPEAKER" : "LISTENER",
+      grantedRole: toRoomTokenRole(member.role, member.seatIndex),
       canPublishAudio,
       expiresAtMillis: token.expiresAtMillis,
       seatIndex: member.seatIndex
