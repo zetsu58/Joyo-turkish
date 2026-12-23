@@ -575,3 +575,8 @@ Push-token registration and logout now use the same transaction-scoped PostgreSQ
 The backend now contains authenticated GET /api/v1/discover, POST /api/v1/discover/swipes and GET /api/v1/discover/matches routes, plus Prisma UserSwipe and UserMatch models. Discovery excludes the viewer, either side of a block, prior swipes, current matches and protected profiles; it enforces an adult age floor and honours hidden-age/anonymous-profile preferences. Mutual LIKE writes are serialized with a pair-scoped transaction advisory lock and a canonical unique pair key.
 
 Outstanding before deployment: review and generate a Prisma migration; regenerate Prisma Client; run prisma validate, discovery utility tests and TypeScript build; test concurrent reciprocal likes against disposable PostgreSQL; connect Android UI/repository; run privacy, pagination and device acceptance tests. No migration has been generated or applied, and these routes are not verified in a running environment.
+
+
+## Android discovery client — code added, not build-verified
+
+The Android app now contains discovery DTOs, Retrofit calls for list/swipe/matches, repository validation/error mapping, ViewModel loading and stale-request guards, a dedicated Compose Keşfet tab, LIKE/PASS actions, a match dialog, a recent-match list and handoff to the existing actor-reference chat flow. `DiscoveryTabTest` covers actorRef swipe dispatch and match-to-chat handoff. These changes are source-only until Gradle compilation, Compose tests, backend migration/client generation and two-account PostgreSQL integration tests pass. AvatarAssetId is retained as an opaque reference; the first UI pass intentionally does not fetch or render raw media URLs.
