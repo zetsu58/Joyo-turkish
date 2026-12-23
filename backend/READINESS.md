@@ -282,3 +282,6 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 
 
 - Android now fetches `GET /api/v1/privacy/me` when the authenticated ViewModel starts and merges the server-owned privacy fields into local Preferences DataStore. A failed fetch is surfaced as an error banner; local preferences remain available. This path still needs Android build and two-device integration tests.
+
+
+- The `anonymousEverywhere` preference is now consumed by existing Moments feed/create responses, comment list/create responses, friend list and incoming friend-request responses. These surfaces return the display label `Gizli Kişi` while preserving internal IDs required for actions. This is a partial rollout, not a guarantee that every app surface is anonymized; room roster, agency, notifications and any future public-profile endpoints require their own explicit handling.
