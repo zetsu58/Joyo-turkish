@@ -11,6 +11,7 @@ import { OAuth2Client } from "google-auth-library";
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { config } from "./config.js";
+import { lockPushDevice } from "./push-device-lock.js";
 import { prisma } from "./db.js";
 import { sendVerificationEmail } from "./email.js";
 import { registerVoiceRoutes } from "./voice.js";
@@ -289,15 +290,16 @@ app.post("/api/v1/auth/logout", async (req, reply) => {
       where: { tokenHash: hash(p.data.refreshToken), deviceId: p.data.deviceId, revokedAt: null },
       select: { userId: true }
     });
-    await tx.refreshSession.updateMany({
-      where: { tokenHash: hash(p.data.refreshToken), deviceId: p.data.deviceId, revokedAt: null },
-      data: { revokedAt: new Date() }
+    if (!session) return;
+    // Match the registration lock so a late token refresh cannot recreate a logged-out device.
+    await lockPushDevice(tx, session.userId, p.data.deviceId);
+    const currentSession = await tx.refreshSession.findFirst({
+      where: { tokenHash: hash(p.data.refreshToken), userId: session.userId, deviceId: p.data.deviceId, revokedAt: null },
+      select: { id: true }
     });
-    if (session) {
-      await tx.pushDeviceToken.deleteMany({
-        where: { userId: session.userId, deviceId: p.data.deviceId }
-      });
-    }
+    if (!currentSession) return;
+    await tx.refreshSession.update({ where: { id: currentSession.id }, data: { revokedAt: new Date() } });
+    await tx.pushDeviceToken.deleteMany({ where: { userId: session.userId, deviceId: p.data.deviceId } });
   });
   return reply.code(204).send();
 });
