@@ -15,7 +15,7 @@ import com.example.data.billing.PlayPurchaseOutcome
 import com.example.data.local.KarsimaDatabase
 import com.example.data.local.SessionDataStore
 import com.example.data.remote.AgencyCommissionListDto
-import com.example.data.remote.CoinBankMovementsResponseDto
+import com.example.data.remote.CoinBankMovementsResponseDto\nimport com.example.data.remote.PublisherQuotaSnapshotDto\nimport com.example.data.remote.PublisherQuotaHistoryResponseDto
 import com.example.data.remote.DirectCallInviteDto
 import com.example.data.remote.VoiceRoomParticipantDto
 import com.example.data.remote.BackendConnectionStatus
@@ -162,7 +162,7 @@ data class JoyoFeatureUiState(
     val agencyCommissionReport: AgencyCommissionListDto? = null,
     val coinBankMovements: CoinBankMovementsResponseDto? = null,
     val isAgencyReportLoading: Boolean = false,
-    val agencyReportError: String? = null,
+    val agencyReportError: String? = null,\n    val publisherQuota: PublisherQuotaSnapshotDto? = null,\n    val publisherQuotaHistory: PublisherQuotaHistoryResponseDto? = null,\n    val publisherQuotaLoading: Boolean = false,\n    val publisherQuotaError: String? = null,\n    val publisherQuotaClaimingPlanId: String? = null,
     val weeklyHostBonus: WeeklyHostBonusState = WeeklyHostBonusState(),
     val backendStatus: BackendConnectionStatus = NetworkClient.getConnectionStatus(),
     val billingAvailability: BillingAvailability = BillingAvailability.Blocked("Kontrol ediliyor"),
@@ -410,6 +410,47 @@ class JoyoViewModel(
         if (!hasActiveAudio) {
             audioController?.release()
             appContext?.let { VoiceSessionForegroundService.stop(it) }
+        }
+    }
+
+
+    fun refreshPublisherQuota() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(publisherQuotaLoading = true, publisherQuotaError = null) }
+            val quota = voiceAgencyRepository.fetchPublisherQuota()
+            val history = voiceAgencyRepository.fetchPublisherQuotaHistory()
+            _uiState.update { state ->
+                state.copy(
+                    publisherQuota = quota.getOrNull() ?: state.publisherQuota,
+                    publisherQuotaHistory = history.getOrNull() ?: state.publisherQuotaHistory,
+                    publisherQuotaLoading = false,
+                    publisherQuotaError = listOfNotNull(
+                        quota.exceptionOrNull()?.message,
+                        history.exceptionOrNull()?.message
+                    ).distinct().joinToString(" • ").ifBlank { null }
+                )
+            }
+        }
+    }
+
+    fun claimPublisherQuota(planId: String) {
+        if (planId.isBlank() || _uiState.value.publisherQuotaClaimingPlanId != null) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(publisherQuotaClaimingPlanId = planId, publisherQuotaError = null) }
+            val result = voiceAgencyRepository.claimPublisherQuota(planId)
+            _uiState.update { it.copy(publisherQuotaClaimingPlanId = null) }
+            result.onSuccess { claim ->
+                _uiState.update {
+                    it.copy(
+                        bannerMessage = "Haftalık kota ödülü hesabına eklendi: +${claim.rewardDiamonds} Elmas.",
+                        bannerIsError = false
+                    )
+                }
+                refreshPublisherQuota()
+                repository.refreshWalletFromServer()
+            }.onFailure { error ->
+                _uiState.update { it.copy(publisherQuotaError = error.message ?: "Kota ödülü alınamadı.", bannerIsError = true) }
+            }
         }
     }
 
