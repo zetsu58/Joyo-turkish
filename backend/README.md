@@ -151,3 +151,6 @@ The Moments feed includes a profile-preview action backed by `GET /api/v1/profil
 ### Opaque social actor references
 
 The authenticated Moments and comment APIs now add viewer-bound, 12-hour encrypted `actorRef` values. New profile and direct-message routes accept these references and return allowlisted profile/message projections without account UUIDs. Android DTO, Retrofit and repository support is present. This is an additive migration: legacy `authorId` / `userId` fields are still returned because Room storage, feed filtering, profile actions and chat navigation still consume UUIDs. See `docs/SOCIAL_ACTOR_REFERENCE_CONTRACT.md`. No build or integration test has been run for this change.
+
+
+Android persists the optional Moment `actorRef` in Room schema version 7 (non-destructive 6→7 migration). Fresh Moments use the opaque-reference profile endpoint; older cached rows temporarily fall back to the legacy UUID endpoint. The actor-reference message repository contract is available, but the existing chat UI still needs migration before raw UUID fields can be removed.
