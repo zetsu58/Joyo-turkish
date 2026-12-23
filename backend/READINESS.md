@@ -698,3 +698,12 @@ Discovery UI follow-up: the profile card now exposes a confirmation step for blo
 - Completion compares exact S3 Content-Length and Content-Type with the pending asset record. A successful completion uses a conditional PENDING-to-READY update so parallel completion calls cannot both claim the transition; a rejected or changed asset cannot be resurrected by a stale request.
 - Metadata mismatch cleanup only marks a still-pending asset rejected. These checks validate object metadata, not actual file signatures or malware status; content scanning/signature inspection is still required before production public delivery.
 - Added pure regression tests and test:media-validation / test:uploads scripts. Tests have been authored but not executed in this environment.
+
+
+## Authentication code hardening (2026-12-23)
+
+- Email verification and password reset now claim matching codes with a conditional database update requiring an unconsumed, unexpired code with fewer than five attempts. The claim and corresponding user/session mutation occur in the same transaction, preventing parallel requests from consuming one code twice.
+- Incorrect code attempts increment only while the code remains unconsumed, unexpired and below the five-attempt cap. Resending a verification or reset code consumes prior outstanding codes of the same purpose before creating the replacement.
+- Email inputs are normalized consistently to lowercase and trimmed in authentication lookup paths. Verification codes are constrained to six ASCII digits.
+- Password reset revokes every active refresh session in the same transaction as password update and code consumption.
+- Added pure auth validation regression tests and `test:auth-validation` / `test:auth` scripts. Tests and TypeScript build have not been run in this environment; database-level race behavior still requires disposable PostgreSQL integration tests.
