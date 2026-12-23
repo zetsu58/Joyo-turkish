@@ -6,7 +6,7 @@ import type { FastifyInstance } from "fastify";
 import { config } from "./config.js";
 import { prisma } from "./db.js";
 import { splitMicSessionByUtcWeek } from "./publisher-quota.js";
-import { canMemberPublishAudio, canModerateTarget, roomSeatDemotionPatch, roomSeatPromotionPatch, toRoomRosterRole, toRoomTokenRole } from "./voice-permissions.js";
+import { canMemberPublishAudio, canModerateTarget, roleAfterModeratorRevocation, roomSeatDemotionPatch, roomSeatPromotionPatch, toRoomRosterRole, toRoomTokenRole } from "./voice-permissions.js";
 
 const accessKey = new TextEncoder().encode(config.JWT_ACCESS_SECRET);
 const roomCapacities = [8, 10, 12, 14, 16, 17, 20, 24, 30, 48] as const;
@@ -513,7 +513,7 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
     const members = await prisma.voiceRoomMember.findMany({
       where: { roomId: room.id },
       orderBy: [{ seatIndex: "asc" }, { joinedAt: "asc" }],
-      select: { userId: true, role: true, seatIndex: true, joinedAt: true }
+      select: { userId: true, role: true, seatIndex: true, isMuted: true, joinedAt: true }
     });
     const peerIds = members.map(member => member.userId).filter(id => id !== userId);
     const blocks = peerIds.length ? await prisma.userBlock.findMany({
@@ -537,6 +537,7 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
           displayName: hidden ? "Gizli Kişi" : profile?.username ?? "Joyo üyesi",
           role: toRoomRosterRole(member.role, member.seatIndex),
           seatIndex: member.seatIndex,
+          isMuted: member.isMuted,
           joinedAt: member.joinedAt.toISOString()
         };
       })
@@ -864,6 +865,53 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
       select: { id: true, targetUserId: true, action: true, reason: true, createdAt: true, expiresAt: true, revokedAt: true }
     });
     return { actions: actions.map(action => ({ id: action.id, participantKey: roomParticipantKey(room.id, action.targetUserId), action: action.action, reason: action.reason, createdAt: action.createdAt.toISOString(), expiresAt: action.expiresAt?.toISOString() ?? null, revokedAt: action.revokedAt?.toISOString() ?? null })) };
+  });
+
+
+
+  // Only the room owner can grant or revoke moderator authority.
+  app.post("/api/v1/rooms/:roomId/moderation/moderator", { config: { rateLimit: { max: 8, timeWindow: "1 minute" } } }, async (req, reply) => {
+    const actorId = await requireVerifiedUser(req, reply);
+    if (!actorId) return;
+    const params = z.object({ roomId: z.string().uuid() }).safeParse(req.params);
+    const body = z.object({
+      participantKey: z.string().regex(/^[a-f0-9]{40}$/i),
+      moderator: z.boolean(),
+      reason: z.string().trim().max(240).default("")
+    }).safeParse(req.body);
+    if (!params.success || !body.success) return reply.code(400).send({ error: "INVALID_INPUT" });
+    const room = await prisma.voiceRoom.findUnique({ where: { id: params.data.roomId } });
+    if (!room || !room.isActive) return reply.code(404).send({ error: "ROOM_NOT_FOUND" });
+    if (room.hostId !== actorId) return reply.code(403).send({ error: "HOST_ONLY" });
+    const targetId = await resolveRoomParticipant(room.id, body.data.participantKey);
+    if (!targetId) return reply.code(404).send({ error: "ROOM_MEMBER_NOT_FOUND" });
+    if (targetId === actorId) return reply.code(409).send({ error: "HOST_ROLE_CANNOT_BE_CHANGED" });
+    const target = await prisma.voiceRoomMember.findUnique({ where: { roomId_userId: { roomId: room.id, userId: targetId } } });
+    if (!target || target.role === "HOST") return reply.code(404).send({ error: "ROOM_MEMBER_NOT_FOUND" });
+    const nextRole = body.data.moderator ? "MODERATOR" : roleAfterModeratorRevocation(target.seatIndex);
+    if (target.role === nextRole) return reply.code(409).send({ error: "ROOM_MEMBER_ROLE_UNCHANGED" });
+    const changed = await prisma.voiceRoomMember.updateMany({
+      where: { id: target.id, role: target.role, seatIndex: target.seatIndex },
+      data: { role: nextRole }
+    });
+    if (changed.count !== 1) return reply.code(409).send({ error: "ROOM_MEMBER_STATE_CHANGED" });
+    try {
+      await syncLiveKitPublishPermission(room.id, target.userId, canMemberPublishAudio(nextRole, target.seatIndex, target.isMuted));
+      await prisma.voiceRoomModerationAction.create({
+        data: { roomId: room.id, actorUserId: actorId, targetUserId: target.userId, action: body.data.moderator ? "PROMOTE_MOD" : "REVOKE_MOD", reason: body.data.reason }
+      });
+    } catch (error) {
+      await prisma.voiceRoomMember.updateMany({
+        where: { id: target.id, role: nextRole, seatIndex: target.seatIndex },
+        data: { role: target.role }
+      });
+      await syncLiveKitPublishPermission(room.id, target.userId, canMemberPublishAudio(target.role, target.seatIndex, target.isMuted)).catch(rollbackError => {
+        req.log.error({ err: rollbackError, roomId: room.id, targetUserId: target.userId }, "Moderator role compensation failed");
+      });
+      req.log.error({ err: error, roomId: room.id, targetUserId: target.userId }, "Moderator role update failed");
+      return reply.code(503).send({ error: "MODERATOR_ROLE_UPDATE_FAILED" });
+    }
+    return { accepted: true, moderator: body.data.moderator, participantKey: roomParticipantKey(room.id, target.userId) };
   });
 
 
