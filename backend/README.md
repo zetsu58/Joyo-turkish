@@ -165,3 +165,8 @@ The actor-reference chat UI includes isolated ViewModel state, safe 401/403/404/
 ### Actor-reference friend, block and report actions
 
 Authenticated action routes now accept viewer-bound encrypted actor references for friend requests, accepting incoming requests, block/unblock and user reports. Friend and incoming-request list responses include actorRef but retain userId during the staged client migration. The Android Retrofit/repository/ViewModel layers expose these actions, and fresh Moments cards wire friend-request and block. The report-by-reference method is wired to the user-facing reason-selection dialog. Report creation and auto-block are committed atomically. Tests and builds have not been executed.
+
+
+### Blocked-list actor references
+
+The blocks list now returns a viewer-bound encrypted actorRef and applies the account-wide anonymous display name preference. Android carries the optional reference through its transient blocked-user view model and prefers actor-reference unblock. The legacy userId field and fallback remain for cached-client compatibility. The actor-reference unblock endpoint is rate-limited. Compose tests cover reference and legacy paths but have not been run.
