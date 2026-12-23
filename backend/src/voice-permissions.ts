@@ -52,3 +52,12 @@ export function canModerateTarget(input: {
 export function roleAfterModeratorRevocation(seatIndex: number | null): "SPEAKER" | "LISTENER" {
   return seatIndex !== null ? "SPEAKER" : "LISTENER";
 }
+
+
+/** Both privacy switches must produce the same room-scoped opaque identity. */
+export function shouldUseHiddenRoomIdentity(
+  hiddenRoomIdentity: boolean | null | undefined,
+  anonymousEverywhere: boolean | null | undefined
+): boolean {
+  return hiddenRoomIdentity === true || anonymousEverywhere === true;
+}
