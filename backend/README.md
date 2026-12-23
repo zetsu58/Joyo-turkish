@@ -9,6 +9,10 @@ Additive production API for the existing Kotlin/Jetpack Compose Android applicat
 3. Run `npm install`, `npm run db:generate`, `npm run db:push`, then `npm run dev`.
 4. For a database created from migrations, use `npm run db:migrate:deploy` instead of `db:push`.
 
+## Startup environment validation
+
+The API validates external integration settings before listening. LiveKit credentials must be a complete triplet and use a secure production URL. Google Play package/service-account settings, RTDN audience/service-account email, payout encryption key and S3 credentials are checked for completeness and format. Optional integrations may remain entirely unset for a basic API smoke test; partial configurations fail at startup. Run `npm run test:config` for the pure validation suite.
+
 ## Implemented API
 
 - `GET /health` — API and database readiness.
