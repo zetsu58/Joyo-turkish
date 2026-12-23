@@ -599,3 +599,12 @@ Discovery UI follow-up: the profile card now exposes a confirmation step for blo
 - Tightened quota claim route parameter validation to a UUID schema. The wallet-account upsert is intentionally retained because first-time publishers may not yet have a wallet row.
 - Added pure microphone-session duration/accumulation helpers and edge-case tests for UTC boundary handling, partial seconds, invalid intervals and integer overflow.
 - **Still blocked:** no LiveKit webhook receiver is connected. The backend package manifest does not currently include the LiveKit server SDK, and no backend lockfile exists. Do not enable microphone-time quota plans as production-eligible until signature-verified webhook ingestion, duplicate/out-of-order event handling, migration/client generation, builds and integration tests are completed.
+
+
+### LiveKit microphone quota ingestion (2026-12-23)
+- Added `POST /api/v1/webhooks/livekit` for LiveKit `application/webhook+json` events. The handler verifies the JWT signature/issuer and compares its SHA-256 claim to the exact raw body using a constant-time comparison.
+- Processes microphone `track_published`/`track_unpublished` and `participant_disconnected`; ignores non-microphone tracks and unknown participants.
+- Added durable unique payload-hash receipts, per-room/member PostgreSQL advisory locks, active track SID tracking and monotonic event-time checks to make duplicate and stale deliveries non-crediting.
+- Session seconds are split across UTC weekly boundaries and persisted into `PublisherMicTime`. The client has no endpoint to submit or edit microphone time.
+- Added migration `202612230002_livekit_mic_webhooks` and five pure UTC-splitting test cases. They are authored, not executed.
+- **Not yet verified:** Prisma schema validation/client generation, migration replay on disposable PostgreSQL, TypeScript build, LiveKit signed-webhook integration test and real LiveKit event delivery. Configure the LiveKit webhook destination explicitly; no production settings were changed.
