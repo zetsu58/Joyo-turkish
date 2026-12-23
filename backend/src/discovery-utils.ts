@@ -15,6 +15,6 @@ export function ageBirthDateBounds(minAge: number | undefined, maxAge: number | 
   const cutoff = (years: number) => new Date(Date.UTC(now.getUTCFullYear() - years, now.getUTCMonth(), now.getUTCDate()));
   return {
     ...(minAge === undefined ? {} : { lte: cutoff(minAge) }),
-    ...(maxAge === undefined ? {} : { gte: cutoff(maxAge + 1) })
+    ...(maxAge === undefined ? {} : { gt: cutoff(maxAge + 1) })
   };
 }
