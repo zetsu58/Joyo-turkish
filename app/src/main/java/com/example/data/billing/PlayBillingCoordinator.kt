@@ -21,7 +21,6 @@ import com.example.data.remote.PlayPurchaseVerifyRequestDto
 import com.example.domain.model.PlayBillingCatalog
 import com.example.domain.model.PlayBillingProductSpec
 import com.example.domain.model.VipMembershipStatus
-import java.security.MessageDigest
 
 sealed interface BillingAvailability {
     data object Ready : BillingAvailability
@@ -272,9 +271,7 @@ class PlayBillingCoordinator(
             return PlayPurchaseOutcome.BlockedOrUnavailable("Bilinmeyen Google Play ürün kimliği.")
         }
 
-        val tokenDigest = MessageDigest.getInstance("SHA-256")
-            .digest(cleanToken.toByteArray(Charsets.UTF_8))
-            .joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, "0") }
+        val tokenDigest = PlayBillingResponsePolicy.tokenDigest(cleanToken)
         val nonceKey = "play_purchase:$userId:$tokenDigest"
         val priorClaim = featureDao.getClaimedNonce(nonceKey)
         // Always ask the backend to re-check an existing token. It owns idempotency
