@@ -383,3 +383,14 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 
 
 - Android now has typed API/repository reads for actor-reference friends and incoming friend requests, and a ViewModel method for accepting a request by actorRef. The existing FriendsTab still renders local Room rows and is not yet switched to those remote projections. No build/test execution has been performed.
+
+
+## Friends UI actor-reference integration
+
+- Added viewer-bound friend decline route; it changes only the current viewer's incoming PENDING edge to DECLINED.
+- Friend and incoming-request list projections include masked display names, location and viewer-bound actorRef.
+- Android contacts state now prefers server-backed friends and incoming requests, retaining local Room data as a fallback when remote loading fails.
+- Messages tab refreshes the remote list on entry.
+- Accept/decline callbacks route actorRef to the server; accepted-friend chat uses actor-reference profile and message routes.
+- Voice-call flow still uses an in-memory legacy user ID; raw identifiers are not yet removed from API DTOs.
+- Compose tests authored; no build, instrumentation or backend integration test executed.
