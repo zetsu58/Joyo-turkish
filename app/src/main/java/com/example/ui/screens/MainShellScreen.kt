@@ -132,6 +132,8 @@ fun MainShellScreen(
     val firstIncomingDirectCall = joyoState.incomingDirectCallInvites.firstOrNull()
     LaunchedEffect(firstIncomingDirectCall?.id) {
         firstIncomingDirectCall?.let { invite ->
+            // The authenticated in-app prompt is now visible; remove the matching OS alert.
+            JoyoNotificationHelper.cancelNotification(localContext, invite.id.hashCode())
             JoyoNotificationHelper.postLocalNotification(
                 context = localContext,
                 notificationId = invite.id.hashCode(),
