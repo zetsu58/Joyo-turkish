@@ -85,7 +85,7 @@ export async function registerDiscoveryRoutes(app: FastifyInstance) {
     if (!body.success) return reply.code(400).send({ error: "INVALID_SWIPE" });
     const targetId = readSocialActorRef(body.data.actorRef, viewerId);
     if (!targetId || targetId === viewerId) return reply.code(400).send({ error: "INVALID_ACTOR_REFERENCE" });
-    const target = await prisma.user.findFirst({ where: { id: targetId, status: "ACTIVE", emailVerifiedAt: { not: null }, profile: { is: { protectProfile: false } } }, select: { id: true } });
+    const target = await prisma.user.findFirst({ where: { id: targetId, status: "ACTIVE", emailVerifiedAt: { not: null }, birthDate: { lte: ageBirthDateBounds(18, undefined).lte }, profile: { is: { protectProfile: false } } }, select: { id: true } });
     if (!target) return reply.code(404).send({ error: "DISCOVERY_USER_NOT_FOUND" });
     const block = await prisma.userBlock.findFirst({ where: { OR: [{ blockerId: viewerId, blockedId: targetId }, { blockerId: targetId, blockedId: viewerId }] }, select: { id: true } });
     if (block) return reply.code(403).send({ error: "USER_BLOCKED" });
@@ -121,7 +121,7 @@ export async function registerDiscoveryRoutes(app: FastifyInstance) {
     const peerIds = peers.map(peer => peer.id);
     const blocks = peerIds.length ? await prisma.userBlock.findMany({ where: { OR: [{ blockerId: viewerId, blockedId: { in: peerIds } }, { blockerId: { in: peerIds }, blockedId: viewerId }] }, select: { blockerId: true, blockedId: true } }) : [];
     const blocked = new Set(blocks.map(b => b.blockerId === viewerId ? b.blockedId : b.blockerId));
-    return { matches: rows.filter(row => { const peer = row.userAId === viewerId ? row.userB : row.userA; return !blocked.has(peer.id) && peer.status === "ACTIVE" && Boolean(peer.emailVerifiedAt) && peer.profile !== null && !peer.profile.protectProfile; }).map(row => {
+    return { matches: rows.filter(row => { const peer = row.userAId === viewerId ? row.userB : row.userA; return !blocked.has(peer.id) && peer.status === "ACTIVE" && Boolean(peer.emailVerifiedAt) && peer.profile !== null && !peer.profile.protectProfile && calculateAge(peer.birthDate) >= 18; }).map(row => {
       const peer = row.userAId === viewerId ? row.userB : row.userA;
       return { actorRef: createSocialActorRef(peer.id, viewerId), username: peer.profile?.anonymousEverywhere ? "Gizli Kişi" : (peer.profile?.username ?? null), age: peer.profile?.hideAge ? null : calculateAge(peer.birthDate), city: peer.profile?.city ?? "", country: peer.profile?.country ?? "TR", avatarAssetId: peer.profile?.avatarAssetId ?? null, matchedAt: row.matchedAt.toISOString() };
     }) };
