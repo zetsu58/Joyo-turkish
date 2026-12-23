@@ -21,7 +21,6 @@ import com.example.data.remote.PlayPurchaseVerifyRequestDto
 import com.example.domain.model.PlayBillingCatalog
 import com.example.domain.model.PlayBillingProductSpec
 import com.example.domain.model.VipMembershipStatus
-import java.util.UUID
 import java.security.MessageDigest
 
 sealed interface BillingAvailability {
@@ -259,11 +258,16 @@ class PlayBillingCoordinator(
         orderId: String?
     ): PlayPurchaseOutcome {
         val cleanToken = purchaseToken.trim()
-        if (cleanToken.isEmpty()) {
+        if (cleanToken.length !in 16..2048) {
             return PlayPurchaseOutcome.BlockedOrUnavailable("Geçersiz satın alma jetonu.")
         }
+        if (PlayBillingCatalog.products.none { it.productId == productId }) {
+            return PlayPurchaseOutcome.BlockedOrUnavailable("Bilinmeyen Google Play ürün kimliği.")
+        }
 
-        val tokenDigest = MessageDigest.getInstance("SHA-256").digest(cleanToken.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+        val tokenDigest = MessageDigest.getInstance("SHA-256")
+            .digest(cleanToken.toByteArray(Charsets.UTF_8))
+            .joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, "0") }
         val nonceKey = "play_purchase:$userId:$tokenDigest"
         val priorClaim = featureDao.getClaimedNonce(nonceKey)
         // Always ask the backend to re-check an existing token. It owns idempotency
@@ -276,7 +280,7 @@ class PlayBillingCoordinator(
 
         val response = runCatching {
             service.verifyPlayPurchase(
-                idempotencyKey = orderId ?: UUID.randomUUID().toString(),
+                idempotencyKey = PlayBillingResponsePolicy.idempotencyKey(tokenDigest),
                 body = PlayPurchaseVerifyRequestDto(
                     productId = productId,
                     purchaseToken = cleanToken,
@@ -291,9 +295,26 @@ class PlayBillingCoordinator(
         }
 
         val body = response.body()
-        if (!response.isSuccessful || body == null || !body.verified) {
+        if (!response.isSuccessful) {
+            val statusCode = response.code()
+            return if (PlayBillingResponsePolicy.isRetryableHttpStatus(statusCode)) {
+                PlayPurchaseOutcome.PendingVerification(
+                    "Google Play fişi sunucuda geçici olarak doğrulanamadı (HTTP $statusCode). Bakiye eklenmedi; aynı fiş güvenli biçimde yeniden denenebilir."
+                )
+            } else {
+                PlayPurchaseOutcome.BlockedOrUnavailable(
+                    "Satın alma sunucu tarafından doğrulanamadı (HTTP $statusCode)."
+                )
+            }
+        }
+        if (body == null) {
+            return PlayPurchaseOutcome.PendingVerification(
+                "Sunucudan satın alma doğrulama yanıtı alınamadı. Bakiye eklenmedi; işlem yeniden denenebilir."
+            )
+        }
+        if (!body.verified) {
             return PlayPurchaseOutcome.BlockedOrUnavailable(
-                "Satın alma sunucu tarafından doğrulanamadı (HTTP ${response.code()})."
+                "Google Play fişi sunucu tarafından doğrulanmadı."
             )
         }
 
