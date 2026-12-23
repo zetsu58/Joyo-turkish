@@ -364,7 +364,7 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 ## Actor-reference social actions update
 
 - Added viewer-bound actor-reference routes for friend request, friend acceptance, block, unblock and user report.
-- Friend list and incoming-request responses now include actorRef while retaining legacy userId fields temporarily for client compatibility.
+- Friend list and incoming-request responses now include viewer-bound actorRef and omit raw peer/requester UUIDs. Android DTOs and the friend-list ViewModel use the opaque reference as transient UI identity.
 - Android Retrofit and repository methods call the actor-reference action routes.
 - Moments cards now expose friend-request and block actions only for posts with a fresh actorRef; legacy cached rows do not display these controls.
 - ViewModel friend/block/report-by-reference operations are available. The Moments UI wires friend request, block and user report through the reason-selection dialog.
@@ -394,3 +394,12 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 - Accept/decline callbacks route actorRef to the server; accepted-friend chat uses actor-reference profile and message routes.
 - Voice-call flow still uses an in-memory legacy user ID; raw identifiers are not yet removed from API DTOs.
 - Compose tests authored; no build, instrumentation or backend integration test executed.
+
+
+## Friend projection privacy hardening
+
+- Removed raw peer/requester UUIDs from `/api/v1/friends` and `/api/v1/friends/requests` projections.
+- Removed `userId` from Android actor friend/request DTOs; the ViewModel uses actorRef as a transient list identity.
+- Added a generation guard to prevent late friend-list refreshes from overwriting newer data.
+- Disabled the legacy local-only audio-call path for actor-reference peers pending a server-routed call API.
+- Regression cases 143–147 were added to `docs/PRIVACY_API_TEST_MATRIX.md`; they are specifications, not executed tests.
