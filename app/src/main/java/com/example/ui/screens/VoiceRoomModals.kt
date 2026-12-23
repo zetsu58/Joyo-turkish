@@ -61,6 +61,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.remote.VoiceRoomParticipantDto
+import com.example.data.remote.RoomModerationActionDto
 import com.example.domain.model.ExtendedGiftCatalog
 import com.example.domain.model.GiftCategory
 import com.example.domain.model.GiftHistoryEntry
@@ -92,6 +93,11 @@ fun SpeakerQueueAndParticipantsSheet(
     onDemoteSeat: (Int) -> Unit,
     onToggleMuteSeat: (Int) -> Unit,
     onKickOrBan: (String, String, Boolean, Boolean) -> Unit,
+    onRemoteModeration: (String, String, Int?) -> Unit = { _, _, _ -> },
+    onRemoteModerator: (String, Boolean) -> Unit = { _, _ -> },
+    moderationActions: List<RoomModerationActionDto> = emptyList(),
+    onUnbanRemote: (String) -> Unit = {},
+    onRefreshModerationActions: () -> Unit = {},
     onReportParticipant: (String, String) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -211,23 +217,105 @@ fun SpeakerQueueAndParticipantsSheet(
                                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
-                                Row(
+                                Column(
                                     modifier = Modifier.padding(12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(member.displayName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                            Text(
+                                                text = buildString {
+                                                    append(roleLabel)
+                                                    if (member.seatIndex != null) append(" • Koltuk #${member.seatIndex + 1}")
+                                                    if (member.isMuted) append(" • Susturuldu")
+                                                },
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = if (member.isMuted) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        when (member.role.uppercase()) {
+                                            "HOST" -> Icon(Icons.Outlined.EmojiEvents, contentDescription = "Oda sahibi", tint = androidx.compose.ui.graphics.Color(0xFFFFC84D), modifier = Modifier.size(18.dp))
+                                            "MODERATOR" -> Icon(Icons.Outlined.AdminPanelSettings, contentDescription = "Moderatör", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                                        }
+                                    }
+                                    val targetIsProtected = member.role.equals("HOST", true) ||
+                                        (isModerator && !isHost && member.role.equals("MODERATOR", true))
+                                    if (canModerate && member.role != "HOST" && !targetIsProtected &&
+                                        member.displayName.isNotBlank() &&
+                                        member.participantKey.isNotBlank()
+                                    ) {
+                                        FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            FilterChip(
+                                                selected = member.isMuted,
+                                                onClick = { onRemoteModeration(member.participantKey, if (member.isMuted) "UNMUTE" else "MUTE", null) },
+                                                label = { Text(if (member.isMuted) "Sesi Aç" else "Sustur") },
+                                                leadingIcon = { Icon(if (member.isMuted) Icons.Outlined.Mic else Icons.Outlined.MicOff, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                                                modifier = Modifier.testTag("remote_mute_${member.participantKey.take(8)}")
+                                            )
+                                            FilterChip(
+                                                selected = false,
+                                                onClick = { onRemoteModeration(member.participantKey, "KICK", null) },
+                                                label = { Text("Odadan çıkar") },
+                                                leadingIcon = { Icon(Icons.Outlined.PersonRemove, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                                            )
+                                            FilterChip(
+                                                selected = false,
+                                                onClick = { onRemoteModeration(member.participantKey, "BAN", 24) },
+                                                label = { Text("24 saat yasakla") },
+                                                leadingIcon = { Icon(Icons.Outlined.Block, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                                            )
+                                            FilterChip(
+                                                selected = false,
+                                                onClick = { onRemoteModeration(member.participantKey, "BAN", null) },
+                                                label = { Text("Kalıcı yasakla") }
+                                            )
+                                            if (isHost) {
+                                                FilterChip(
+                                                    selected = member.role.equals("MODERATOR", true),
+                                                    onClick = { onRemoteModerator(member.participantKey, !member.role.equals("MODERATOR", true)) },
+                                                    label = { Text(if (member.role.equals("MODERATOR", true)) "Moderatörlüğü kaldır" else "Moderatör yap") },
+                                                    leadingIcon = { Icon(Icons.Outlined.AdminPanelSettings, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (canModerate) {
+                        HorizontalDivider()
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Moderasyon geçmişi", style = MaterialTheme.typography.titleSmall)
+                            TextButton(onClick = onRefreshModerationActions) { Text("Yenile") }
+                        }
+                        val activeBans = moderationActions.filter { it.action == "BAN" && it.revokedAt == null }
+                        if (activeBans.isEmpty()) {
+                            Text("Aktif yasak kaydı görünmüyor.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        } else {
+                            activeBans.forEach { action ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text(member.displayName, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                                        Text(
-                                            text = if (member.seatIndex != null) "$roleLabel • Koltuk #${member.seatIndex + 1}" else roleLabel,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
+                                        Text("Oda yasağı", style = MaterialTheme.typography.bodyMedium)
+                                        Text(action.reason.ifBlank { action.expiresAt?.let { "Süreli yasak" } ?: "Kalıcı yasak" }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
-                                    when (member.role.uppercase()) {
-                                        "HOST" -> Icon(Icons.Outlined.EmojiEvents, contentDescription = "Oda sahibi", tint = androidx.compose.ui.graphics.Color(0xFFFFC84D), modifier = Modifier.size(18.dp))
-                                        "MODERATOR" -> Icon(Icons.Outlined.AdminPanelSettings, contentDescription = "Moderatör", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                                    }
+                                    TextButton(onClick = { onUnbanRemote(action.id) }) { Text("Yasağı kaldır") }
                                 }
                             }
                         }
