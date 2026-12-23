@@ -26,7 +26,9 @@
     "test:room-gifts": "tsx --test src/room-gifts.test.ts",
     "test:voice-economy": "tsx --test src/voice-permissions.test.ts src/room-gifts.test.ts",
     "test:wallet-validation": "tsx --test src/wallet-validation.test.ts",
-    "test:wallet": "tsx --test src/wallet-validation.test.ts src/room-gifts.test.ts"
+    "test:wallet": "tsx --test src/wallet-validation.test.ts src/room-gifts.test.ts",
+    "test:play-billing-validation": "tsx --test src/play-billing-validation.test.ts",
+    "test:billing": "tsx --test src/play-billing-validation.test.ts src/wallet-validation.test.ts"
   },
   "dependencies": {
     "@fastify/cors": "^10.0.2",
