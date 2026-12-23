@@ -170,7 +170,7 @@ app.post("/api/v1/auth/google",async(req,reply)=>{
     if(!p.data.birthDateIso || !p.data.kvkkAccepted) return reply.code(428).send({error:"GOOGLE_REGISTRATION_DETAILS_REQUIRED"});
     const birth=new Date(`${p.data.birthDateIso}T00:00:00.000Z`);
     if(!adult(birth)) return reply.code(403).send({error:"AGE_RESTRICTED"});
-    user=await prisma.user.create({data:{email:claims.email.toLowerCase(),googleSubject:claims.sub,birthDate:birth,kvkkAcceptedAt:new Date(),emailVerifiedAt:new Date(),profile:{create:{country:"TR"}}}});
+    user=await prisma.user.create({data:{email:normalizeAuthEmail(claims.email),googleSubject:claims.sub,birthDate:birth,kvkkAcceptedAt:new Date(),emailVerifiedAt:new Date(),profile:{create:{country:"TR"}}}});
   } else if(!user.googleSubject) user=await prisma.user.update({where:{id:user.id},data:{googleSubject:claims.sub,emailVerifiedAt:user.emailVerifiedAt??new Date()}});
   if(user.status==="BANNED") {
     await recordBannedDevice(p.data.deviceId, "Cihazla ilişkili hesap kalıcı olarak yasaklandı");
@@ -219,7 +219,7 @@ app.post("/api/v1/auth/verify-email",async(req,reply)=>{
 app.post("/api/v1/auth/password-reset/request", { config: { rateLimit: { max: 5, timeWindow: "15 minutes" } } }, async (req, reply) => {
   const p = z.object({ email: z.string().trim().email().max(320) }).safeParse(req.body);
   if (!p.success) return reply.code(400).send({ error: "INVALID_INPUT" });
-  const user = await prisma.user.findUnique({ where: { email: p.data.email.toLowerCase() } });
+  const user = await prisma.user.findUnique({ where: { email: normalizeAuthEmail(p.data.email) } });
   if (user && user.status === "ACTIVE") {
     const resetCode = code();
     const now = new Date();
