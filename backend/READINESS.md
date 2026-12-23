@@ -424,3 +424,12 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 - Added Android Retrofit DTO/methods and repository wrappers for media-token retrieval and ending calls.
 - Added privacy/security scenarios 162–171.
 - LiveKit credentials are not inspected or changed; no external LiveKit request, database migration, build or tests were run. UI/SDK call lifecycle is still pending.
+
+
+## Direct-call Android session integration (phase 3)
+
+- Added authenticated participant-only invitation status endpoint and Android transport/repository method.
+- Outgoing actorRef call flow creates invitation, polls for acceptance with a bounded timeout, fetches a media token and connects via LiveKitVoiceRoomSession.
+- Added incoming-call accept method, explicit microphone toggle and end-call disconnect/cleanup method.
+- Added cases 172–181 to the privacy/API test matrix.
+- Incoming-call UI/notification layer is not wired. No Android build, coroutine test or two-device audio test has been executed.
