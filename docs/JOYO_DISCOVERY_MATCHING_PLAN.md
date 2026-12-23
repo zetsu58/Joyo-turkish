@@ -49,3 +49,8 @@ Discovery excludes self, blocked peers in either direction, prior swipes, existi
 ## Verification status
 
 The schema, backend route module, helper tests and documentation are committed to main. Prisma Client regeneration, Prisma validation, migration creation/application, TypeScript build, automated test execution, Android integration and two-device runtime tests have not been performed. Treat the feature as implementation-in-progress, not production-ready.
+
+
+## Android client integration update
+
+Android transport DTOs, authenticated Retrofit endpoints, repository methods, ViewModel loading/swipe/match state, a dedicated Compose Keşfet tab and existing actor-reference chat handoff have been added. A Compose test file covers swipe actorRef dispatch and match handoff. This is code committed only: Gradle build, Compose test execution, Prisma migration/client generation and backend integration tests remain outstanding. The initial card uses a safe initials placeholder; avatar media resolution is a separate follow-up.
