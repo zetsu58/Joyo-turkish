@@ -361,6 +361,17 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
     if (!params.success || !body.success) return reply.code(400).send({ error: "INVALID_INPUT" });
     const room = await prisma.voiceRoom.findUnique({ where: { id: params.data.roomId } });
     if (!room || !room.isActive) return reply.code(404).send({ error: "ROOM_NOT_FOUND" });
+    const activeBan = await prisma.voiceRoomModerationAction.findFirst({
+      where: {
+        roomId: room.id,
+        targetUserId: userId,
+        action: "BAN",
+        revokedAt: null,
+        OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }]
+      },
+      select: { id: true, expiresAt: true }
+    });
+    if (activeBan) return reply.code(403).send({ error: "ROOM_BANNED", expiresAt: activeBan.expiresAt?.toISOString() ?? null });
     if (await hasBlockedRoomPeer(userId, room.id)) {
       return reply.code(403).send({ error: "BLOCKED_ROOM_MEMBER" });
     }
@@ -389,11 +400,11 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
       prisma.profile.findUnique({ where: { userId }, select: { username: true, hiddenRoomIdentity: true, anonymousEverywhere: true } }),
       prisma.voiceRoomMember.findUnique({
         where: { roomId_userId: { roomId: room.id, userId } },
-        select: { role: true, seatIndex: true }
+        select: { role: true, seatIndex: true, isMuted: true }
       }),
       prisma.voiceRoomMember.count({ where: { roomId: room.id } })
     ]);
-    const canPublishAudio = Boolean(member && canPublishRoomAudio(member.role, member.seatIndex));
+    const canPublishAudio = Boolean(member && !member.isMuted && canPublishRoomAudio(member.role, member.seatIndex));
     const grantedRole = toRoomTokenRole(member?.role ?? "LISTENER", member?.seatIndex ?? null);
     const liveKit = await createLiveKitToken(
       userId,
@@ -542,7 +553,7 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
       return reply.code(403).send({ error: "BLOCKED_ROOM_MEMBER" });
     }
     const profile = await prisma.profile.findUnique({ where: { userId }, select: { username: true, hiddenRoomIdentity: true, anonymousEverywhere: true } });
-    const canPublishAudio = canPublishRoomAudio(member.role, member.seatIndex);
+    const canPublishAudio = !member.isMuted && canPublishRoomAudio(member.role, member.seatIndex);
     const hiddenIdentity = Boolean(profile?.hiddenRoomIdentity || profile?.anonymousEverywhere);
     const displayName = hiddenIdentity ? "Gizli Kişi" : profile?.username ?? "Joyo user";
     const token = await createLiveKitToken(userId, room.id, displayName, canPublishAudio, hiddenIdentity);
@@ -688,5 +699,154 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
     }
     return reply.code(200).send({ accepted: true, participantKey: roomParticipantKey(room.id, target.userId) });
   });
+
+
+  // Mute is persisted and synchronized to an already connected LiveKit participant.
+  app.post("/api/v1/rooms/:roomId/moderation/mute", { config: { rateLimit: { max: 20, timeWindow: "1 minute" } } }, async (req, reply) => {
+    const actorId = await requireVerifiedUser(req, reply);
+    if (!actorId) return;
+    const params = z.object({ roomId: z.string().uuid() }).safeParse(req.params);
+    const body = z.object({
+      participantKey: z.string().regex(/^[a-f0-9]{40}$/i),
+      muted: z.boolean(),
+      reason: z.string().trim().max(240).default("")
+    }).safeParse(req.body);
+    if (!params.success || !body.success) return reply.code(400).send({ error: "INVALID_INPUT" });
+    const room = await prisma.voiceRoom.findUnique({ where: { id: params.data.roomId } });
+    if (!room || !room.isActive) return reply.code(404).send({ error: "ROOM_NOT_FOUND" });
+    const actor = await prisma.voiceRoomMember.findUnique({ where: { roomId_userId: { roomId: room.id, userId: actorId } }, select: { role: true } });
+    if (room.hostId !== actorId && actor?.role !== "MODERATOR") return reply.code(403).send({ error: "ROOM_MODERATION_REQUIRED" });
+    const targetId = await resolveRoomParticipant(room.id, body.data.participantKey);
+    if (!targetId) return reply.code(404).send({ error: "ROOM_MEMBER_NOT_FOUND" });
+    const target = await prisma.voiceRoomMember.findUnique({ where: { roomId_userId: { roomId: room.id, userId: targetId } } });
+    if (!target) return reply.code(404).send({ error: "ROOM_MEMBER_NOT_FOUND" });
+    if (target.role === "HOST" || (room.hostId !== actorId && target.role === "MODERATOR")) {
+      return reply.code(403).send({ error: "MODERATION_TARGET_PROTECTED" });
+    }
+    const changed = await prisma.voiceRoomMember.updateMany({
+      where: { id: target.id, role: target.role, isMuted: !body.data.muted },
+      data: { isMuted: body.data.muted }
+    });
+    if (changed.count !== 1) return reply.code(409).send({ error: "ROOM_MEMBER_STATE_CHANGED" });
+    try {
+      await syncLiveKitPublishPermission(room.id, target.userId, !body.data.muted && canPublishRoomAudio(target.role, target.seatIndex));
+    } catch (error) {
+      await prisma.voiceRoomMember.updateMany({
+        where: { id: target.id, isMuted: body.data.muted },
+        data: { isMuted: target.isMuted }
+      });
+      req.log.error({ err: error, roomId: room.id, targetUserId: target.userId }, "LiveKit mute sync failed");
+      return reply.code(503).send({ error: "VOICE_PERMISSION_SYNC_FAILED" });
+    }
+    await prisma.voiceRoomModerationAction.create({
+      data: { roomId: room.id, actorUserId: actorId, targetUserId: target.userId, action: body.data.muted ? "MUTE" : "UNMUTE", reason: body.data.reason }
+    });
+    return { accepted: true, muted: body.data.muted, participantKey: roomParticipantKey(room.id, target.userId) };
+  });
+
+  // Kick removes the active media participant before deleting room membership.
+  app.post("/api/v1/rooms/:roomId/moderation/kick", { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } }, async (req, reply) => {
+    const actorId = await requireVerifiedUser(req, reply);
+    if (!actorId) return;
+    const params = z.object({ roomId: z.string().uuid() }).safeParse(req.params);
+    const body = z.object({
+      participantKey: z.string().regex(/^[a-f0-9]{40}$/i),
+      reason: z.string().trim().max(240).default("")
+    }).safeParse(req.body);
+    if (!params.success || !body.success) return reply.code(400).send({ error: "INVALID_INPUT" });
+    const room = await prisma.voiceRoom.findUnique({ where: { id: params.data.roomId } });
+    if (!room || !room.isActive) return reply.code(404).send({ error: "ROOM_NOT_FOUND" });
+    const actor = await prisma.voiceRoomMember.findUnique({ where: { roomId_userId: { roomId: room.id, userId: actorId } }, select: { role: true } });
+    if (room.hostId !== actorId && actor?.role !== "MODERATOR") return reply.code(403).send({ error: "ROOM_MODERATION_REQUIRED" });
+    const targetId = await resolveRoomParticipant(room.id, body.data.participantKey);
+    if (!targetId) return reply.code(404).send({ error: "ROOM_MEMBER_NOT_FOUND" });
+    const target = await prisma.voiceRoomMember.findUnique({ where: { roomId_userId: { roomId: room.id, userId: targetId } } });
+    if (!target) return reply.code(404).send({ error: "ROOM_MEMBER_NOT_FOUND" });
+    if (target.role === "HOST" || (room.hostId !== actorId && target.role === "MODERATOR")) return reply.code(403).send({ error: "MODERATION_TARGET_PROTECTED" });
+    try {
+      await removeLiveKitParticipant(room.id, target.userId);
+      await flushRoomMicSessions(room.id, [target.userId]);
+      await prisma.$transaction([
+        prisma.voiceRoomModerationAction.create({ data: { roomId: room.id, actorUserId: actorId, targetUserId: target.userId, action: "KICK", reason: body.data.reason } }),
+        prisma.voiceRoomMember.deleteMany({ where: { id: target.id, userId: target.userId } })
+      ]);
+    } catch (error) {
+      req.log.error({ err: error, roomId: room.id, targetUserId: target.userId }, "Room kick failed");
+      return reply.code(503).send({ error: "ROOM_KICK_FAILED" });
+    }
+    return { accepted: true };
+  });
+
+  // Ban persists independently of membership and is checked before every room join.
+  app.post("/api/v1/rooms/:roomId/moderation/ban", { config: { rateLimit: { max: 8, timeWindow: "1 minute" } } }, async (req, reply) => {
+    const actorId = await requireVerifiedUser(req, reply);
+    if (!actorId) return;
+    const params = z.object({ roomId: z.string().uuid() }).safeParse(req.params);
+    const body = z.object({
+      participantKey: z.string().regex(/^[a-f0-9]{40}$/i),
+      reason: z.string().trim().max(240).default(""),
+      durationHours: z.number().int().min(1).max(24 * 365).nullable().default(null)
+    }).safeParse(req.body);
+    if (!params.success || !body.success) return reply.code(400).send({ error: "INVALID_INPUT" });
+    const room = await prisma.voiceRoom.findUnique({ where: { id: params.data.roomId } });
+    if (!room || !room.isActive) return reply.code(404).send({ error: "ROOM_NOT_FOUND" });
+    const actor = await prisma.voiceRoomMember.findUnique({ where: { roomId_userId: { roomId: room.id, userId: actorId } }, select: { role: true } });
+    if (room.hostId !== actorId && actor?.role !== "MODERATOR") return reply.code(403).send({ error: "ROOM_MODERATION_REQUIRED" });
+    const targetId = await resolveRoomParticipant(room.id, body.data.participantKey);
+    if (!targetId) return reply.code(404).send({ error: "ROOM_MEMBER_NOT_FOUND" });
+    const target = await prisma.voiceRoomMember.findUnique({ where: { roomId_userId: { roomId: room.id, userId: targetId } } });
+    if (!target) return reply.code(404).send({ error: "ROOM_MEMBER_NOT_FOUND" });
+    if (target.role === "HOST" || (room.hostId !== actorId && target.role === "MODERATOR")) return reply.code(403).send({ error: "MODERATION_TARGET_PROTECTED" });
+    const expiresAt = body.data.durationHours === null ? null : new Date(Date.now() + body.data.durationHours * 60 * 60 * 1000);
+    try {
+      await removeLiveKitParticipant(room.id, target.userId);
+      await flushRoomMicSessions(room.id, [target.userId]);
+      await prisma.$transaction([
+        prisma.voiceRoomModerationAction.create({ data: { roomId: room.id, actorUserId: actorId, targetUserId: target.userId, action: "BAN", reason: body.data.reason, expiresAt } }),
+        prisma.voiceRoomMember.deleteMany({ where: { id: target.id, userId: target.userId } })
+      ]);
+    } catch (error) {
+      req.log.error({ err: error, roomId: room.id, targetUserId: target.userId }, "Room ban failed");
+      return reply.code(503).send({ error: "ROOM_BAN_FAILED" });
+    }
+    return { accepted: true, expiresAt: expiresAt?.toISOString() ?? null };
+  });
+
+  app.post("/api/v1/rooms/:roomId/moderation/unban", { config: { rateLimit: { max: 10, timeWindow: "1 minute" } } }, async (req, reply) => {
+    const actorId = await requireVerifiedUser(req, reply);
+    if (!actorId) return;
+    const params = z.object({ roomId: z.string().uuid() }).safeParse(req.params);
+    const body = z.object({ targetUserId: z.string().uuid() }).safeParse(req.body);
+    if (!params.success || !body.success) return reply.code(400).send({ error: "INVALID_INPUT" });
+    const room = await prisma.voiceRoom.findUnique({ where: { id: params.data.roomId } });
+    if (!room) return reply.code(404).send({ error: "ROOM_NOT_FOUND" });
+    const actor = await prisma.voiceRoomMember.findUnique({ where: { roomId_userId: { roomId: room.id, userId: actorId } }, select: { role: true } });
+    if (room.hostId !== actorId && actor?.role !== "MODERATOR") return reply.code(403).send({ error: "ROOM_MODERATION_REQUIRED" });
+    const ban = await prisma.voiceRoomModerationAction.findFirst({
+      where: { roomId: room.id, targetUserId: body.data.targetUserId, action: "BAN", revokedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] },
+      orderBy: { createdAt: "desc" }
+    });
+    if (!ban) return reply.code(404).send({ error: "ACTIVE_ROOM_BAN_NOT_FOUND" });
+    await prisma.voiceRoomModerationAction.update({ where: { id: ban.id }, data: { revokedAt: new Date() } });
+    return { accepted: true };
+  });
+
+  app.get("/api/v1/rooms/:roomId/moderation/actions", { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } }, async (req, reply) => {
+    const actorId = await requireVerifiedUser(req, reply);
+    if (!actorId) return;
+    const params = z.object({ roomId: z.string().uuid() }).safeParse(req.params);
+    const query = z.object({ limit: z.coerce.number().int().min(1).max(100).default(30), before: z.coerce.date().optional() }).safeParse(req.query);
+    if (!params.success || !query.success) return reply.code(400).send({ error: "INVALID_INPUT" });
+    const room = await prisma.voiceRoom.findUnique({ where: { id: params.data.roomId } });
+    if (!room || !(await canManageRoom(room.id, actorId, room.hostId))) return reply.code(403).send({ error: "ROOM_MODERATION_REQUIRED" });
+    const actions = await prisma.voiceRoomModerationAction.findMany({
+      where: { roomId: room.id, ...(query.data.before ? { createdAt: { lt: query.data.before } } : {}) },
+      orderBy: { createdAt: "desc" },
+      take: query.data.limit,
+      select: { id: true, action: true, reason: true, createdAt: true, expiresAt: true, revokedAt: true }
+    });
+    return { actions: actions.map(action => ({ ...action, createdAt: action.createdAt.toISOString(), expiresAt: action.expiresAt?.toISOString() ?? null, revokedAt: action.revokedAt?.toISOString() ?? null })) };
+  });
+
 
 }
