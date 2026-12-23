@@ -16,7 +16,6 @@ COPY --from=build /app/dist ./dist
 COPY --from=build /app/prisma ./prisma
 COPY --from=build /app/package.json ./package.json
 EXPOSE 8080
-# No initial Prisma migration is checked into this repository yet.
-# db push makes a fresh managed PostgreSQL database usable. Replace this
-# with migrate deploy after adding and reviewing an initial migration.
-CMD ["sh","-c","npx prisma db push && node dist/server.js"]
+# Schema changes are applied as an explicit release step after migration review.
+# Never mutate the production database automatically during container startup.
+CMD ["node","dist/server.js"]
