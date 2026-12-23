@@ -74,3 +74,8 @@ Android friend-list transport now has DTOs and authenticated Retrofit/repository
 ## Friends and incoming requests UI integration
 
 The Android ViewModel now seeds the contacts list from local Room data for fallback, then refreshes it from authenticated `GET /api/v1/friends` and `GET /api/v1/friends/requests`. Server projections provide viewer-bound actorRef, masked display name and location. The Messages tab triggers a refresh when opened. The existing FriendsTab callback now passes actorRef for incoming request acceptance and decline; decline is handled by `POST /api/v1/social/actors/:actorRef/friend-decline`, which only updates the viewer's incoming PENDING friendship edge. Accepted friend chat opens through the actor-reference profile/message routes. Legacy UUID remains in the in-memory peer model for existing voice-call code and has not been removed from API projections. Compose tests are authored but not executed.
+
+
+## Friend-list payload hardening (2026-12-23)
+
+The accepted-friends and incoming-request projections now omit raw peer/requester UUIDs. Android's `ActorFriendDto` and `ActorFriendRequestDto` carry the viewer-bound `actorRef` as the transient UI identity. The ViewModel uses that opaque reference for the temporary `UserProfile.id` field; it must not be persisted as an account UUID or passed to UUID-only endpoints. Overlapping refreshes are generation-guarded so a late response cannot replace a newer list. Audio calling is deliberately hidden/blocked for actor-reference friends until a server-authoritative call invitation/session API exists; the legacy local-only call-session helper is not a safe substitute.
