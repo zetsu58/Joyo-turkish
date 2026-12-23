@@ -2018,17 +2018,6 @@ class JoyoViewModel(
         }
     }
 
-    fun refreshActorFriendLists() {
-        viewModelScope.launch {
-            val friendsResult = repository.fetchActorFriends()
-            val requestsResult = repository.fetchActorFriendRequests()
-            val failures = listOfNotNull(friendsResult.exceptionOrNull(), requestsResult.exceptionOrNull())
-            if (failures.isNotEmpty()) {
-                _uiState.update { it.copy(bannerMessage = failures.first().message ?: "Arkadaş listesi yenilenemedi.", bannerIsError = true) }
-            }
-        }
-    }
-
     fun respondToFriendRequest(friendshipId: String, accept: Boolean) {
         viewModelScope.launch {
             repository.respondToFriendRequest(friendshipId, accept)
