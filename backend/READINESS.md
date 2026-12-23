@@ -7,6 +7,12 @@
 - Container startup does not run `prisma db push` and does not mutate the database schema implicitly.
 - Before deploying schema-dependent routes, create and review the required Prisma migration, apply it as an explicit release step, and verify it against a disposable database. Do not use schema push as a production startup strategy.
 
+## Isolated local test dependencies
+
+- `backend/docker-compose.test.yml` provides PostgreSQL 16 and Redis 7 for local testing only; both ports bind to loopback and use explicitly disposable local credentials.
+- Start with `docker compose -f docker-compose.test.yml up -d`, then use the connection strings documented in `backend/README.md`. This compose file is not a production deployment manifest.
+- No cloud resources, production database, DNS, or paid hosting are changed by this local setup.
+
 ## Required environment
 
 Required:
