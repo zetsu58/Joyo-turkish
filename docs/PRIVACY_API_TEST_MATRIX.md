@@ -553,3 +553,29 @@ Execution status: cases 324–329 are authored specifications only; Prisma concu
 332. When an incoming call is already presented in the authenticated in-app prompt, Android cancels the matching OS notification instead of reposting a duplicate alert.
 
 Execution status: cases 330–332 are authored specifications only; no backend integration/concurrency test or Android notification test has been executed.
+
+
+## Discovery and mutual swipe matching
+
+333. Unauthenticated, expired-session, revoked-session and unverified-email callers cannot access discovery.
+334. Discovery returns only ACTIVE, email-verified users whose profiles are not protected.
+335. Discovery never returns the viewer, either side of a block, a previously swiped profile, or an existing match.
+336. Discovery enforces an 18+ birth-date cutoff even when the caller supplies only a maximum-age filter.
+337. Minimum and maximum age filters use UTC birthday boundaries and reject values below 18 or above 99.
+338. Hidden-age profiles return age=null; birthDate and account UUID are never returned.
+339. Anonymous-everywhere profiles return the server-masked display name.
+340. City, country, gender and interest filters are validated and do not accept unbounded page sizes.
+341. Discovery responses include private no-store cache headers and Vary: Authorization, including authorization failures.
+342. Swipe requests accept only a viewer-bound, unexpired actorRef and LIKE/PASS actions.
+343. A forged actorRef, expired actorRef, reference from another viewer, self-swipe or deleted account is rejected.
+344. Either direction of a user block prevents a swipe and prevents a match from appearing in the match list.
+345. A LIKE without a reciprocal LIKE does not create a match.
+346. Reciprocal LIKE actions create exactly one canonical match row regardless of request order or concurrent requests.
+347. Repeating a LIKE is idempotent and does not create duplicate matches.
+348. PASS does not create a match.
+349. Match list hides users whose accounts are no longer ACTIVE, email verification is removed, or profile protection is enabled.
+350. Match list uses viewer-bound actor references and does not expose account UUIDs or birth dates.
+351. Discovery page and limit are bounded to prevent unbounded database reads.
+352. Database migration for UserSwipe and UserMatch is reviewed and applied to a disposable database before enabling these routes in a deployed environment.
+
+Execution status: cases 333–352 are specifications only. No Prisma validation, client regeneration, TypeScript build, unit test, migration or API integration test has been executed.
