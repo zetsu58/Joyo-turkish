@@ -265,3 +265,19 @@ Execution status: cases 143–147 are specifications only; no backend or Android
 161. Accepting an invite does not issue LiveKit credentials; separate media authorization is required.
 
 Execution status: cases 148–161 are specifications only; no migration, typecheck, build or integration tests have been run.
+
+
+## Direct-call media authorization scenarios
+
+162. Only an accepted call participant can request a media token.
+163. A third-party account cannot obtain either participant token.
+164. A ringing, declined, expired, cancelled or ended invitation cannot issue a media token.
+165. Missing LiveKit configuration returns 503 without leaking credentials.
+166. Media tokens use a deterministic per-invitation room name and invite-scoped opaque participant identity.
+167. Account-wide anonymous display names remain masked in LiveKit participant metadata.
+168. Media tokens expire after five minutes and permit microphone-only publishing.
+169. Either authenticated participant can end the accepted call.
+170. Ending a call transitions ACCEPTED to ENDED exactly once and requests LiveKit room cleanup.
+171. A repeated end request is safe and does not reactivate the call.
+
+Execution status: cases 162–171 are specifications only; no LiveKit cloud request, migration, build or test has been run.
