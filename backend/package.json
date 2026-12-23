@@ -21,6 +21,8 @@
     "test:fcm-config": "tsx --test src/config.test.ts",
     "test:integration-config": "tsx --test src/integration-config-validation.test.ts",
     "test:config": "tsx --test src/config.test.ts src/integration-config-validation.test.ts",
+    "test:unit": "tsx --test src/*.test.ts",
+    "preflight": "npm run db:validate && npm run build && npm run test:unit",
     "test:health": "tsx --test src/health.test.ts",
     "test:publisher-quota": "tsx --test src/publisher-quota.test.ts",
     "test:livekit-webhook": "tsx --test src/livekit-webhook.test.ts src/livekit-webhook-utils.test.ts",
