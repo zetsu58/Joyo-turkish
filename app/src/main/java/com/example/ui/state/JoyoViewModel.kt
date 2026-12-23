@@ -447,6 +447,7 @@ class JoyoViewModel(
             val result = voiceAgencyRepository.claimPublisherQuota(planId)
             _uiState.update { it.copy(publisherQuotaClaimingPlanId = null) }
             result.onSuccess { claim ->
+                repository.ensureWalletInitialized(currentUserId)
                 _uiState.update {
                     it.copy(
                         bannerMessage = "Haftalık kota ödülü hesabına eklendi: +${claim.rewardDiamonds} Elmas.",
