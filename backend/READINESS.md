@@ -672,3 +672,12 @@ Discovery UI follow-up: the profile card now exposes a confirmation step for blo
 - Room IDs are validated as UUIDs and idempotency keys must be canonical UUIDs; malformed keys and malformed identifiers fail with HTTP 400 before Prisma access.
 - Added dedicated `npm run test:room-gifts` and combined `npm run test:voice-economy` scripts with 35 pure validation/catalog regression cases.
 - **Not executed:** room gift unit tests, backend TypeScript build, Prisma validation, or transactional PostgreSQL concurrency tests.
+  
+### Wallet payout validation and state-transition hardening (2026-12-23)
+- Extracted pure Turkish IBAN MOD-97 validation, canonical UUID, bounded idempotency-key, payout-reference, and safe-integer withdrawal amount checks into `wallet-validation.ts`.
+- Withdrawal requests now normalize spaces/case before checksum validation and reject string/fractional/unsafe numeric amounts rather than coercing them.
+- Google Play receipt verification and withdrawal creation share a bounded printable idempotency-key policy; admin payout references reject control characters and invalid withdrawal IDs use canonical UUID validation.
+- Admin withdrawal approve/reject now conditionally claims only a PENDING row inside the serializable transaction before changing the ledger or refunding diamonds. Concurrent duplicate decisions cannot both pass the state transition.
+- Mark-paid now conditionally transitions only APPROVED rows before completing the ledger entry, preventing duplicate settlement confirmations.
+- Added 27 pure wallet validation regression cases and `npm run test:wallet-validation` / `npm run test:wallet`.
+- **Not executed:** wallet validation tests, backend TypeScript build, Prisma validation, PostgreSQL concurrent withdrawal review/settlement tests, or deployment.
