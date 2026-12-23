@@ -60,7 +60,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.example.data.local.StoredSessionState
 import com.example.domain.model.FriendshipStatus
 import com.example.domain.model.UserProfile
@@ -115,10 +118,15 @@ fun MainShellScreen(
 
     val joyoState by joyoViewModel.uiState.collectAsStateWithLifecycle()
     val localContext = LocalContext.current
-    LaunchedEffect(Unit) {
-        while (true) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner, joyoViewModel) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            // Refresh immediately on foreground entry, then poll only while the screen is visible.
             joyoViewModel.refreshIncomingDirectCallInvites()
-            kotlinx.coroutines.delay(5_000L)
+            while (true) {
+                kotlinx.coroutines.delay(5_000L)
+                joyoViewModel.refreshIncomingDirectCallInvites()
+            }
         }
     }
     val firstIncomingDirectCall = joyoState.incomingDirectCallInvites.firstOrNull()
