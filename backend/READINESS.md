@@ -479,3 +479,6 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 - The foreground microphone service uses START_NOT_STICKY because Android process restart cannot recreate the in-memory LiveKit Room; restarting the notification alone would misrepresent an active call.
 - FCM still requires Firebase project configuration, device-token registration and a server-side sender credential. None are assumed or fabricated.
 - Build and device-level validation remain pending.
+
+
+- Direct-call invitation creation now takes a PostgreSQL transaction-scoped advisory lock on the sorted user pair before checking for an existing RINGING invitation and inserting a new one. This closes the simultaneous opposite-direction invite race across API instances; no schema migration is required.
