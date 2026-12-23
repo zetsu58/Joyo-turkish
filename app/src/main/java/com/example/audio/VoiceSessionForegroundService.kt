@@ -65,7 +65,8 @@ class VoiceSessionForegroundService : Service() {
             stopSelf()
         }
 
-        return START_STICKY
+        // A process restart cannot recreate the in-memory LiveKit Room; do not show a false active-call notification.
+        return START_NOT_STICKY
     }
 
     private fun ensureChannel() {
