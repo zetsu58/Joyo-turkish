@@ -20,6 +20,7 @@ import com.example.data.remote.PublisherQuotaSnapshotDto
 import com.example.data.remote.PublisherQuotaHistoryResponseDto
 import com.example.data.remote.DirectCallInviteDto
 import com.example.data.remote.VoiceRoomParticipantDto
+import com.example.data.remote.RoomModerationActionDto
 import com.example.data.remote.BackendConnectionStatus
 import com.example.data.remote.MomentCommentDto
 import com.example.data.remote.PublicProfileDto
@@ -229,6 +230,9 @@ class JoyoViewModel(
 
     val transactions: StateFlow<List<WalletTransaction>> = repository.observeTransactions(currentUserId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+
+    private val _remoteRoomModerationActions = MutableStateFlow<List<RoomModerationActionDto>>(emptyList())
+    val remoteRoomModerationActions: StateFlow<List<RoomModerationActionDto>> = _remoteRoomModerationActions.asStateFlow()
 
     val voiceRooms: StateFlow<List<VoiceRoomSummary>> = voiceAgencyRepository.observeVoiceRooms()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
@@ -1122,6 +1126,74 @@ class JoyoViewModel(
                 }
                 .onFailure { err ->
                     _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) }
+                }
+        }
+    }
+
+
+    fun refreshRemoteRoomModerationActions(roomId: String) {
+        viewModelScope.launch {
+            voiceAgencyRepository.fetchRemoteRoomModerationActions(roomId)
+                .onSuccess { actions -> _remoteRoomModerationActions.value = actions }
+                .onFailure { error ->
+                    _uiState.update { it.copy(bannerMessage = error.message, bannerIsError = true) }
+                }
+        }
+    }
+
+    fun moderateRemoteRoomParticipant(
+        roomId: String,
+        participantKey: String,
+        action: String,
+        muted: Boolean? = null,
+        durationHours: Int? = null
+    ) {
+        viewModelScope.launch {
+            voiceAgencyRepository.applyRemoteRoomModeration(
+                roomId, participantKey, action, muted, durationHours
+            ).onSuccess { message ->
+                voiceAgencyRepository.fetchRemoteRoomParticipants(roomId).onSuccess { response ->
+                    _uiState.update { state ->
+                        if (state.activeVoiceRoomId == roomId || state.minimizedVoiceRoomId == roomId) {
+                            state.copy(remoteRoomParticipants = response.participants)
+                        } else state
+                    }
+                }
+                refreshRemoteRoomModerationActions(roomId)
+                _uiState.update { it.copy(bannerMessage = message, bannerIsError = false) }
+            }.onFailure { error ->
+                _uiState.update { it.copy(bannerMessage = error.message, bannerIsError = true) }
+            }
+        }
+    }
+
+    fun setRemoteRoomModerator(roomId: String, participantKey: String, moderator: Boolean) {
+        viewModelScope.launch {
+            voiceAgencyRepository.setRemoteRoomModerator(roomId, participantKey, moderator)
+                .onSuccess { message ->
+                    voiceAgencyRepository.fetchRemoteRoomParticipants(roomId).onSuccess { response ->
+                        _uiState.update { state ->
+                            if (state.activeVoiceRoomId == roomId || state.minimizedVoiceRoomId == roomId) {
+                                state.copy(remoteRoomParticipants = response.participants)
+                            } else state
+                        }
+                    }
+                    refreshRemoteRoomModerationActions(roomId)
+                    _uiState.update { it.copy(bannerMessage = message, bannerIsError = false) }
+                }.onFailure { error ->
+                    _uiState.update { it.copy(bannerMessage = error.message, bannerIsError = true) }
+                }
+        }
+    }
+
+    fun unbanRemoteRoomParticipant(roomId: String, actionId: String) {
+        viewModelScope.launch {
+            voiceAgencyRepository.revokeRemoteRoomBan(roomId, actionId)
+                .onSuccess { message ->
+                    refreshRemoteRoomModerationActions(roomId)
+                    _uiState.update { it.copy(bannerMessage = message, bannerIsError = false) }
+                }.onFailure { error ->
+                    _uiState.update { it.copy(bannerMessage = error.message, bannerIsError = true) }
                 }
         }
     }
