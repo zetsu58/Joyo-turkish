@@ -334,3 +334,13 @@ Room bans are checked before membership creation and again inside the serializab
 - For receipt verification, set `GOOGLE_PLAY_PACKAGE_NAME=com.aistudio.karsima.mxtqzp` and `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` in backend secrets. Grant the service account Android Publisher access to this exact Play app. Never place the JSON key in Android or Git.
 - Configure Pub/Sub authenticated push only after the RTDN migrations are reviewed/applied and set `GOOGLE_PLAY_RTDN_PUSH_AUDIENCE` plus `GOOGLE_PLAY_RTDN_PUSH_SERVICE_ACCOUNT_EMAIL`.
 - Source integration is not a completed provider setup. OAuth consent/testing, Play Console product publication, license-test purchases, RTDN delivery, backend build, Android build and device testing remain external release gates. See [`docs/GOOGLE_INTEGRATION_TEST_PLAN.md`](../docs/GOOGLE_INTEGRATION_TEST_PLAN.md).
+
+
+## Local test-service commands
+
+From `backend/`:
+
+- `npm run test:services:up` starts the isolated PostgreSQL 16 and Redis 7 containers and waits for health checks.
+- `npm run test:services:check` performs read-only PostgreSQL readiness and Redis PING checks.
+- `npm run test:services:down` stops the containers without deleting their named volumes.
+- These commands use only `docker-compose.test.yml`; they do not connect to Render or any production database. Do not add `-v` to the down command unless you intentionally want to delete local test data.
