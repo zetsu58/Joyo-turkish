@@ -38,6 +38,7 @@ import com.example.domain.model.DiamondPayoutRequest
 import com.example.domain.model.DirectMessage
 import com.example.domain.model.FilterRelaxLevel
 import com.example.domain.model.FriendItem
+import com.example.domain.model.FriendshipStatus
 import com.example.domain.model.GiftHistoryEntry
 import com.example.domain.model.GiftLeaderboardRow
 import com.example.domain.model.GiftType
@@ -187,8 +188,8 @@ class JoyoViewModel(
     val onlineCount: StateFlow<Int> = repository.observeOnlineCount()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), 0)
 
-    val friends: StateFlow<List<FriendItem>> = repository.observeFriends(currentUserId)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+    private val _friends = MutableStateFlow<List<FriendItem>>(emptyList())
+    val friends: StateFlow<List<FriendItem>> = _friends.asStateFlow()
 
     val notifications: StateFlow<List<NotificationItem>> = repository.observeNotifications(currentUserId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
@@ -236,6 +237,8 @@ class JoyoViewModel(
 
     init {
         viewModelScope.launch {
+            repository.observeFriends(currentUserId).first().let { _friends.value = it }
+            refreshActorFriendLists()
             soMatchRepository.refreshRemoteMoments()
                 .onFailure { err -> _uiState.update { it.copy(bannerMessage = err.message, bannerIsError = true) } }
         }
