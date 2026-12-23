@@ -128,7 +128,7 @@ fun MainShellScreen(
                 context = localContext,
                 notificationId = invite.id.hashCode(),
                 title = "Gelen JOYO sesli araması",
-                body = invite.displayName?.takeIf { it.isNotBlank() } ?: "Bir arkadaşın seni sesli görüşmeye davet ediyor."
+                body = "Bir arkadaşın seni sesli görüşmeye davet ediyor. Uygulamayı açarak yanıtla."
             )
         }
     }
