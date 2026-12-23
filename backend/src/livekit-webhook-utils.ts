@@ -34,3 +34,15 @@ export function isStaleLiveKitEvent(eventAt: Date, previousEventAt: Date | null)
   if (!Number.isFinite(previousTime)) return true;
   return eventTime < previousTime;
 }
+
+/**
+ * LiveKit event createdAt is second precision while database joinedAt includes
+ * milliseconds. Compare at second precision so a legitimate event in the join
+ * second is not rejected because its timestamp was truncated.
+ */
+export function isLiveKitEventBeforeJoin(eventAt: Date, joinedAt: Date): boolean {
+  const eventTime = eventAt.getTime();
+  const joinTime = joinedAt.getTime();
+  if (!Number.isFinite(eventTime) || !Number.isFinite(joinTime)) return true;
+  return eventTime < Math.floor(joinTime / 1000) * 1000;
+}
