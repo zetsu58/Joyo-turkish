@@ -843,7 +843,7 @@ fun BlockedUsersScreen(
                                 }
                             }
                             OutlinedButton(
-                                onClick = { onUnblock(user.id) },
+                                onClick = { onUnblock(user.actorRef ?: user.id) },
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
                                     .testTag("unblock_user_${user.username}")
