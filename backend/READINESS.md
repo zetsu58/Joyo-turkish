@@ -527,3 +527,11 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 - Android 12 and older are treated as notification-permission-granted by platform policy and do not receive the Android 13 runtime prompt.
 - Regression scenarios 267–274 were added to the test matrix. They are specifications, not executed tests.
 - Still required: verify permission behavior on Android 13/14/15 devices, including denial, app-settings return, and notification delivery.
+
+
+### FCM provider delivery hardening (2026-12-23)
+
+- Stale-token cleanup now requires a structured FCM NOT_FOUND + FcmError UNREGISTERED response; generic 404 and transient provider errors preserve the token.
+- Multi-device delivery attempts settle independently; aggregate errors are surfaced after all sends finish.
+- FCM HTTP requests have an eight-second abort timeout and provider response bodies are not logged.
+- Unit regression tests and matrix cases 277–285 were authored but not executed.
