@@ -309,6 +309,8 @@ fun MainShellScreen(
                 .collectAsStateWithLifecycle(initialValue = emptyList())
             val roomGiftLeaderboard by joyoViewModel.observeRoomGiftLeaderboard(activeRoomId)
                 .collectAsStateWithLifecycle(initialValue = emptyList())
+            val roomModerationActions by joyoViewModel.remoteRoomModerationActions
+                .collectAsStateWithLifecycle(initialValue = emptyList())
             ActiveVoiceRoomScreen(
                 room = activeRoom,
                 currentUser = profile,
@@ -323,6 +325,19 @@ fun MainShellScreen(
                 speakerRequests = speakerRequests,
                 participants = participants,
                 remoteParticipants = joyoState.remoteRoomParticipants,
+                moderationActions = roomModerationActions,
+                onRemoteModeration = { participantKey, action, durationHours ->
+                    joyoViewModel.moderateRemoteRoomParticipant(activeRoomId, participantKey, action, durationHours)
+                },
+                onRemoteModerator = { participantKey, moderator ->
+                    joyoViewModel.setRemoteRoomModerator(activeRoomId, participantKey, moderator)
+                },
+                onUnbanRemote = { actionId ->
+                    joyoViewModel.unbanRemoteRoomParticipant(activeRoomId, actionId)
+                },
+                onRefreshModerationActions = {
+                    joyoViewModel.refreshRemoteRoomModerationActions(activeRoomId)
+                },
                 pkHistory = pkHistory,
                 giftHistory = roomGiftHistory,
                 giftLeaderboard = roomGiftLeaderboard,
