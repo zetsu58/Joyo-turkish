@@ -432,6 +432,6 @@ Execution status: cases 253–259 are release-gate specifications only; they hav
 263. Malformed/non-UUID invite identifiers are ignored before notification creation.
 264. Notification small icon resolves to the dedicated monochrome drawable, not the adaptive launcher icon.
 265. FCM payload contains only the event type and invite ID; it excludes caller identity, phone, message body and LiveKit credentials.
-266. Delivery TTL is 45 seconds, priority is HIGH and collapse key coalesces obsolete pending call-invite pushes.
+266. Delivery TTL is 45 seconds and priority is HIGH; no shared collapse key is set, so simultaneous invitations are not silently coalesced.
 
 Execution status: cases 260–266 are authored release checks; not executed on a device.
