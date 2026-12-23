@@ -376,3 +376,19 @@ Execution status: cases 204–230 are authored specifications only. No Android b
 230. Concurrent invite creation from both directions of the same accepted-friend pair is serialized; only one RINGING invite may be created.
 
 Execution status: cases 220–229 are authored specifications only. No build, unit/instrumentation test or backend integration test has been run. Case 230 is also specification-only.
+
+
+## FCM device-token registration and private call delivery
+
+231. Authenticated Android device registration accepts only a bounded FCM token and supported platform value.
+232. Unauthenticated or unverified accounts cannot register or remove push tokens.
+233. Device registration tokens are encrypted at rest with AES-256-GCM and indexed by a SHA-256 token hash; raw tokens are never returned by the API.
+234. The same FCM token cannot remain attached to two user accounts after a device account switch.
+235. A user can remove only their own matching device token; repeated removal is idempotent.
+236. Request logging redacts the push token body field.
+237. Call invite creation persists the invitation even when FCM is unavailable; foreground inbox polling remains the fallback.
+238. FCM notification title/body are generic and contain no caller identity, username or account identifier.
+239. FCM data contains only the event type and invitation ID; tapping a push never auto-accepts the invitation.
+240. FCM 404/UNREGISTERED responses remove stale device-token records; transient delivery failures do not roll back invitation creation.
+
+Execution status: cases 231–240 are specifications only. Firebase project credentials, encryption key, Android Firebase Messaging client integration, Prisma client generation/migration, backend build and real-device delivery tests are still outstanding.
