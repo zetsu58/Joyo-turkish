@@ -373,5 +373,6 @@ Execution status: cases 204–218 are authored specifications only. No Android b
 227. Caller cancellation clears the local call only after the backend confirms cancellation.
 228. If the callee accepts while caller cancellation is in flight, status polling remains active rather than silently dropping the accepted call.
 229. A killed Android process does not restart a microphone service that no longer owns a LiveKit Room.
+230. Concurrent invite creation from both directions of the same accepted-friend pair is serialized; only one RINGING invite may be created.
 
-Execution status: cases 220–229 are authored specifications only. No build, unit/instrumentation test or backend integration test has been run.
+Execution status: cases 220–229 are authored specifications only. No build, unit/instrumentation test or backend integration test has been run. Case 230 is also specification-only.
