@@ -5,7 +5,7 @@ Additive production API for the existing Kotlin/Jetpack Compose Android applicat
 ## Local development
 
 1. Start isolated test dependencies with `docker compose -f docker-compose.test.yml up -d` (PostgreSQL binds only to `127.0.0.1:54329`; Redis binds only to `127.0.0.1:63799`).
-2. Copy `.env.example` to `.env`; set `DATABASE_URL=postgresql://joyo_test:local-only-joyo-test@localhost:54329/joyo_test?schema=public`, `REDIS_URL=redis://localhost:63799/0`, and a unique `JWT_ACCESS_SECRET` of at least 32 random characters.
+2. Copy `.env.test.example` to `.env`; replace the placeholder `JWT_ACCESS_SECRET` with a unique local secret of at least 32 characters. This template points only to the loopback-bound test containers.
 3. Run `npm install`, `npm run db:generate`, `npm run db:validate`, then `npm run db:push` only against this disposable local test database.
 4. Run `npm run dev`. For a database created from reviewed migrations, use `npm run db:migrate:deploy` instead of `db:push`.
 5. Stop local dependencies with `docker compose -f docker-compose.test.yml down`; add `-v` only when you intentionally want to delete the local test data.
@@ -16,6 +16,7 @@ Additive production API for the existing Kotlin/Jetpack Compose Android applicat
 - `npm run build` compiles the TypeScript API.
 - `npm run test:unit` runs the backend pure/unit regression suite.
 - `npm run preflight` runs schema validation, TypeScript build and unit tests in sequence. It requires a valid `DATABASE_URL`; it does not connect to or migrate a database.
+- `npm run test:local` first checks that the isolated PostgreSQL and Redis test containers are healthy, then runs the full preflight. Copy `.env.test.example` to `.env` before running it.
 
 ## Startup environment validation
 
