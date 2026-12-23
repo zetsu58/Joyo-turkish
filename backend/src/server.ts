@@ -156,7 +156,7 @@ app.post("/api/v1/auth/login", { config: { rateLimit: { max: 10, timeWindow: "15
   return {...await session(u.id,b.deviceId),emailVerified:Boolean(u.emailVerifiedAt),profileComplete:await complete(u.id)};
 });
 
-app.post("/api/v1/auth/google",async(req,reply)=>{
+app.post("/api/v1/auth/google", { config: { rateLimit: { max: 10, timeWindow: "15 minutes" } } }, async(req,reply)=>{
   const p=z.object({idToken:z.string().min(20),birthDateIso:z.string().date().optional(),kvkkAccepted:z.boolean().default(false),deviceId:device}).safeParse(req.body);
   if(!p.success) return reply.code(400).send({error:"INVALID_INPUT"});
   if (await isDeviceBanned(p.data.deviceId)) return reply.code(403).send({ error: "DEVICE_BANNED" });
@@ -182,7 +182,7 @@ app.post("/api/v1/auth/google",async(req,reply)=>{
   return {...await session(user.id,p.data.deviceId),emailVerified:Boolean(user.emailVerifiedAt),profileComplete:await complete(user.id)};
 });
 
-app.post("/api/v1/auth/refresh",async(req,reply)=>{
+app.post("/api/v1/auth/refresh", { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } }, async(req,reply)=>{
   const p=z.object({refreshToken:z.string().min(40),deviceId:device}).safeParse(req.body);
   if(!p.success) return reply.code(400).send({error:"INVALID_INPUT"});
   if (await isDeviceBanned(p.data.deviceId)) return reply.code(403).send({ error: "DEVICE_BANNED" });
@@ -195,7 +195,7 @@ app.post("/api/v1/auth/refresh",async(req,reply)=>{
   return {...await session(user.id,p.data.deviceId),emailVerified:Boolean(user.emailVerifiedAt),profileComplete:await complete(user.id)};
 });
 
-app.post("/api/v1/auth/verify-email",async(req,reply)=>{
+app.post("/api/v1/auth/verify-email", { config: { rateLimit: { max: 8, timeWindow: "15 minutes" } } }, async(req,reply)=>{
   const p=z.object({email:z.string().trim().email().max(320),code:z.string().regex(/^[0-9]{6}$/)}).safeParse(req.body);
   if(!p.success) return reply.code(400).send({error:"INVALID_INPUT"});
   const u=await prisma.user.findUnique({where:{email:normalizeAuthEmail(p.data.email)}});
@@ -304,7 +304,7 @@ app.post("/api/v1/auth/resend-verification", { config: { rateLimit: { max: 3, ti
   return { sent: true };
 });
 
-app.post("/api/v1/auth/logout", async (req, reply) => {
+app.post("/api/v1/auth/logout", { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } }, async (req, reply) => {
   const p = z.object({ refreshToken: z.string().min(40), deviceId: device }).safeParse(req.body);
   if (!p.success) return reply.code(400).send({ error: "INVALID_INPUT" });
   await prisma.$transaction(async tx => {
