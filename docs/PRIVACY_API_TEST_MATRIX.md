@@ -356,5 +356,6 @@ Execution status: cases 199–203 are specifications only and have not been exec
 216. A cancelled or ended call cannot be reconnected by a stale client polling job.
 217. Call teardown reports when server-side state could not be confirmed, while still releasing local audio resources.
 218. Run Android compilation, notification permission tests, lifecycle tests and two-device call tests; documentation alone is not a passing result.
+219. Direct-call microphone mute/unmute is controlled by the LiveKit participant and does not toggle Android's global `AudioManager.isMicrophoneMute` state.
 
 Execution status: cases 204–218 are authored specifications only. No Android build, instrumentation test, FCM delivery test or two-device audio test has been executed. FCM is not configured in this repository; incoming-call notifications currently depend on the active app polling the authenticated inbox.
