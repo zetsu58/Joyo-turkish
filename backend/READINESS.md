@@ -646,3 +646,5 @@ Discovery UI follow-up: the profile card now exposes a confirmation step for blo
 
 - Added owner-only moderator grant/revoke endpoint. Revocation preserves the microphone-seat entitlement; role updates are compare-and-set and compensated if LiveKit sync or audit persistence fails.
 - Participant roster now includes the mute state. Two additional pure tests cover moderator revocation with and without a seat.
+
+- Ban/unban API uses an opaque moderation action ID so the client can revoke a ban without receiving or submitting the hidden account UUID.
