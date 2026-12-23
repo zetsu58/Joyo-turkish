@@ -508,3 +508,13 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 - Push-token records are associated with the app's X-Device-Id; auth logout removes the token for that user/device pair, not other devices.
 - Notification tap opens MainActivity. The existing lifecycle-resumed incoming-call inbox remains authoritative; the notification never auto-accepts.
 - Outstanding: add the Firebase Android app config for the exact Gradle applicationId, generate Prisma client, review/apply DB schema change, and run Android/backend builds plus real-device tests. If Firebase is not configured, client registration is best-effort and the in-app poll remains the fallback.
+
+
+## FCM Android integration status (2026-12-23)
+
+- Source integration is present: Firebase Messaging dependency/service, session-triggered token sync, token-refresh registration, Retrofit registration/removal, device-scoped backend storage and generic private notification tap.
+- Confirmed Android `applicationId`: `com.aistudio.karsima.mxtqzp`; Google Services Gradle plugin is already configured and warns when the config file is absent.
+- Confirmed OkHttp adds the stored `X-Device-Id` header. Android logout submits the same stored device ID; backend logout deletes tokens scoped to the authenticated user and that device.
+- Backend package manifest already declares `google-auth-library`; no backend package lockfile was found at `backend/package-lock.json`.
+- Still blocked on Firebase Console app config, private `app/google-services.json`, hosting secrets, Prisma client generation, reviewed migration, builds and real-device tests. No production migration/deployment was run.
+- Follow [docs/FCM_ANDROID_SETUP.md](../docs/FCM_ANDROID_SETUP.md) for the 18-step release gate.
