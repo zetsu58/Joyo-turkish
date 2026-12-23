@@ -688,5 +688,5 @@ Discovery UI follow-up: the profile card now exposes a confirmation step for blo
 - Google Play package names, purchase tokens and order IDs now have explicit format/length checks.
 - Voided-purchase reversal conditionally claims a PENDING/REVIEW_REQUIRED record inside the serializable transaction before applying the wallet debit and reversal ledger entry. A failed transaction rolls back the claim; concurrent requests cannot both reverse the same record.
 - Admin Play billing and withdrawal list limits now reject malformed/out-of-range values instead of silently coercing them.
-- Added 38 pure Play billing/Pub/Sub regression cases and `npm run test:play-billing-validation` / `npm run test:billing`.
+- Added 43 pure Play billing/Pub/Sub regression cases and `npm run test:play-billing-validation` / `npm run test:billing`.
 - **Not executed:** Play billing unit tests, backend TypeScript build, Prisma validation, Pub/Sub authenticated delivery tests, PostgreSQL concurrent reversal tests, or deployment.
