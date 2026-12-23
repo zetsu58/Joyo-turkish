@@ -253,7 +253,7 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     });
   });
 
-  app.get("/api/v1/friends", async (req, reply) => {
+  app.get("/api/v1/friends", { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } }, async (req, reply) => {
     const userId = await requireVerifiedUser(req, reply); if (!userId) return;
     const rows = await prisma.friendship.findMany({
       where: { status: "ACCEPTED", OR: [{ requesterId: userId }, { recipientId: userId }] },
@@ -262,7 +262,7 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     });
     return { friends: rows.map(row => {
       const peer = row.requesterId === userId ? row.recipient : row.requester;
-      return { userId: peer.id, actorRef: createSocialActorRef(peer.id, userId), username: peer.profile?.anonymousEverywhere ? "Gizli Kişi" : (peer.profile?.username ?? null), city: peer.profile?.city ?? "", country: peer.profile?.country ?? "TR", status: row.status };
+      return { userId: peer.id, actorRef: createSocialActorRef(peer.id, userId), username: peer.profile?.anonymousEverywhere ? "Gizli Kişi" : (peer.profile?.username ?? null), city: peer.profile?.protectProfile ? "" : (peer.profile?.city ?? ""), country: peer.profile?.protectProfile ? "" : (peer.profile?.country ?? "TR"), status: row.status };
     }) };
   });
 
@@ -290,7 +290,7 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     return { sent: true };
   });
 
-  app.get("/api/v1/friends/requests", async (req, reply) => {
+  app.get("/api/v1/friends/requests", { config: { rateLimit: { max: 60, timeWindow: "1 minute" } } }, async (req, reply) => {
     const userId = await requireVerifiedUser(req, reply); if (!userId) return;
     const requests = await prisma.friendship.findMany({
       where: { recipientId: userId, status: "PENDING" },
@@ -298,7 +298,7 @@ export async function registerSocialRoutes(app: FastifyInstance) {
       orderBy: { createdAt: "desc" }, take: 100
     });
     return { requests: requests.map(row => ({
-      userId: row.requesterId, actorRef: createSocialActorRef(row.requesterId, userId), username: row.requester.profile?.anonymousEverywhere ? "Gizli Kişi" : (row.requester.profile?.username ?? null), city: row.requester.profile?.city ?? "", country: row.requester.profile?.country ?? "TR",
+      userId: row.requesterId, actorRef: createSocialActorRef(row.requesterId, userId), username: row.requester.profile?.anonymousEverywhere ? "Gizli Kişi" : (row.requester.profile?.username ?? null), city: row.requester.profile?.protectProfile ? "" : (row.requester.profile?.city ?? ""), country: row.requester.profile?.protectProfile ? "" : (row.requester.profile?.country ?? "TR"),
       createdAt: row.createdAt.toISOString()
     })) };
   });
