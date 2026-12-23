@@ -240,6 +240,7 @@ class SoMatchRepository(
                 MomentPostItem(
                     id = post.id,
                     authorId = post.authorId,
+                    actorRef = post.actorRef,
                     authorUsername = post.authorUsername,
                     authorCity = post.authorCity,
                     authorVipLevel = post.authorVipLevel,
@@ -273,6 +274,7 @@ class SoMatchRepository(
             MomentPostEntity(
                 id = post.id,
                 authorId = post.authorId,
+                actorRef = post.actorRef,
                 authorUsername = post.authorUsername ?: "joyo_uyesi",
                 authorCity = post.authorCity,
                 authorVipLevel = 1,
@@ -327,6 +329,7 @@ class SoMatchRepository(
                 MomentPostEntity(
                     id = post.id,
                     authorId = post.authorId,
+                    actorRef = post.actorRef,
                     authorUsername = post.authorUsername ?: user.username ?: "joyo_uyesi",
                     authorCity = post.authorCity.ifBlank { user.city },
                     authorVipLevel = vipLevel,
