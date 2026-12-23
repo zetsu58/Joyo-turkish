@@ -58,6 +58,6 @@ Friend-list and incoming-request server projections now add a viewer-bound `acto
 
 The Android Retrofit and repository layers now expose all five actions. The Moments card offers actor-reference friend-request and block actions only when the cached post has an actorRef; old cached posts do not show inert action controls. The ViewModel exposes friend, block and report operations. Report-by-reference records the report and creates the reporter's block in one database transaction.
 
-The current Moments card UI wires friend-request and block. Report-by-reference is available in the ViewModel/repository contract but still needs a reason-selection dialog before it should replace the existing Moment-level report action.
+The current Moments card UI wires friend-request and block. Report-by-reference is wired to the Moments user-report dialog, including reason selection and details.
 
 All added routes and UI paths are code changes only. API integration tests and Android build/instrumentation tests have not been executed.
