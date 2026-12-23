@@ -1,6 +1,7 @@
 package com.example.audio
 
 import android.Manifest
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -77,6 +78,7 @@ class VoiceSessionForegroundService : Service() {
                     NotificationManager.IMPORTANCE_LOW
                 ).apply {
                     description = "Aktif sesli oda veya 1v1 görüşme sırasında ses oturumunu açık tutar"
+                    lockscreenVisibility = Notification.VISIBILITY_PRIVATE
                 }
                 manager?.createNotificationChannel(channel)
             }
