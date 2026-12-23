@@ -36,3 +36,7 @@ This guide configures the existing JOYO Android push scaffold. It does not enabl
 - The OkHttp interceptor supplies the session's `X-Device-Id`; logout sends the same stored device ID in its request body.
 - The push notification tap opens MainActivity. The authenticated incoming-call inbox remains authoritative and no call is auto-accepted.
 - Firebase project configuration, service-account secrets, Prisma client generation, database migration, builds and real-device delivery are not verified. Until those gates pass, treat FCM as a source scaffold and retain foreground inbox polling as the supported fallback.
+
+## Direct-call notification delivery behavior
+
+The backend sends a data-only FCM message with high Android priority and a 45-second TTL. The Android `JoyoFirebaseMessagingService` validates the invitation UUID, creates the private notification itself, and assigns a unique `joyo://call-invite/{inviteId}` PendingIntent data URI. This avoids the Firebase system-rendered background notification path, which can bypass the app custom tap intent. The tap only opens JOYO; the authenticated inbox still verifies and presents the invitation, and no call is auto-accepted. Android may delay delivery under force-stop, OEM battery restrictions or network loss; the foreground inbox remains the fallback.
