@@ -1216,13 +1216,14 @@ class JoyoFeatureRepository(
     }
 
     suspend fun requestPlayBillingPurchase(
+        userId: String,
         activity: Activity,
         product: PlayBillingProductSpec
     ): Result<PlayPurchaseOutcome> = runCatching {
         when (val availability = getPlayBillingAvailability()) {
             is BillingAvailability.Blocked -> PlayPurchaseOutcome.BlockedOrUnavailable(availability.reasonTr)
             BillingAvailability.Ready -> {
-                val result = playBillingCoordinator?.launchPurchase(activity, product.productId)
+                val result = playBillingCoordinator?.launchPurchase(activity, userId, product.productId
                     ?: throw IllegalStateException("Google Play Billing bağlantısı kurulmadı.")
                 if (result.responseCode == com.android.billingclient.api.BillingClient.BillingResponseCode.OK) {
                     PlayPurchaseOutcome.PendingVerification("Google Play ödeme ekranı açıldı. İşlem tamamlandığında fiş sunucuda doğrulanacak.")
