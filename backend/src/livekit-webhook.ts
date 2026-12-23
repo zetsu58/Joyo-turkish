@@ -106,7 +106,9 @@ export async function registerLiveKitWebhookRoutes(app: FastifyInstance) {
     }
 
     const roomId = roomMatch[1];
-    const eventAt = eventTime(parsed.createdAt);
+    let eventAt: Date;
+    try { eventAt = eventTime(parsed.createdAt); }
+    catch { return reply.code(400).send({ error: "INVALID_LIVEKIT_EVENT_TIME" }); }
     const payloadHash = createHash("sha256").update(raw).digest("hex");
     try {
       const member = await resolveMember(roomId, parsed.participant.identity);
