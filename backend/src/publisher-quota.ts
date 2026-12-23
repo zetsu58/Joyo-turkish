@@ -16,7 +16,7 @@ export function getUtcWeekWindow(now: Date) {
 
 export function calculateQuotaProgress(input: QuotaProgressInput) {
   if (input.diamonds < 0n || !Number.isSafeInteger(input.micSeconds) || input.micSeconds < 0 ||
-      input.targetDiamonds <= 0n || !Number.isSafeInteger(input.targetMicMinutes) || input.targetMicMinutes < 0) {
+      input.targetDiamonds <= 0n || !Number.isSafeInteger(input.targetMicMinutes) || input.targetMicMinutes < 0 || input.targetMicMinutes > Math.floor(Number.MAX_SAFE_INTEGER / 60)) {
     throw new Error("INVALID_QUOTA_PROGRESS");
   }
   const targetMicSeconds = input.targetMicMinutes * 60;
@@ -30,4 +30,24 @@ export function calculateQuotaProgress(input: QuotaProgressInput) {
     micSecondsRemaining: Math.max(0, targetMicSeconds - input.micSeconds),
     micMinutes: Math.floor(input.micSeconds / 60)
   };
+}
+
+export function calculateMicSessionSeconds(startedAt: Date, endedAt: Date) {
+  const start = startedAt.getTime();
+  const end = endedAt.getTime();
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) {
+    throw new Error("INVALID_MIC_SESSION");
+  }
+  const seconds = Math.floor((end - start) / 1000);
+  if (!Number.isSafeInteger(seconds)) throw new Error("INVALID_MIC_SESSION");
+  return seconds;
+}
+
+export function addMicSessionSeconds(currentSeconds: number, sessionSeconds: number) {
+  if (!Number.isSafeInteger(currentSeconds) || currentSeconds < 0 ||
+      !Number.isSafeInteger(sessionSeconds) || sessionSeconds < 0 ||
+      !Number.isSafeInteger(currentSeconds + sessionSeconds)) {
+    throw new Error("INVALID_MIC_TIME_TOTAL");
+  }
+  return currentSeconds + sessionSeconds;
 }
