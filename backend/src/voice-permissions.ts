@@ -29,3 +29,21 @@ export function roomSeatPromotionPatch(role: string, seatIndex: number) {
 export function roomSeatDemotionPatch(role: string) {
   return { role, seatIndex: null };
 }
+
+/** Muted members never receive audio publishing permission, even while seated. */
+export function canMemberPublishAudio(role: string, seatIndex: number | null, isMuted: boolean): boolean {
+  return !isMuted && canPublishRoomAudio(role, seatIndex);
+}
+
+/** Room moderators cannot moderate the host, peers, or themselves. */
+export function canModerateTarget(input: {
+  actorId: string;
+  actorRole: string | null;
+  hostId: string;
+  targetId: string;
+  targetRole: string;
+}): boolean {
+  if (input.actorId === input.targetId || input.targetId === input.hostId || input.targetRole === "HOST") return false;
+  if (input.actorId === input.hostId) return true;
+  return input.actorRole === "MODERATOR" && input.targetRole !== "MODERATOR";
+}
