@@ -345,3 +345,6 @@ From `backend/`:
 - `npm run test:services:check` performs read-only PostgreSQL readiness and Redis PING checks.
 - `npm run test:services:down` stops the containers without deleting their named volumes.
 - These commands use only `docker-compose.test.yml`; they do not connect to Render or any production database. Do not add `-v` to the down command unless you intentionally want to delete local test data.
+
+
+For the complete step-by-step local backend and Android verification procedure, see [Local Backend QA Runbook](../docs/LOCAL_BACKEND_QA.md).
