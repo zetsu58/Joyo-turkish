@@ -7,6 +7,11 @@
 - Container startup does not run `prisma db push` and does not mutate the database schema implicitly.
 - Before deploying schema-dependent routes, create and review the required Prisma migration, apply it as an explicit release step, and verify it against a disposable database. Do not use schema push as a production startup strategy.
 
+## Backend preflight command
+
+- Run `npm run preflight` from `backend/` after setting a valid `DATABASE_URL`. It executes Prisma schema validation, TypeScript compilation, and the unit suite; it does not apply migrations or modify database data.
+- The command has been added but has not yet been executed in this session. Successful source commits are not evidence of a passing build or test run.
+
 ## Isolated local test dependencies
 
 - `backend/docker-compose.test.yml` provides PostgreSQL 16 and Redis 7 for local testing only; both ports bind to loopback and use explicitly disposable local credentials.
