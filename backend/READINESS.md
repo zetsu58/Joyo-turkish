@@ -380,3 +380,6 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 - BlockedUsersScreen now invokes unblock with actorRef when present, retaining an ID fallback for old cached entries.
 - Added Compose instrumentation tests for both actor-reference and legacy fallback behavior. They are authored, not run.
 - No Android/backend build, API integration tests, production DB migration or deployment was performed.
+
+
+- Android now has typed API/repository reads for actor-reference friends and incoming friend requests, and a ViewModel method for accepting a request by actorRef. The existing FriendsTab still renders local Room rows and is not yet switched to those remote projections. No build/test execution has been performed.
