@@ -32,6 +32,8 @@ class DiscoveryTabTest {
                     onRefresh = {},
                     onLike = { likedRef = it },
                     onPass = {},
+                    onBlock = {},
+                    onReport = { _, _ -> },
                     onDismissMatch = {},
                     onOpenChat = {}
                 )
@@ -59,6 +61,8 @@ class DiscoveryTabTest {
                     onRefresh = { refreshCount++ },
                     onLike = {},
                     onPass = {},
+                    onBlock = {},
+                    onReport = { _, _ -> },
                     onDismissMatch = {},
                     onOpenChat = {}
                 )
@@ -85,6 +89,8 @@ class DiscoveryTabTest {
                     onRefresh = {},
                     onLike = {},
                     onPass = {},
+                    onBlock = {},
+                    onReport = { _, _ -> },
                     onDismissMatch = {},
                     onOpenChat = { openedRef = it }
                 )
