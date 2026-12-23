@@ -216,3 +216,11 @@ Android FCM client integration: Firebase Messaging is now included in the Androi
 The Android FCM client scaffold is now present: Firebase Messaging dependency/service, authenticated token registration and startup synchronization are wired. The exact Firebase Android package is the Gradle `applicationId` `com.aistudio.karsima.mxtqzp` (not the Kotlin namespace). Install the Firebase Console-generated `app/google-services.json` privately. The backend requires `FIREBASE_PROJECT_ID`, `FIREBASE_SERVICE_ACCOUNT_JSON` and a base64-encoded 32-byte `FCM_TOKEN_ENCRYPTION_KEY`; keep these only in the hosting secret manager. The Android HTTP interceptor sends `X-Device-Id`, and logout revokes only that user's push tokens for the same device. Notification text is generic and tapping it opens the app without accepting the call. See [Android FCM setup and release gate](../docs/FCM_ANDROID_SETUP.md).
 
 FCM is not yet production-enabled: Prisma client generation, a reviewed additive database migration, backend/Android builds, Firebase credentials and two-device/terminated-app delivery tests remain outstanding. Foreground authenticated inbox polling remains the fallback. Do not run a production schema sync or migration until the database and migration history are reviewed.
+
+
+### Android notification permission and token-refresh behavior
+
+- Android 13+ asks for `POST_NOTIFICATIONS` through a separate optional action on the onboarding permissions screen; microphone consent remains independent.
+- Declining notifications does not block onboarding or authenticated in-app incoming-call polling.
+- Firebase token refresh uses `goAsync()`, finishes its pending result in a `finally` block, and limits the best-effort registration attempt to eight seconds. If it fails, the authenticated app-start token sync retries on the next launch.
+- This is source-level behavior only until Android builds and device-level FCM tests pass.
