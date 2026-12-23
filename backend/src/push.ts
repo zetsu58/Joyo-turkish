@@ -15,7 +15,7 @@ function encryptionKey(): Buffer {
 }
 
 export function buildCallInviteMessage(token: string, inviteId: string) {
-  return { message: { token, data: { type: "DIRECT_CALL_INVITE", inviteId }, android: { priority: "HIGH", ttl: "45s", collapseKey: "joyo_direct_call_invites" } } };
+  return { message: { token, data: { type: "DIRECT_CALL_INVITE", inviteId }, android: { priority: "HIGH", ttl: "45s" } } };
 }
 
 export function hashPushToken(token: string): string {
