@@ -18,6 +18,10 @@ class PlayAccountObfuscatorTest {
         assertNotEquals(PlayAccountObfuscator.forUser(first), PlayAccountObfuscator.forUser(second))
     }
 
+    @Test fun outputMatchesBackendSha256ContractVector() {
+        assertEquals("274df669e841283de5892709c4522b6d244870af963bfc3fbcc104617816654b", PlayAccountObfuscator.forUser(first))
+    }
+
     @Test fun outputIsSha256HexLength() {
         val value = PlayAccountObfuscator.forUser(first)
         assertEquals(64, value.length)
