@@ -84,7 +84,8 @@ private enum class AgencyTab(val label: String) {
     CREATE("Ajans Kur"),
     DASHBOARD("Yayıncı & Kazanç"),
     WEEKLY_BONUS("Haftalık Bonus"),
-    FINANCIAL_REPORTS("Komisyon & Kasa"),\n    PUBLISHER_QUOTA("Yayıncı Kotası")
+    FINANCIAL_REPORTS("Komisyon & Kasa"),
+    PUBLISHER_QUOTA("Yayıncı Kotası")
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
