@@ -157,14 +157,14 @@ app.post("/api/v1/auth/login", { config: { rateLimit: { max: 10, timeWindow: "15
 });
 
 app.post("/api/v1/auth/google", { config: { rateLimit: { max: 10, timeWindow: "15 minutes" } } }, async(req,reply)=>{
-  const p=z.object({idToken:z.string().min(20),birthDateIso:z.string().date().optional(),kvkkAccepted:z.boolean().default(false),deviceId:device}).safeParse(req.body);
+  const p=z.object({idToken:z.string().min(20).max(8192),birthDateIso:z.string().date().optional(),kvkkAccepted:z.boolean().default(false),deviceId:device}).safeParse(req.body);
   if(!p.success) return reply.code(400).send({error:"INVALID_INPUT"});
   if (await isDeviceBanned(p.data.deviceId)) return reply.code(403).send({ error: "DEVICE_BANNED" });
   if(!config.GOOGLE_WEB_CLIENT_ID) return reply.code(503).send({error:"GOOGLE_SIGN_IN_NOT_CONFIGURED"});
   let claims;
   try { const ticket=await new OAuth2Client(config.GOOGLE_WEB_CLIENT_ID).verifyIdToken({idToken:p.data.idToken,audience:config.GOOGLE_WEB_CLIENT_ID}); claims=ticket.getPayload(); }
   catch { return reply.code(401).send({error:"INVALID_GOOGLE_TOKEN"}); }
-  if(!claims?.sub || !claims.email || !claims.email_verified) return reply.code(401).send({error:"UNVERIFIED_GOOGLE_ACCOUNT"});
+  if(typeof claims?.sub !== "string" || !/^[A-Za-z0-9_-]{1,255}$/.test(claims.sub) || typeof claims.email !== "string" || claims.email.length > 320 || !claims.email_verified) return reply.code(401).send({error:"UNVERIFIED_GOOGLE_ACCOUNT"});
   let user=await prisma.user.findFirst({where:{OR:[{googleSubject:claims.sub},{email:normalizeAuthEmail(claims.email)}]}});
   if(!user) {
     if(!p.data.birthDateIso || !p.data.kvkkAccepted) return reply.code(428).send({error:"GOOGLE_REGISTRATION_DETAILS_REQUIRED"});
