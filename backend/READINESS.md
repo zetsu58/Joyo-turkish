@@ -301,3 +301,12 @@ The Android API DTOs and `MediaUploadRepository` implement the presign → direc
 - `protectProfile` currently denies all non-owner viewers; friend exceptions are not implemented. Charm level and publisher badge values are not returned by this endpoint, only their visibility flags.
 - Added `docs/PRIVACY_API_TEST_MATRIX.md` with 34 API and cross-surface test cases. The matrix is authored, not executed.
 - No backend build, Prisma validation, Android build, integration test or production deployment was performed for this change.
+
+
+## Public profile privacy hardening (2026-12-23)
+
+- Public profile responses now set `Cache-Control: private, no-store, max-age=0`, `Pragma: no-cache`, `Expires: 0` and `Vary: Authorization` before authentication/validation, including denied and malformed responses.
+- Public age is calculated in UTC only when age visibility is enabled; values below 18 are suppressed as a defensive guard for legacy/inconsistent records.
+- The response remains an allowlist and excludes account ID, email, birth date and raw privacy preference fields.
+- `protectProfile` currently denies every non-owner, including friends. Friend exceptions require an explicit product rule and are not implied by this implementation.
+- Android has the Retrofit DTO and GET method, but public-profile UI/repository navigation is not yet connected. No build, integration test or device test is claimed for this change.
