@@ -508,3 +508,20 @@ Execution status: cases 293–300 are test specifications only; no build, config
 306. Service-account project_id mismatch is rejected before the sender initializes.
 
 Execution status: cases 301–306 are test specifications; the dedicated config unit test file is authored separately and has not been run.
+
+
+## Backend health and graceful-shutdown cases
+
+307. Liveness returns success without requiring database or Redis availability.
+308. Readiness reports PostgreSQL connected when SELECT 1 succeeds.
+309. Readiness returns 503 when PostgreSQL is unavailable.
+310. Readiness checks Redis when REDIS_URL is configured and reports 503 for connection errors or non-PONG responses.
+311. Readiness treats unconfigured Redis as not_configured rather than a failed dependency.
+312. Health responses include no-store cache headers and do not expose connection strings or credentials.
+313. SIGTERM and SIGINT initiate one idempotent graceful close; repeated signals do not start parallel shutdowns.
+314. Graceful close clears the account-retention timer and closes Redis and Prisma connections.
+315. Account-retention cleanup begins only after the HTTP listener is available.
+316. PostgreSQL advisory transaction lock prevents multiple API replicas from purging expired accounts simultaneously.
+317. Container healthcheck uses the liveness endpoint and does not fail solely because a dependency is temporarily unavailable.
+
+Execution status: cases 307–317 are authored specifications; no backend build, test suite, container build or live dependency test has been executed.
