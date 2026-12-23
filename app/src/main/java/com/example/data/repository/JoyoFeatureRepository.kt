@@ -177,16 +177,38 @@ class JoyoFeatureRepository(
         val api = apiService ?: throw IllegalStateException("Arkadaş listesi için sunucu bağlantısı gerekli.")
         val token = actorActionToken()
         val response = api.fetchActorFriends("Bearer " + token)
-        if (!response.isSuccessful) throw IllegalStateException("Arkadaş listesi alınamadı (HTTP ${response.code()}).")
-        response.body()?.friends ?: throw IllegalStateException("Arkadaş listesi boş yanıt döndürdü.")
+        if (!response.isSuccessful) throw IllegalStateException(
+            when (response.code()) {
+                401 -> "Oturum süresi dolmuş. Yeniden giriş yap."
+                403 -> "Arkadaş listesine erişim izni yok."
+                429 -> "Çok sık istek gönderildi. Biraz sonra tekrar dene."
+                else -> "Arkadaş listesi alınamadı (HTTP ${response.code()})."
+            }
+        )
+        response.body()?.friends?.also { list ->
+            require(list.all { it.actorRef.startsWith("v1.") && it.actorRef.length <= 2048 }) {
+                "Sunucudan geçersiz arkadaş referansı alındı."
+            }
+        } ?: throw IllegalStateException("Arkadaş listesi boş yanıt döndürdü.")
     }
 
     suspend fun fetchActorFriendRequests(): Result<List<com.example.data.remote.ActorFriendRequestDto>> = runCatching {
         val api = apiService ?: throw IllegalStateException("Arkadaşlık istekleri için sunucu bağlantısı gerekli.")
         val token = actorActionToken()
         val response = api.fetchActorFriendRequests("Bearer " + token)
-        if (!response.isSuccessful) throw IllegalStateException("Arkadaşlık istekleri alınamadı (HTTP ${response.code()}).")
-        response.body()?.requests ?: throw IllegalStateException("Arkadaşlık istekleri boş yanıt döndürdü.")
+        if (!response.isSuccessful) throw IllegalStateException(
+            when (response.code()) {
+                401 -> "Oturum süresi dolmuş. Yeniden giriş yap."
+                403 -> "Arkadaşlık isteklerine erişim izni yok."
+                429 -> "Çok sık istek gönderildi. Biraz sonra tekrar dene."
+                else -> "Arkadaşlık istekleri alınamadı (HTTP ${response.code()})."
+            }
+        )
+        response.body()?.requests?.also { list ->
+            require(list.all { it.actorRef.startsWith("v1.") && it.actorRef.length <= 2048 }) {
+                "Sunucudan geçersiz istek referansı alındı."
+            }
+        } ?: throw IllegalStateException("Arkadaşlık istekleri boş yanıt döndürdü.")
     }
 
     suspend fun fetchBlockedUsers(userId: String): Result<List<BlockedPeerDto>> = runCatching {
