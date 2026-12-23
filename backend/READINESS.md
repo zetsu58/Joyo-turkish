@@ -740,3 +740,11 @@ Discovery UI follow-up: the profile card now exposes a confirmation step for blo
 - Google sign-in is rate-limited to 10 requests per 15 minutes; refresh and logout are limited to 30 per minute; email verification is limited to 8 per 15 minutes. Existing registration, login, resend and password-reset limits remain in place.
 - Password reset confirmation is restricted to ACTIVE accounts. Authentication email lookups use the same trim/lowercase normalization across registration, password login, Google account matching/creation, verification and reset flows.
 - These route-level limits are backed by the configured Fastify rate-limit store. In production without Redis, limits are process-local and cannot be relied on across multiple replicas; configure Redis before horizontal scaling.
+
+
+## Local dependency smoke check
+
+- Start isolated dependencies with `npm run test:services:up`.
+- Verify both containers without writing test data using `npm run test:services:check`.
+- Stop with `npm run test:services:down`; named volumes are retained.
+- The health check does not run migrations, issue SQL writes, or access production resources.
