@@ -66,3 +66,6 @@ All added routes and UI paths are code changes only. API integration tests and A
 ## Blocked-list client migration
 
 The authenticated `GET /api/v1/blocks` projection now includes a viewer-bound actorRef per blocked account and masks usernames when the target enables account-wide anonymity. The legacy userId remains temporarily for compatibility. Android maps actorRef into the transient UI profile object; the blocked-user screen passes that reference to the ViewModel, which prefers the actor-reference unblock endpoint. Old cached entries without actorRef retain the legacy fallback. Actor-reference unblock is rate-limited. The Compose tests are authored but have not been executed.
+
+
+Android friend-list transport now has DTOs and authenticated Retrofit/repository reads for both accepted friendships and incoming requests, plus a ViewModel action for accepting a request by actorRef. The existing FriendsTab is still backed by local Room FriendItem rows; it has not yet been switched to the server projections, so its accept/reject/chat actions are not yet fully reference-based. Legacy UUID fields remain until that UI migration is complete.
