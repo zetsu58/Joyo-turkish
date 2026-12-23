@@ -52,3 +52,24 @@ test("rejects malformed SHA-256 claims", async () => {
     /INVALID_WEBHOOK_BODY_DIGEST/
   );
 });
+
+import { isStaleLiveKitEvent } from "./livekit-webhook-utils.js";
+
+test("LiveKit event ordering rejects older timestamps", () => {
+  assert.equal(isStaleLiveKitEvent(new Date("2026-12-23T10:00:00.000Z"), new Date("2026-12-23T10:00:01.000Z")), true);
+});
+
+test("LiveKit event ordering accepts equal second-precision timestamps in arrival order", () => {
+  const timestamp = new Date("2026-12-23T10:00:00.000Z");
+  assert.equal(isStaleLiveKitEvent(timestamp, timestamp), false);
+});
+
+test("LiveKit event ordering accepts newer timestamps and initial events", () => {
+  assert.equal(isStaleLiveKitEvent(new Date("2026-12-23T10:00:02.000Z"), new Date("2026-12-23T10:00:01.000Z")), false);
+  assert.equal(isStaleLiveKitEvent(new Date("2026-12-23T10:00:02.000Z"), null), false);
+});
+
+test("LiveKit event ordering rejects invalid timestamps", () => {
+  assert.equal(isStaleLiveKitEvent(new Date(Number.NaN), null), true);
+  assert.equal(isStaleLiveKitEvent(new Date(), new Date(Number.NaN)), true);
+});
