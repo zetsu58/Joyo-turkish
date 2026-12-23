@@ -30,8 +30,8 @@ Bu belge, mevcut Android ve backend entegrasyonunu Google Console ayarlarıyla b
 9. Play Console'da uygulamanın package name değerinin tam olarak `com.aistudio.karsima.mxtqzp` olduğunu doğrulayın. Mevcut Play uygulaması farklı paket kimliğindeyse bu ayarı değiştirmek yerine önce paket kimliği kararını verin.
 10. Üç jeton paketini **one-time product** olarak, iki JOYO PLUS planını **subscription** olarak oluşturun; kimlikleri yukarıdaki sözleşmeyle birebir eşleştirin.
 11. Aboneliklerin her biri için etkin aylık base plan ve uygun ülke/bölge fiyatı ekleyin; aktif teklif yoksa uygulama satın almayı açmaz.
-12. Play Console'da Android Publisher API erişimini etkinleştirin ve ayrı bir hizmet hesabı oluşturun.
-13. Hizmet hesabına Play Console'da uygulama ve sipariş/abonelikleri okuma ile satın alma tüketme/onaylama için gereken en az yetkiyi verin; JSON anahtarını yalnızca backend secret manager'a koyun.
+12. Google Cloud projesinde **Google Play Developer API**'yi etkinleştirin ve ayrı bir hizmet hesabı oluşturun.
+13. Hizmet hesabını Play Console > Kullanıcılar ve izinler bölümünden davet edin; satın alma doğrulama için gerekli finansal veri/sipariş görüntüleme ve sipariş/abonelik yönetme izinlerini verin. JSON anahtarını yalnızca backend secret manager'a koyun.
 14. Backend secrets içine `GOOGLE_PLAY_PACKAGE_NAME=com.aistudio.karsima.mxtqzp` ve `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` değerlerini girin. JSON dosyasını GitHub'a veya Android APK'ya koymayın.
 15. Uygulamayı Internal testing kanalına yükleyin; lisans test kullanıcılarını ekleyip Play Store opt-in bağlantısından kurun. Sideload edilen sıradan debug APK ile gerçek Play ödeme akışını varsaymayın.
 16. Lisans testinde başarılı jeton alımını, abonelik alımını, iptal edilen ödeme akışını, bekleyen ödemeyi, uygulama yeniden açıldığında bekleyen satın alımın yeniden sorgulanmasını ve aynı fişin ikinci kez kredi vermemesini deneyin.
@@ -55,6 +55,12 @@ Backend secret manager:
 Android build secrets:
 - `GOOGLE_WEB_CLIENT_ID`
 - `KARSIMA_API_BASE_URL` — gerçek HTTPS backend adresi; placeholder veya HTTP production adresi kullanılamaz.
+
+## Firebase Cloud Messaging (Google push) — ayrıca bağlanacak
+
+- Firebase projesinde Android uygulamasını tam application ID `com.aistudio.karsima.mxtqzp` ile kaydedin ve `google-services.json` dosyasını `app/google-services.json` konumuna ekleyin. Dosyanın repo politikasına göre gizli tutulmasını sağlayın; servis hesabı anahtarını bu dosyaya koymayın.
+- Backend secret manager'a aynı Firebase projesi için `FIREBASE_PROJECT_ID`, FCM gönderme yetkili servis hesabının `FIREBASE_SERVICE_ACCOUNT_JSON` değeri ve 32-byte base64 `FCM_TOKEN_ENCRYPTION_KEY` girilmelidir.
+- FCM kaynak kodu var; gerçek Firebase projesi, Android config, backend secrets, Prisma migration ve cihazlar arası push teslimi henüz doğrulanmadı. Detaylar: `docs/FCM_ANDROID_SETUP.md`.
 
 ## İlk deneme sırası
 
