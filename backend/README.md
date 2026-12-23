@@ -206,3 +206,6 @@ Configure `FIREBASE_PROJECT_ID`, `FIREBASE_SERVICE_ACCOUNT_JSON` and a base64 32
 
 
 Direct-call response hardening: incoming inbox results omit callers blocked in either direction. Callee acceptance rechecks the current friendship and block state transactionally with the RINGING→ACCEPTED transition. Caller cancellation cannot relabel an already-expired invitation as CANCELLED. These are code changes only; no concurrent database/API tests have been run.
+
+
+Android FCM client integration: Firebase Messaging is now included in the Android version catalog and app dependencies. `JoyoFirebaseMessagingService` receives token refreshes and call-invite events; `JoyoPushRegistration` registers tokens on authenticated session activation using the existing authenticated Retrofit client. Tokens are associated with the `X-Device-Id` and the backend logout endpoint removes only that user's token for the logged-out device. Notification taps launch MainActivity; the existing resumed inbox polling remains the source of truth and no call is auto-accepted. The Firebase Android app must be configured in Firebase Console for the exact application ID in Gradle, and `google-services.json` must be supplied privately. No Firebase configuration file or credentials are committed.
