@@ -22,7 +22,8 @@ import { registerWalletRoutes } from "./wallet.js";
 import { registerMediaRoutes } from "./media.js";
 import { registerProgressionRoutes } from "./progression.js";
 import { registerPrivacyRoutes } from "./privacy.js";
-import { registerPublisherQuotaRoutes } from "./publisher-quota-routes.js";\nimport { registerLiveKitWebhookRoutes } from "./livekit-webhook.js";
+import { registerPublisherQuotaRoutes } from "./publisher-quota-routes.js";
+import { registerLiveKitWebhookRoutes } from "./livekit-webhook.js";
 import { getReadiness } from "./health.js";
 
 const app = Fastify({
