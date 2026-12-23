@@ -4,16 +4,9 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { prisma } from "./db.js";
+import { canCompleteMedia, mediaMetadataMatches, validateMediaUpload } from "./media-validation.js";
 
 type AuthUser = (req: FastifyRequest, reply: FastifyReply) => Promise<string | null>;
-const allowedTypes = {
-  "image/jpeg": { extension: "jpg", maxBytes: 10 * 1024 * 1024 },
-  "image/png": { extension: "png", maxBytes: 10 * 1024 * 1024 },
-  "image/webp": { extension: "webp", maxBytes: 10 * 1024 * 1024 },
-  "application/pdf": { extension: "pdf", maxBytes: 10 * 1024 * 1024 },
-  "video/mp4": { extension: "mp4", maxBytes: 50 * 1024 * 1024 }
-} as const;
-
 let storageClient: S3Client | null = null;
 function getStorage() {
   const bucket = process.env.S3_BUCKET?.trim();
@@ -37,13 +30,11 @@ export async function registerMediaRoutes(app: FastifyInstance, authenticate: Au
     if (!userId) return;
     const storage = getStorage();
     if (!storage) return reply.code(503).send({ error: "MEDIA_STORAGE_NOT_CONFIGURED" });
-    const parsed = z.object({
-      mimeType: z.enum(["image/jpeg", "image/png", "image/webp", "application/pdf", "video/mp4"]),
-      sizeBytes: z.number().int().positive()
-    }).safeParse(req.body);
+    const parsed = z.object({ mimeType: z.string().max(80), sizeBytes: z.number() }).strict().safeParse(req.body);
     if (!parsed.success) return reply.code(400).send({ error: "INVALID_MEDIA_INPUT" });
-    const policy = allowedTypes[parsed.data.mimeType];
-    if (parsed.data.sizeBytes > policy.maxBytes) return reply.code(413).send({ error: "MEDIA_TOO_LARGE" });
+    const validation = validateMediaUpload(parsed.data.mimeType, parsed.data.sizeBytes);
+    if (!validation.ok) return reply.code(validation.reason === "MEDIA_TOO_LARGE" ? 413 : 400).send({ error: validation.reason });
+    const policy = validation.policy;
 
     const objectKey = `users/${userId}/${randomUUID()}.${policy.extension}`;
     const asset = await prisma.mediaAsset.create({
@@ -79,6 +70,7 @@ export async function registerMediaRoutes(app: FastifyInstance, authenticate: Au
     const asset = await prisma.mediaAsset.findFirst({ where: { id: params.data.assetId, userId } });
     if (!asset) return reply.code(404).send({ error: "MEDIA_NOT_FOUND" });
     if (asset.status === "READY") return { assetId: asset.id, status: "READY" };
+    if (!canCompleteMedia(asset.status)) return reply.code(409).send({ error: "MEDIA_NOT_COMPLETABLE" });
 
     let head;
     try {
@@ -87,12 +79,17 @@ export async function registerMediaRoutes(app: FastifyInstance, authenticate: Au
       req.log.warn({ err: error, assetId: asset.id }, "uploaded media object not found");
       return reply.code(409).send({ error: "MEDIA_UPLOAD_NOT_FOUND" });
     }
-    if (head.ContentLength !== asset.sizeBytes || head.ContentType !== asset.mimeType) {
+    if (!mediaMetadataMatches({ sizeBytes: asset.sizeBytes, mimeType: asset.mimeType }, { contentLength: head.ContentLength, contentType: head.ContentType })) {
       await storage.client.send(new DeleteObjectCommand({ Bucket: storage.bucket, Key: asset.objectKey })).catch(() => undefined);
-      await prisma.mediaAsset.update({ where: { id: asset.id }, data: { status: "REJECTED" } });
+      await prisma.mediaAsset.updateMany({ where: { id: asset.id, userId, status: "PENDING" }, data: { status: "REJECTED" } });
       return reply.code(422).send({ error: "MEDIA_METADATA_MISMATCH" });
     }
-    await prisma.mediaAsset.update({ where: { id: asset.id }, data: { status: "READY" } });
+    const completed = await prisma.mediaAsset.updateMany({ where: { id: asset.id, userId, status: "PENDING" }, data: { status: "READY" } });
+    if (completed.count !== 1) {
+      const latest = await prisma.mediaAsset.findFirst({ where: { id: asset.id, userId }, select: { status: true } });
+      if (latest?.status === "READY") return { assetId: asset.id, status: "READY" };
+      return reply.code(409).send({ error: "MEDIA_STATE_CHANGED" });
+    }
     return { assetId: asset.id, status: "READY", mimeType: asset.mimeType, sizeBytes: asset.sizeBytes };
   });
 
