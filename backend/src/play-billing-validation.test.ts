@@ -3,7 +3,7 @@ import test from "node:test";
 import {
   decodeCanonicalPubSubData, getCoinProduct, getVipProduct, isValidPlayOrderId,
   isValidPlayPackageName, isValidPlayPurchaseToken, isValidPubSubMessageId,
-  parseAllowedStatus, parseBoundedAdminLimit, getPlayObfuscatedAccountId
+  parseAllowedStatus, parseBoundedAdminLimit, getPlayObfuscatedAccountId, isPlayAccountBoundToUser
 } from "./play-billing-validation.js";
 
 test("resolves an allowlisted coin product", () => assert.equal(getCoinProduct("joyo_coins_100"), 100));
@@ -85,4 +85,20 @@ test("rejects null account identifiers for Play binding", () => {
 });
 test("rejects non-string account identifiers for Play binding", () => {
   assert.equal(getPlayObfuscatedAccountId(123), null);
+});
+
+test("accepts a receipt bound to the authenticated JOYO account", () => {
+  assert.equal(isPlayAccountBoundToUser(playUserA, getPlayObfuscatedAccountId(playUserA)), true);
+});
+test("rejects a receipt bound to a different JOYO account", () => {
+  assert.equal(isPlayAccountBoundToUser(playUserA, getPlayObfuscatedAccountId(playUserB)), false);
+});
+test("rejects a receipt without an obfuscated account reference", () => {
+  assert.equal(isPlayAccountBoundToUser(playUserA, undefined), false);
+});
+test("rejects a receipt with a malformed obfuscated account reference", () => {
+  assert.equal(isPlayAccountBoundToUser(playUserA, "user-id"), false);
+});
+test("rejects account binding when the authenticated user ID is invalid", () => {
+  assert.equal(isPlayAccountBoundToUser("not-a-uuid", getPlayObfuscatedAccountId(playUserA)), false);
 });
