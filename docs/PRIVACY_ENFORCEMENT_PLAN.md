@@ -70,3 +70,8 @@ The Moments feed now offers a profile-preview action backed by the existing publ
 ## Actor-reference migration status
 
 The first additive migration layer is implemented: viewer-bound encrypted references (12-hour expiry), actor-profile lookup and actor-message GET/POST routes, plus Android API/repository contracts. The old UUID fields are intentionally still present in Moments and comment DTOs. Next, migrate Room persistence and all UI actions to actorRef; only then remove the legacy UUIDs. This change has not been built or integration-tested.
+
+
+## Android actor-reference persistence update
+
+The Android Moment cache now stores optional actorRef values through a non-destructive Room 6→7 migration. New feed responses persist the encrypted reference and the Moments profile preview uses it where available; legacy cached rows fall back to the UUID endpoint during rollout. Actor-reference message API/repository support is present, but the current chat UI and its local peer model have not yet been converted. Legacy UUID fields therefore remain exposed pending the full chat and friend-action migration.
