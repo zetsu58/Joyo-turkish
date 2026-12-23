@@ -8,7 +8,7 @@ object PlayAccountObfuscator {
             "Invalid account identifier"
         }
         val digest = MessageDigest.getInstance("SHA-256")
-            .digest("joyo-play-account:$userId".toByteArray(Charsets.UTF_8))
+            .digest("joyo-play-account:${userId.lowercase()}".toByteArray(Charsets.UTF_8))
         return digest.joinToString("") { "%02x".format(it) }
     }
 }
