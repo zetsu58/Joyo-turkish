@@ -664,3 +664,11 @@ Discovery UI follow-up: the profile card now exposes a confirmation step for blo
 - Unban now uses a conditional database update (`revokedAt: null` plus active expiry) rather than read-then-write, preventing two concurrent moderators from both reporting the same ban as successfully revoked.
 - Added a 20-case moderation authorization matrix and four hidden-identity policy tests to the backend pure test suite.
 - **Not executed:** `npm run test:voice-permissions`, TypeScript build, Prisma validation, database migration replay, LiveKit two-device kick/ban tests. The changes are committed; this is not a passing test report.
+
+
+### Room gift settlement input hardening (2026-12-23)
+- Extracted the server-owned gift catalog into a pure module; lookup now requires an own catalog property, so JavaScript prototype keys such as `constructor`, `toString` and `__proto__` cannot be interpreted as gifts.
+- Gift request bodies now use a strict Zod schema: recipient must be a UUID, gift type must be a bounded string, and client-supplied price/reward fields are rejected.
+- Room IDs are validated as UUIDs and idempotency keys must be canonical UUIDs; malformed keys and malformed identifiers fail with HTTP 400 before Prisma access.
+- Added a dedicated `npm run test:room-gifts` script and 24 pure validation/catalog regression cases.
+- **Not executed:** room gift unit tests, backend TypeScript build, Prisma validation, or transactional PostgreSQL concurrency tests.
