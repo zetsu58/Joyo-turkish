@@ -170,7 +170,7 @@ Current execution status: cases 80–91 are specifications only; no Android buil
 100. Friend-list and incoming-request projections include viewer-bound actorRef values for client migration.
 101. Cached Moments without actorRef do not display actor-only friend/block controls.
 102. Android friend/block actions on a fresh Moment use actor-reference Retrofit methods, not legacy UUID endpoints.
-103. Android actor-reference report method is available; a user-facing reason-selection dialog is still required before UI rollout.
+103. Android actor-reference user-report dialog submits a supported reason and sanitized details; INAPPROPRIATE_AUDIO and SCAM are mapped to backend-supported reason values.
 104. All backend action-route integration tests and Android tests must run before release; these cases are specifications only.
 
 Execution status: cases 92–104 have not been executed. No production database changes or deployments were performed.
@@ -182,7 +182,7 @@ Execution status: cases 92–104 have not been executed. No production database 
 106. Friend-request and block controls call the actor-reference repository methods and do not pass the author's UUID.
 107. The user-report dialog submits the selected reason and details through the actor-reference report endpoint.
 108. Android report reasons INAPPROPRIATE_AUDIO and SCAM are normalized to the backend's INAPPROPRIATE_CONTENT and OTHER contract values.
-109. Successful actor-reference reporting creates the report and viewer→target block in the same server transaction.
+109. Successful actor-reference reporting creates the report, viewer→target block and deletes either-direction friendship edges in the same server transaction.
 110. Moment comment rows use actorRef for profile navigation, friend request and block actions; cached comments without actorRef show no actor controls.
 111. A malformed or expired actorRef displays a safe error and does not fall back to a UUID action for newly issued references.
 112. Legacy IDs remain in the server friend list during rollout; verify no client treats actorRef as a UUID.
