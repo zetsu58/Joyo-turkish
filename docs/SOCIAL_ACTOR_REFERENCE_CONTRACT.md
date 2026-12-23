@@ -23,7 +23,7 @@ All routes require a verified authenticated session, apply private no-store cach
 ## Rollout constraints
 
 - Current Moments and comment responses include both legacy `authorId` / `userId` and the new `actorRef`. This is intentionally transitional; raw UUID exposure is NOT yet removed.
-- Android DTOs and Retrofit/repository contracts now understand actor references. Existing local Room records and chat navigation still rely on UUIDs.
+- Android DTOs, Retrofit/repository contracts and the Moment-to-chat navigation now understand actor references. Moment chat opens a dedicated UUID-free screen that loads profile/message projections through actorRef and sends messages through the encrypted-reference endpoint. Existing friend-list chat and legacy local Room records still rely on UUIDs.
 - Do not remove legacy UUID fields until Room persistence, followed-feed filtering, own-post detection, profile navigation, comment actions, and the complete chat UI have all moved to actor references.
 - Actor references expire after 12 hours. The client must refresh the feed or comment list after an expired-reference response.
 - Rotate `JWT_ACCESS_SECRET` only with a planned session/token migration; rotation invalidates actor references and existing access tokens.
@@ -32,3 +32,13 @@ All routes require a verified authenticated session, apply private no-store cach
 ## Unit test command
 
 Run `npm run test:social-actor-ref` in the backend package. The suite covers viewer binding, authenticated-ciphertext tampering, expiry, malformed/oversized tokens and invalid viewer IDs. Tests are authored but not yet run.
+
+## Android actor-reference chat rollout
+
+- `MomentsScreen` prefers the feed-issued `actorRef` when opening a conversation; legacy cached posts without a reference temporarily fall back to the existing friend/chat flow.
+- `JoyoViewModel` tracks actor-reference chat state separately from the legacy `UserProfile` conversation state, guards asynchronous results against a changed/closed conversation, and exposes refresh/send operations.
+- `ActorReferenceChatScreen` receives only the sanitized public profile and ID-free message DTOs. It does not accept a peer UUID or expose the call action that requires a legacy local profile.
+- HTTP 401/403/404/429 responses are mapped to session, block, expired-reference and rate-limit guidance.
+- Compose instrumentation tests were added for rendering an anonymous actor chat and showing an expired-reference error. They are authored but have not been run.
+
+Remaining migration: friend-list conversations, friend/block/report actions, and old cached Moment records still use legacy UUID paths. Raw `authorId` and `userId` response fields remain intentionally present until those paths migrate.
