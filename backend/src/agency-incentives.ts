@@ -69,7 +69,8 @@ export function calculateAgencyIncentives(input: {
   const p2 = input.eligibleDiamonds < policy.p2BaseMinDiamonds
     ? 0
     : [...policy.p2Tiers].sort((a, b) => a.minDiamonds > b.minDiamonds ? -1 : a.minDiamonds < b.minDiamonds ? 1 : 0).find(tier => input.eligibleDiamonds >= tier.minDiamonds)?.ratePercent ?? policy.p2BaseRatePercent;
-  const p3 = policy.p3Tiers.find(tier => input.activePublishers >= tier.minActivePublishers)?.ratePercent ?? 0;
+  const p3 = [...policy.p3Tiers].sort((a, b) => b.minActivePublishers - a.minActivePublishers)
+    .find(tier => input.activePublishers >= tier.minActivePublishers)?.ratePercent ?? 0;
   const totalRatePercent = p2 + p3;
   const estimatedRewardDiamonds = input.eligibleDiamonds * BigInt(totalRatePercent) / 100n;
   return {
