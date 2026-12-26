@@ -93,7 +93,7 @@ internal fun AgencyIncentiveDashboard(
         val p2Progress = if (nextDiamonds != null && nextDiamonds > 0L) (diamonds.toDouble() / nextDiamonds).coerceIn(0.0, 1.0).toFloat() else 1f
         val nextPublisherTarget = snapshot.p3NextPublisherTarget
         val p3Progress = if (nextPublisherTarget != null && nextPublisherTarget > 0) (snapshot.activePublishers.toFloat() / nextPublisherTarget).coerceIn(0f, 1f) else 1f
-        val combinedRate = snapshot.p2RatePercent + snapshot.p3RatePercent
+        val combinedRate = snapshot.totalRatePercent
 
         Surface(
             color = MaterialTheme.colorScheme.surface,
@@ -167,6 +167,14 @@ internal fun AgencyIncentiveDashboard(
                     Text("Dönem kapanana kadar tutar değişebilir.", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
                 }
             }
+        }
+
+        snapshot.calculatedAt?.let { calculatedAt ->
+            Text(
+                "Son hesaplama: ${calculatedAt.replace('T', ' ').take(16)} • ${snapshot.periodTimeZone ?: "Türkiye saati"}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
 
         if (snapshot.usdTryRate != null || snapshot.diamondsPerUsd != null) {
