@@ -28,19 +28,22 @@ if [[ ! -s "$ROOT/debug.keystore" ]]; then
     || fail "Could not create the local debug keystore."
 fi
 
-printf '\n[1/4] Checking launcher resources...\n'
+printf '\n[1/5] Checking launcher resources...\n'
 python3 app/scripts/check-joyo-launcher.py
 
-printf '\n[2/4] Checking Android entry points...\n'
+printf '\n[2/5] Checking Android entry points...\n'
 python3 app/scripts/check-android-entrypoints.py
 
-printf '\n[3/4] Building debug APK...\n'
+printf '\n[3/5] Checking voice-room UI wiring...\n'
+python3 app/scripts/check-voice-room-ui.py
+
+printf '\n[4/5] Building debug APK...\n'
 ./gradlew --no-daemon :app:assembleDebug
 
 APK="app/build/outputs/apk/debug/app-debug.apk"
 [[ -s "$APK" ]] || fail "Gradle finished without producing $APK"
 
-printf '\n[4/4] Verifying artifact...\n'
+printf '\n[5/5] Verifying artifact...\n'
 printf 'APK: %s\n' "$APK"
 printf 'Size: %s bytes\n' "$(wc -c < "$APK" | tr -d ' ')"
 if command -v sha256sum >/dev/null 2>&1; then
