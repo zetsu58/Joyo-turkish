@@ -31,7 +31,7 @@ check("02 Android application plugin", "libs.plugins.android.application" in roo
 check("03 Gradle wrapper distribution", "gradle-9.3.1-bin.zip" in wrapper, "Pinned Gradle wrapper distribution is declared")
 check("04 Gradle wrapper JAR", (ROOT / "gradle/wrapper/gradle-wrapper.jar").is_file(), "Gradle wrapper bootstrap JAR exists")
 check("05 Android module build file", (APP / "build.gradle.kts").is_file(), "app/build.gradle.kts exists")
-check("06 compile SDK declaration", bool(re.search(r"compileSdk\s*\{\s*version\s*=\s*release\(36\)", app_gradle)), "Compile SDK 36 release declaration exists")
+check("06 compile SDK declaration", bool(re.search(r"compileSdk\s*=\s*36\b", app_gradle) or re.search(r"compileSdk\s*\{\s*version\s*=\s*release\(36\)", app_gradle)), "Stable Android API 36 compile SDK declaration exists")
 check("07 minimum SDK declaration", bool(re.search(r"minSdk\s*=\s*24", app_gradle)), "Minimum Android API is 24")
 check("08 target SDK declaration", bool(re.search(r"targetSdk\s*=\s*36", app_gradle)), "Target Android API is 36")
 check("09 stable application ID", 'applicationId = "com.aistudio.karsima.mxtqzp"' in app_gradle, "Existing app identity is preserved; do not change without migration")
