@@ -171,6 +171,9 @@ data class JoyoFeatureUiState(
     val publisherQuotaLoading: Boolean = false,
     val publisherQuotaError: String? = null,
     val publisherQuotaClaimingPlanId: String? = null,
+    val agencyIncentiveSnapshot: com.example.data.remote.AgencyIncentiveSnapshotDto? = null,
+    val agencyIncentiveLoading: Boolean = false,
+    val agencyIncentiveError: String? = null,
     val weeklyHostBonus: WeeklyHostBonusState = WeeklyHostBonusState(),
     val backendStatus: BackendConnectionStatus = NetworkClient.getConnectionStatus(),
     val billingAvailability: BillingAvailability = BillingAvailability.Blocked("Kontrol ediliyor"),
@@ -449,6 +452,24 @@ class JoyoViewModel(
         }
     }
 
+
+    fun refreshAgencyMonthlyIncentives(agencyId: String) {
+        if (agencyId.isBlank()) {
+            _uiState.update { it.copy(agencyIncentiveError = "Ajans hesabı seçili değil.", agencyIncentiveLoading = false) }
+            return
+        }
+        viewModelScope.launch {
+            _uiState.update { it.copy(agencyIncentiveLoading = true, agencyIncentiveError = null) }
+            val result = voiceAgencyRepository.fetchAgencyMonthlyIncentives(agencyId)
+            _uiState.update { state ->
+                state.copy(
+                    agencyIncentiveSnapshot = result.getOrNull() ?: state.agencyIncentiveSnapshot,
+                    agencyIncentiveLoading = false,
+                    agencyIncentiveError = result.exceptionOrNull()?.message
+                )
+            }
+        }
+    }
 
     fun refreshPublisherQuota() {
         viewModelScope.launch {
