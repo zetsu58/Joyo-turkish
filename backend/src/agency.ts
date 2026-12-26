@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { FastifyInstance } from "fastify";
 import { config } from "./config.js";
 import { prisma } from "./db.js";
-import { ACTIVE_PUBLISHER_MIN_MONTHLY_DIAMONDS, AGENCY_INCENTIVE_POLICY_VERSION, getIstanbulMonthWindow, summarizeAgencyPublisherDiamonds } from "./agency-incentives.js";
+import { ACTIVE_PUBLISHER_MIN_MONTHLY_DIAMONDS, AGENCY_INCENTIVE_POLICY_VERSION, getIstanbulMonthWindow, getIstanbulMonthWindowForPeriod, summarizeAgencyPublisherDiamonds } from "./agency-incentives.js";
 
 const accessKey = new TextEncoder().encode(config.JWT_ACCESS_SECRET);
 
@@ -1077,10 +1077,8 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
     if (!hierarchyAdmins.has(adminId)) return reply.code(403).send({ error: "ADMIN_ACCESS_REQUIRED" });
     const body = z.object({ periodKey: z.string().regex(/^20[0-9]{2}-(0[1-9]|1[0-2])$/) }).safeParse(req.body);
     if (!body.success) return reply.code(400).send({ error: "INVALID_PERIOD_KEY" });
-    const [year, month] = body.data.periodKey.split("-").map(Number);
     // The monthly incentive and hierarchy ledgers use Istanbul calendar months consistently.
-    const periodAnchor = new Date(Date.UTC(year, month - 1, 15, 12, 0, 0));
-    const { startsAt, endsAt } = getIstanbulMonthWindow(periodAnchor);
+    const { startsAt, endsAt } = getIstanbulMonthWindowForPeriod(body.data.periodKey);
     if (endsAt.getTime() > Date.now()) return reply.code(400).send({ error: "PERIOD_NOT_CLOSED" });
     const agencies = await prisma.agency.findMany({ where: { status: "ACTIVE" }, include: { parentAgency: { include: { parentAgency: true } } } });
     const results: Array<{ sourceAgencyId: string; beneficiaryAgencyId: string; kind: string; diamonds: string }> = [];
