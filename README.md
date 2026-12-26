@@ -87,3 +87,12 @@ The active voice-room participant sheet now consumes the server roster's persist
 ## Local development and QA
 
 The isolated backend test setup, Android emulator URL configuration, and local verification commands are documented in [Local Backend QA Runbook](docs/LOCAL_BACKEND_QA.md). No production deployment or database migration is performed by these instructions.
+
+## Android monthly agency incentive dashboard
+
+- Added a separate **Ajans Teşvikleri** tab in the Agency Hub for monthly P2 diamond-volume and P3 active-publisher progress.
+- The screen presents the period, eligible diamond volume, active publisher count, individual P2/P3 rates, combined rate, next-tier progress and estimated agency incentive payout.
+- The screen consumes a server-owned `AgencyIncentiveSnapshotDto`; Android formats the server-calculated values and does not determine eligibility or payout amounts.
+- Until the monthly agency incentive endpoint and its auditable period snapshot are implemented, the screen intentionally shows an explicit not-connected state rather than fabricated sample earnings.
+- Existing **Yayıncı Kotası** remains the separate weekly publisher reward flow. The two systems must not be conflated.
+- **Outstanding:** implement and test the monthly agency incentive backend contract, connect Retrofit/Repository/ViewModel state, add Compose screenshot/UI tests, and run Android Gradle compilation before treating the screen as release-ready.
