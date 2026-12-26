@@ -1120,7 +1120,7 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
           created = await prisma.$transaction(async tx => {
             const existing = await tx.agencyNetworkCommission.findUnique({ where: { periodKey_sourceAgencyId_beneficiaryAgencyId_commissionKind: { periodKey: body.data.periodKey, sourceAgencyId: source.id, beneficiaryAgencyId: payout.beneficiary.id, commissionKind: payout.kind } } });
             if (existing) return false;
-            const commission = await tx.agencyNetworkCommission.create({ data: {
+            await tx.agencyNetworkCommission.create({ data: {
               periodKey: body.data.periodKey, sourceAgencyId: source.id, beneficiaryAgencyId: payout.beneficiary.id,
               commissionKind: payout.kind, policyVersion: AGENCY_HIERARCHY_COMMISSION_POLICY_VERSION, eligibleDiamonds: eligible, rateBps: payout.rate, commissionDiamonds, status: "ACCRUED"
             }});
@@ -1130,7 +1130,7 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
           }, { isolationLevel: "Serializable" });
         } catch (error) {
           // Concurrent admin retries can race on the period's unique commission key.
-          // The losing transaction rolls back its wallet and ledger writes in full.
+          // The losing transaction rolls back the duplicate accrual insert in full.
           if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") {
             created = false;
           } else {
