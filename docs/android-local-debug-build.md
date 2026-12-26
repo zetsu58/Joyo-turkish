@@ -35,7 +35,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 ## Known project constraints
 
-- The package ID remains `com.aistudio.karsima.mxtqzp`. Do not change it until Firebase/Google OAuth registrations and app identity are reviewed.
+- The build targets the stable Android API 36 platform (without the optional extension-level 36.1 API surface) to avoid depending on an unavailable `android-36-ext1` SDK package. The package ID remains `com.aistudio.karsima.mxtqzp`. Do not change it until Firebase/Google OAuth registrations and app identity are reviewed.
 - `app/google-services.json` was not present at the checked repository path. The Gradle configuration currently sets the Google Services plugin's missing-file strategy to `WARN`; Firebase-dependent runtime flows (including push and Google sign-in) still need real project configuration and must be tested separately. The debug APK can be built as a source/build artifact without treating those flows as production-ready.
 - The debug APK is not a Play Store release and is not suitable for production distribution.
 - A successful build does not prove room audio, authentication, push notifications, billing, or backend connectivity work.
@@ -45,7 +45,7 @@ No build result is claimed by this document. The script must be run in an enviro
 
 ## Free cloud build with Codemagic
 
-The repository also contains a manual-only `codemagic.yaml` workflow named **JOYO Android Debug APK**. It uses a personal `mac_mini_m2` build machine, installs/selects JDK 17, prepares Android SDK 36, runs the same local debug build script, and stores the APK as a downloadable build artifact. It does not create a Play Store release or publish to Google Play.
+The repository also contains a manual-only `codemagic.yaml` workflow named **JOYO Android Debug APK**. It uses a personal `mac_mini_m2` build machine, installs/selects JDK 17, prepares the stable Android SDK Platform 36 and Build Tools 36.0.0 with the Android CLI, runs the same local debug build script, and stores the APK as a downloadable build artifact. It does not create a Play Store release or publish to Google Play.
 
 Current free-tier note (checked 2026-12-26): Codemagic personal accounts include 250 free Mac mini M2 build minutes per month. Linux build minutes are not included in the current free tier. Free minutes reset monthly; usage beyond the allowance can incur charges if billing is enabled. Keep billing disabled if you want to prevent paid usage. See [Codemagic pricing](https://docs.codemagic.io/billing/pricing/) and [December 2026 quota change](https://codemagic.io/whats-new/).
 
