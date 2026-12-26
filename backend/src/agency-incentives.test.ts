@@ -4,6 +4,7 @@ import {
   ACTIVE_PUBLISHER_MIN_MONTHLY_DIAMONDS,
   AGENCY_INCENTIVE_POLICY_VERSION,
   calculateAgencyIncentives,
+  calculateBasisPointCommission,
   DEFAULT_AGENCY_INCENTIVE_POLICY,
   getIstanbulMonthWindow,
   getIstanbulMonthWindowForPeriod,
@@ -210,6 +211,17 @@ test("monthly agency incentives", async (t) => {
   });
   await t.test("rejects invalid date while checking period closure", () => {
     assert.throws(() => isIstanbulPeriodClosed("2026-11", new Date("invalid")), /INVALID_DATE/);
+  });
+  await t.test("calculates basis-point commissions with integer rounding", () => {
+    assert.equal(calculateBasisPointCommission(1_000_001n, 600), 60_000n);
+    assert.equal(calculateBasisPointCommission(999n, 199), 19n);
+    assert.equal(calculateBasisPointCommission(500n, 0), 0n);
+    assert.equal(calculateBasisPointCommission(500n, 10_000), 500n);
+  });
+  await t.test("rejects invalid basis-point commission inputs", () => {
+    assert.throws(() => calculateBasisPointCommission(-1n, 600), /INVALID_HIERARCHY_COMMISSION_INPUT/);
+    assert.throws(() => calculateBasisPointCommission(100n, 10_001), /INVALID_HIERARCHY_COMMISSION_INPUT/);
+    assert.throws(() => calculateBasisPointCommission(100n, 6.5), /INVALID_HIERARCHY_COMMISSION_INPUT/);
   });
   await t.test("uses Istanbul calendar month boundaries", () => {
     const window = getIstanbulMonthWindow(new Date("2026-12-26T12:00:00.000Z"));
