@@ -105,7 +105,7 @@ export function summarizeAgencyPublisherDiamonds(
 }
 
 export function getIstanbulMonthWindowForPeriod(periodKey: string) {
-  if (!/^20\\d{2}-(0[1-9]|1[0-2])$/.test(periodKey)) throw new Error("INVALID_PERIOD_KEY");
+  if (!/^20\d{2}-(0[1-9]|1[0-2])$/.test(periodKey)) throw new Error("INVALID_PERIOD_KEY");
   const [year, month] = periodKey.split("-").map(Number);
   const anchor = new Date(Date.UTC(year, month - 1, 15, 12, 0, 0));
   return getIstanbulMonthWindow(anchor);
