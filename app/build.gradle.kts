@@ -14,7 +14,7 @@ val karsimaApiBaseUrl = providers.gradleProperty("KARSIMA_API_BASE_URL")
 
 android {
   namespace = "com.example"
-  compileSdk { version = release(36) { minorApiLevel = 1 } }
+  compileSdk = 36
 
   defaultConfig {
     applicationId = "com.aistudio.karsima.mxtqzp"
