@@ -357,3 +357,4 @@ For the complete step-by-step local backend and Android verification procedure, 
 - P3 reference tiers are 37 active publishers => 1% and 38 => 2%. The first-pass active definition is at least 10,000 eligible gift diamonds per publisher in the month. This is provisional and must be approved/versioned before financial settlement.
 - The endpoint returns estimated reward diamonds only. USD/TRY conversion, finalized periods, wallet credits, and payouts are deliberately disabled until finance policy and audit-ledger requirements are approved.
 - The Android screen reads the server snapshot; it must not calculate eligibility or award money locally.
+- Focused calculation tests: `npm run test:agency-incentives`. Combined agency tests: `npm run test:agency`. Both use the built-in Node test runner through `tsx --test`.
