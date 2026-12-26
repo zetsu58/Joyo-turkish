@@ -100,6 +100,13 @@ test("monthly agency incentives", async (t) => {
       { recipientId: "publisher-a", diamondReward: -1n }
     ]), /INVALID_AGENCY_PUBLISHER_TOTALS/);
   });
+  await t.test("evaluates P3 tiers by highest qualifying threshold, not declaration order", () => {
+    const policy = { ...DEFAULT_AGENCY_INCENTIVE_POLICY, p3Tiers: [
+      { minActivePublishers: 37, ratePercent: 1 },
+      { minActivePublishers: 38, ratePercent: 2 }
+    ] };
+    assert.equal(calculateAgencyIncentives({ eligibleDiamonds: 0n, activePublishers: 38, policy }).p3RatePercent, 2);
+  });
   await t.test("rejects decreasing rates and combined rates above one hundred", () => {
     const decreasing = {
       ...DEFAULT_AGENCY_INCENTIVE_POLICY,
