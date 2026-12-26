@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only 20-point preflight for building the JOYO Android debug APK."""
+"""Read-only 32-point preflight for building the JOYO Android debug APK."""
 from pathlib import Path
 import re
 import sys
