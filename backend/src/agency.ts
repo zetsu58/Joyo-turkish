@@ -1122,14 +1122,8 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
               periodKey: body.data.periodKey, sourceAgencyId: source.id, beneficiaryAgencyId: payout.beneficiary.id,
               commissionKind: payout.kind, eligibleDiamonds: eligible, rateBps: payout.rate, commissionDiamonds
             }});
-            await tx.walletAccount.upsert({ where: { userId: payout.beneficiary.ownerId }, create: { userId: payout.beneficiary.ownerId }, update: {} });
-            const updated = await tx.walletAccount.update({ where: { userId: payout.beneficiary.ownerId }, data: { diamondBalance: { increment: commissionDiamonds } } });
-            await tx.walletLedgerEntry.create({ data: {
-              userId: payout.beneficiary.ownerId, type: "AGENCY_NETWORK_COMMISSION", category: "BONUS", status: "COMPLETED",
-              amountCoins: 0n, amountDiamonds: commissionDiamonds, coinBalanceAfter: updated.coinBalance,
-              diamondBalanceAfter: updated.diamondBalance, description: payout.kind === "MANAGEMENT" ? "Yönetim ajansı komisyonu" : "Üst ajans komisyonu",
-              referenceCode: commission.id
-            }});
+            // Accrue the calculated commission only. Wallet credit is deliberately
+            // withheld until the finance policy and audited approval flow are finalized.
             return true;
           }, { isolationLevel: "Serializable" });
         } catch (error) {
@@ -1150,7 +1144,7 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
         }
       }
     }
-    return { periodKey: body.data.periodKey, processed: results.length, commissions: results, note: "Komisyonlar ilgili UTC ayındaki aktif yayıncıların RoomGift diamondReward toplamından idempotent olarak hesaplandı. Terfi, dönem komisyonları hesaplandıktan sonra uygulanır." };
+    return { periodKey: body.data.periodKey, processed: results.length, commissions: results, note: "Komisyonlar Istanbul takvim ayındaki uygun aktif yayıncı hediyelerinden idempotent olarak tahakkuk ettirildi; cüzdana aktarım yapılmadı. Terfi, dönem komisyonları hesaplandıktan sonra uygulanır." };
   });
 
 }
