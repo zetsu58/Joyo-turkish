@@ -76,9 +76,9 @@ internal fun AgencyIncentiveDashboard(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Aylık teşvik verisi henüz bağlı değil", style = MaterialTheme.typography.titleMedium)
+                    Text("Ajans teşvik verisi yüklenmedi", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "Bu alan P2 elmas teşviki, P3 aktif yayıncı teşviki ve tahmini ajans hakedişini sunucudan alacak. Sunucu verisi gelene kadar örnek kazanç gösterilmez.",
+                        "P2 elmas teşviki, P3 aktif yayıncı teşviki ve tahmini hakediş sunucudan alınır. Veriler yüklenmeden örnek kazanç gösterilmez.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
