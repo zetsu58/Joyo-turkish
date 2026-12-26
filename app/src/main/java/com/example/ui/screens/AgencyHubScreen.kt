@@ -86,6 +86,7 @@ private enum class AgencyTab(val label: String) {
     DASHBOARD("Yayıncı & Kazanç"),
     WEEKLY_BONUS("Haftalık Bonus"),
     FINANCIAL_REPORTS("Komisyon & Kasa"),
+    AGENCY_INCENTIVES("Ajans Teşvikleri"),
     PUBLISHER_QUOTA("Yayıncı Kotası")
 }
 
@@ -115,13 +116,28 @@ fun AgencyHubScreen(
     coinBankReport: CoinBankMovementsResponseDto? = null,
     reportLoading: Boolean = false,
     reportError: String? = null,
-    onRefreshFinancialReports: () -> Unit = {}
+    onRefreshFinancialReports: () -> Unit = {},
+    publisherQuota: com.example.data.remote.PublisherQuotaSnapshotDto? = null,
+    publisherQuotaHistory: com.example.data.remote.PublisherQuotaHistoryResponseDto? = null,
+    publisherQuotaLoading: Boolean = false,
+    publisherQuotaError: String? = null,
+    publisherQuotaClaimingPlanId: String? = null,
+    onRefreshPublisherQuota: () -> Unit = {},
+    onClaimPublisherQuota: (String) -> Unit = {},
+    agencyIncentiveSnapshot: com.example.data.remote.AgencyIncentiveSnapshotDto? = null,
+    agencyIncentiveLoading: Boolean = false,
+    agencyIncentiveError: String? = null,
+    onRefreshAgencyIncentives: () -> Unit = {}
 ) {
     BackHandler(onBack = onBack)
     var selectedTab by rememberSaveable { mutableStateOf(AgencyTab.DIRECTORY) }
     val context = LocalContext.current
     LaunchedEffect(selectedTab) {
-        if (selectedTab == AgencyTab.PUBLISHER_QUOTA) onRefreshPublisherQuota()
+        when (selectedTab) {
+            AgencyTab.PUBLISHER_QUOTA -> onRefreshPublisherQuota()
+            AgencyTab.AGENCY_INCENTIVES -> onRefreshAgencyIncentives()
+            else -> Unit
+        }
     }
 
     // Başvuru form durumları
@@ -747,6 +763,16 @@ fun AgencyHubScreen(
                                     Text(movement.createdAt, style = MaterialTheme.typography.bodySmall)
                                 }
                             }
+                        }
+                    }
+                    AgencyTab.AGENCY_INCENTIVES -> {
+                        item {
+                            AgencyIncentiveDashboard(
+                                snapshot = agencyIncentiveSnapshot,
+                                isLoading = agencyIncentiveLoading,
+                                error = agencyIncentiveError,
+                                onRefresh = onRefreshAgencyIncentives
+                            )
                         }
                     }
                     AgencyTab.PUBLISHER_QUOTA -> {
