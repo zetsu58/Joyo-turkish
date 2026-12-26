@@ -111,6 +111,11 @@ export function getIstanbulMonthWindowForPeriod(periodKey: string) {
   return getIstanbulMonthWindow(anchor);
 }
 
+export function isIstanbulPeriodClosed(periodKey: string, now: Date): boolean {
+  if (!Number.isFinite(now.getTime())) throw new Error("INVALID_DATE");
+  return getIstanbulMonthWindowForPeriod(periodKey).endsAt.getTime() <= now.getTime();
+}
+
 export function getIstanbulMonthWindow(now: Date) {
   if (!Number.isFinite(now.getTime())) throw new Error("INVALID_DATE");
   const parts = new Intl.DateTimeFormat("en-CA", {
