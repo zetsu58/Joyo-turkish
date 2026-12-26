@@ -19,7 +19,7 @@ chmod +x ./gradlew
 bash app/scripts/build-debug-apk.sh
 ```
 
-The script runs a 20-point Android build-readiness preflight, validates launcher resources, app entry points, and voice-room UI wiring, creates a local debug keystore only after those checks pass, invokes Gradle, validates the APK ZIP structure/CRC, attempts APK signature verification with `apksigner` when it is on `PATH`, and prints the artifact size and SHA-256 digest.
+The script runs a 32-point Android build-readiness preflight, validates launcher resources, app entry points, and voice-room UI wiring, creates a local debug keystore only after those checks pass, invokes Gradle, validates the APK ZIP structure/CRC, attempts APK signature verification with `apksigner` when it is on `PATH`, and prints the artifact size and SHA-256 digest.
 
 Expected artifact:
 
