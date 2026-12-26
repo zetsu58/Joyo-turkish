@@ -115,6 +115,11 @@ test("monthly agency incentives", async (t) => {
     ] };
     assert.equal(calculateAgencyIncentives({ eligibleDiamonds: 0n, activePublishers: 38, policy }).p3RatePercent, 2);
   });
+  await t.test("rejects a P2 tier below the configured base rate", () => {
+    const policy = { ...DEFAULT_AGENCY_INCENTIVE_POLICY, p2BaseRatePercent: 3,
+      p2Tiers: [{ minDiamonds: 100n, ratePercent: 2 }] };
+    assert.throws(() => validateAgencyIncentivePolicy(policy), /INVALID_AGENCY_INCENTIVE_POLICY/);
+  });
   await t.test("rejects decreasing rates and combined rates above one hundred", () => {
     const decreasing = {
       ...DEFAULT_AGENCY_INCENTIVE_POLICY,
