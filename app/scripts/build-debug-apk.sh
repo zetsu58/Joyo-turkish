@@ -21,7 +21,7 @@ SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
 [[ -d "$SDK_ROOT" ]] || fail "Android SDK directory does not exist: $SDK_ROOT"
 
 
-printf '\n[1/6] Checking APK build readiness (20 checks)...\n'
+printf '\n[1/6] Checking APK build readiness (32 checks)...\n'
 python3 app/scripts/check-android-build-readiness.py
 
 printf '\n[2/6] Checking launcher resources...\n'
