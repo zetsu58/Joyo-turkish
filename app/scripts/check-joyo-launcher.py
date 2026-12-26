@@ -51,7 +51,7 @@ for name, content in [
     check(f"XML parse: {name}", valid, "XML is well-formed")
 
 refs = re.findall(r'@(?:drawable|mipmap|string)/([A-Za-z0-9_]+)', manifest + adaptive + round_adaptive + foreground)
-resource_dirs = [APP / "res" / name for name in ("drawable", "mipmap", "values", "xml")]
+resource_dirs = [APP / "res"]
 available = set()
 for directory in resource_dirs:
     if directory.exists():
