@@ -1146,7 +1146,7 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
         }
       }
     }
-    return { periodKey: body.data.periodKey, processed: results.length, commissions: results, note: "Komisyonlar Istanbul takvim ayındaki uygun aktif yayıncı hediyelerinden idempotent olarak tahakkuk ettirildi; cüzdana aktarım yapılmadı. Terfi, dönem komisyonları hesaplandıktan sonra uygulanır." };
+    return { periodKey: body.data.periodKey, periodStart: startsAt.toISOString(), periodEnd: endsAt.toISOString(), processed: results.length, totalAccruedDiamonds: results.reduce((sum, item) => sum + BigInt(item.diamonds), 0n).toString(), commissions: results, note: "Komisyonlar Istanbul takvim ayındaki uygun aktif yayıncı hediyelerinden idempotent olarak tahakkuk ettirildi; cüzdana aktarım yapılmadı. Terfi, dönem komisyonları hesaplandıktan sonra uygulanır." };
   });
 
 }
