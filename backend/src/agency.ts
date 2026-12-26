@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { FastifyInstance } from "fastify";
 import { config } from "./config.js";
 import { prisma } from "./db.js";
-import { ACTIVE_PUBLISHER_MIN_MONTHLY_DIAMONDS, AGENCY_INCENTIVE_POLICY_VERSION, calculateAgencyIncentives, getIstanbulMonthWindow } from "./agency-incentives.js";
+import { ACTIVE_PUBLISHER_MIN_MONTHLY_DIAMONDS, AGENCY_INCENTIVE_POLICY_VERSION, calculateAgencyIncentives, getIstanbulMonthWindow, summarizeAgencyPublisherDiamonds } from "./agency-incentives.js";
 
 const accessKey = new TextEncoder().encode(config.JWT_ACCESS_SECRET);
 
@@ -170,11 +170,13 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
       where: { recipientId: { in: publisherIds }, createdAt: { gte: startsAt, lt: endsAt } },
       _sum: { diamondReward: true }
     }) : [];
-    const eligibleDiamonds = grouped.reduce((sum, item) => sum + (item._sum.diamondReward ?? 0n), 0n);
-    // Provisional P3 activity rule: at least 10,000 settled gift diamonds in this month.
-    // Make this a versioned admin policy before enabling financial settlement.
-    const activePublisherCount = grouped.filter(item => (item._sum.diamondReward ?? 0n) >= ACTIVE_PUBLISHER_MIN_MONTHLY_DIAMONDS).length;
-    const result = calculateAgencyIncentives({ eligibleDiamonds, activePublishers: activePublisherCount });
+    // RoomGift rows are created only after the gift transaction succeeds; aggregate each
+    // distinct publisher once and keep all financial arithmetic in the pure policy module.
+    const result = summarizeAgencyPublisherDiamonds(grouped.map(item => ({
+      recipientId: item.recipientId,
+      diamondReward: item._sum.diamondReward ?? 0n
+    })));
+    const { eligibleDiamonds, activePublishers: activePublisherCount } = result;
     const nextP2 = result.p2NextTargetDiamonds;
     const nextP3 = result.p3NextTarget;
     return {
