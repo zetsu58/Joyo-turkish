@@ -1108,6 +1108,8 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
       ];
       for (const payout of payouts) {
         if (!payout.beneficiary || payout.beneficiary.status !== "ACTIVE" || payout.beneficiary.id === source.id) continue;
+        const expectedRole = payout.kind === "UPPER" ? "UPPER" : "MANAGEMENT";
+        if (payout.beneficiary.hierarchyRole !== expectedRole) throw new Error("INVALID_HIERARCHY_BENEFICIARY_ROLE");
         if (!Number.isSafeInteger(payout.rate) || payout.rate < 0 || payout.rate > 10_000) {
           throw new Error("INVALID_HIERARCHY_COMMISSION_RATE");
         }
