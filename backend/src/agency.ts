@@ -162,8 +162,8 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
     const { startsAt, endsAt } = getIstanbulMonthWindow(now);
     // Count gifts only from the publisher's agency-join timestamp onward. A publisher
     // must not carry gifts earned before joining this agency into its monthly quota.
-    const grouped = await prisma.$queryRaw<Array<{ recipientId: string; diamondReward: bigint }>>`
-      SELECT rg."recipientId" AS "recipientId", SUM(rg."diamondReward") AS "diamondReward"
+    const grouped = await prisma.$queryRaw<Array<{ recipientId: string; diamondReward: string }>>`
+      SELECT rg."recipientId" AS "recipientId", SUM(rg."diamondReward")::text AS "diamondReward"
       FROM "RoomGift" rg
       INNER JOIN "AgencyMember" am
         ON am."userId" = rg."recipientId"
@@ -178,7 +178,7 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
     // distinct publisher once and keep all financial arithmetic in the pure policy module.
     const result = summarizeAgencyPublisherDiamonds(grouped.map(item => ({
       recipientId: item.recipientId,
-      diamondReward: item.diamondReward
+      diamondReward: BigInt(item.diamondReward)
     })));
     const { eligibleDiamonds, activePublishers: activePublisherCount } = result;
     const nextP2 = result.p2NextTargetDiamonds;
