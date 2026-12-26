@@ -20,19 +20,13 @@ workflows:
           set -euo pipefail
           test -n "${ANDROID_SDK_ROOT:-}" || { echo "ANDROID_SDK_ROOT is not set"; exit 1; }
           echo "sdk.dir=$ANDROID_SDK_ROOT" > "$CM_BUILD_DIR/local.properties"
-          SDKMANAGER="$(command -v sdkmanager || true)"
-          if [[ -z "$SDKMANAGER" ]]; then
-            SDKMANAGER="$(find "$ANDROID_SDK_ROOT/cmdline-tools" -type f -name sdkmanager 2>/dev/null | sort -V | tail -n 1)"
+          ANDROID_CLI="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/android"
+          test -x "$ANDROID_CLI" || { echo "Android CLI not found at $ANDROID_CLI"; exit 1; }
+          "$ANDROID_CLI" sdk install platforms/android-36 build-tools/36.0.0
+          SDKMANAGER="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+          if [[ -x "$SDKMANAGER" ]]; then
+            yes | "$SDKMANAGER" --sdk_root="$ANDROID_SDK_ROOT" --licenses >/dev/null 2>&1 || true
           fi
-          test -n "$SDKMANAGER" || { echo "Android sdkmanager not found"; exit 1; }
-          AVAILABLE_PACKAGES="$("$SDKMANAGER" --list)"
-          if grep -q 'platforms;android-36-ext1' <<< "$AVAILABLE_PACKAGES"; then
-            ANDROID_PLATFORM="platforms;android-36-ext1"
-          else
-            ANDROID_PLATFORM="platforms;android-36"
-          fi
-          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
-          "$SDKMANAGER" "$ANDROID_PLATFORM" "build-tools;36.0.0"
       - name: Build and verify JOYO debug APK
         script: |
           set -euo pipefail
