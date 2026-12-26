@@ -22,6 +22,11 @@ test("monthly agency incentives", async (t) => {
     assert.equal(result.totalRatePercent, 6);
     assert.equal(result.estimatedRewardDiamonds, 604_200n);
   });
+  await t.test("applies the configured provisional P2 base rate at its minimum", () => {
+    const result = calculateAgencyIncentives({ eligibleDiamonds: 0n, activePublishers: 0 });
+    assert.equal(result.p2RatePercent, DEFAULT_AGENCY_INCENTIVE_POLICY.p2BaseRatePercent);
+    assert.equal(result.estimatedRewardDiamonds, 0n);
+  });
   await t.test("applies P2 tier thresholds inclusively", () => {
     assert.equal(calculateAgencyIncentives({ eligibleDiamonds: 9_850_000n, activePublishers: 0 }).p2RatePercent, 3);
     assert.equal(calculateAgencyIncentives({ eligibleDiamonds: 10_070_000n, activePublishers: 0 }).p2RatePercent, 4);
