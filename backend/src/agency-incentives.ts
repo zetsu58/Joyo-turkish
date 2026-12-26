@@ -25,12 +25,12 @@ export const DEFAULT_AGENCY_INCENTIVE_POLICY: AgencyIncentivePolicy = {
 
 export function validateAgencyIncentivePolicy(policy: AgencyIncentivePolicy): void {
   const validRate = (rate: number) => Number.isInteger(rate) && rate >= 0 && rate <= 100;
-  if (!validRate(policy.p2BaseRatePercent) || policy.p2BaseMinDiamonds < 0n) {
+  if (!policy || !validRate(policy.p2BaseRatePercent) || typeof policy.p2BaseMinDiamonds !== "bigint" || policy.p2BaseMinDiamonds < 0n || !Array.isArray(policy.p2Tiers) || !Array.isArray(policy.p3Tiers)) {
     throw new Error("INVALID_AGENCY_INCENTIVE_POLICY");
   }
   const p2Thresholds = new Set<string>();
   for (const tier of policy.p2Tiers) {
-    if (tier.minDiamonds < 0n || !validRate(tier.ratePercent) || p2Thresholds.has(tier.minDiamonds.toString())) {
+    if (typeof tier.minDiamonds !== "bigint" || tier.minDiamonds < 0n || !validRate(tier.ratePercent) || p2Thresholds.has(tier.minDiamonds.toString())) {
       throw new Error("INVALID_AGENCY_INCENTIVE_POLICY");
     }
     p2Thresholds.add(tier.minDiamonds.toString());
