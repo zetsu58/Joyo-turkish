@@ -74,6 +74,13 @@ test("monthly agency incentives", async (t) => {
     const invalidRate = { ...DEFAULT_AGENCY_INCENTIVE_POLICY, p3Tiers: [{ minActivePublishers: 2, ratePercent: 101 }] };
     assert.throws(() => validateAgencyIncentivePolicy(invalidRate), /INVALID_AGENCY_INCENTIVE_POLICY/);
   });
+  await t.test("returns a zero-diamond summary for an empty publisher set", () => {
+    const result = summarizeAgencyPublisherDiamonds([]);
+    assert.equal(result.eligibleDiamonds, 0n);
+    assert.equal(result.activePublishers, 0);
+    assert.equal(result.estimatedRewardDiamonds, 0n);
+    assert.equal(result.p3RatePercent, 0);
+  });
   await t.test("sums unique publisher totals and counts active publishers once", () => {
     const result = summarizeAgencyPublisherDiamonds([
       { recipientId: "publisher-a", diamondReward: 10_000n },
