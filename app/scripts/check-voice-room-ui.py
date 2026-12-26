@@ -48,5 +48,5 @@ for item in checks_spec:
 failed = [item for item in checks if not item[1]]
 for name, ok, detail in checks:
     print(f'{"PASS" if ok else "FAIL"} {name}: {detail}')
-print(f"\\n{len(checks) - len(failed)}/{len(checks)} checks passed")
+print(f"\n{len(checks) - len(failed)}/{len(checks)} checks passed")
 sys.exit(1 if failed else 0)
