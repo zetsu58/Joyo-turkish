@@ -99,6 +99,12 @@ test("monthly agency incentives", async (t) => {
       { recipientId: "publisher-a", diamondReward: 10 as never }
     ]), /INVALID_AGENCY_PUBLISHER_TOTALS/);
   });
+  await t.test("applies the active-publisher diamond threshold inclusively", () => {
+    const below = summarizeAgencyPublisherDiamonds([{ recipientId: "publisher-below", diamondReward: 9_999n }]);
+    const at = summarizeAgencyPublisherDiamonds([{ recipientId: "publisher-at", diamondReward: 10_000n }]);
+    assert.equal(below.activePublishers, 0);
+    assert.equal(at.activePublishers, 1);
+  });
   await t.test("rejects duplicate publisher rows and negative totals", () => {
     assert.throws(() => summarizeAgencyPublisherDiamonds([
       { recipientId: "publisher-a", diamondReward: 1n },
