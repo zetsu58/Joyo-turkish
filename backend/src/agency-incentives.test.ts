@@ -45,6 +45,10 @@ test("monthly agency incentives", async (t) => {
     assert.equal(result.p2NextTargetDiamonds?.ratePercent, 4);
     assert.equal(result.p3NextTarget?.minActivePublishers, 38);
   });
+  await t.test("rejects non-finite publisher counts", () => {
+    assert.throws(() => calculateAgencyIncentives({ eligibleDiamonds: 0n, activePublishers: Number.POSITIVE_INFINITY }), /INVALID_AGENCY_INCENTIVE_INPUT/);
+    assert.throws(() => calculateAgencyIncentives({ eligibleDiamonds: 0n, activePublishers: Number.NaN }), /INVALID_AGENCY_INCENTIVE_INPUT/);
+  });
   await t.test("uses bigint arithmetic and rounds fractional diamonds down", () => {
     assert.equal(calculateAgencyIncentives({ eligibleDiamonds: 101n, activePublishers: 37 }).estimatedRewardDiamonds, 3n);
   });
