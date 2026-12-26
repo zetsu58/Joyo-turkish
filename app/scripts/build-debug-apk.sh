@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Build and verify a local JOYO debug APK. Does not sign or publish a release.
+set -Eeuo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+cd "$ROOT"
+
+fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
+command -v java >/dev/null 2>&1 || fail "Java is missing. Install JDK 17."
+command -v python3 >/dev/null 2>&1 || fail "Python 3 is missing."
+command -v sha256sum >/dev/null 2>&1 || fail "sha256sum is missing."
+[[ -x ./gradlew ]] || fail "Gradle wrapper is missing or not executable; run: chmod +x ./gradlew"
+
+JAVA_VERSION="$(java -version 2>&1 | head -n 1)"
+printf 'Java runtime: %s\n' "$JAVA_VERSION"
+java -version 2>&1 | grep -Eq 'version "17([.+-]|")' || fail "JDK 17 is required by this project build configuration."
+
+SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+[[ -n "$SDK_ROOT" ]] || fail "Android SDK not configured. Set ANDROID_SDK_ROOT or ANDROID_HOME."
+[[ -d "$SDK_ROOT" ]] || fail "Android SDK directory does not exist: $SDK_ROOT"
+
+printf '\n[1/3] Checking launcher resources...\n'
+python3 app/scripts/check-joyo-launcher.py
+
+printf '\n[2/3] Building debug APK...\n'
+./gradlew --no-daemon :app:assembleDebug
+
+APK="app/build/outputs/apk/debug/app-debug.apk"
+[[ -s "$APK" ]] || fail "Gradle finished without producing $APK"
+
+printf '\n[3/3] Verifying artifact...\n'
+printf 'APK: %s\n' "$APK"
+printf 'Size: %s bytes\n' "$(wc -c < "$APK" | tr -d ' ')"
+printf 'SHA-256: %s\n' "$(sha256sum "$APK" | awk '{print $1}')"
+printf '\nSUCCESS: Debug APK exists and has a SHA-256 checksum. Device installation/UI testing is still a separate step.\n'
