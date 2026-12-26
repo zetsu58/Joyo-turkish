@@ -1,0 +1,38 @@
+workflows:
+  joyo-android-debug:
+    name: JOYO Android Debug APK
+    max_build_duration: 120
+    instance_type: mac_mini_m2
+    scripts:
+      - name: Prepare JDK 17
+        script: |
+          set -euo pipefail
+          if ! brew list --versions openjdk@17 >/dev/null 2>&1; then
+            brew install openjdk@17
+          fi
+          JAVA17_PREFIX="$(brew --prefix openjdk@17)"
+          export JAVA_HOME="$JAVA17_PREFIX/libexec/openjdk.jdk/Contents/Home"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          java -version
+          java -version 2>&1 | grep -Eq 'version "17([.+-]|")'
+      - name: Prepare Android SDK and local properties
+        script: |
+          set -euo pipefail
+          test -n "${ANDROID_SDK_ROOT:-}" || { echo "ANDROID_SDK_ROOT is not set"; exit 1; }
+          echo "sdk.dir=$ANDROID_SDK_ROOT" > "$CM_BUILD_DIR/local.properties"
+          SDKMANAGER="$(command -v sdkmanager || true)"
+          if [[ -z "$SDKMANAGER" ]]; then
+            SDKMANAGER="$(find "$ANDROID_SDK_ROOT/cmdline-tools" -type f -name sdkmanager 2>/dev/null | sort -V | tail -n 1)"
+          fi
+          test -n "$SDKMANAGER" || { echo "Android sdkmanager not found"; exit 1; }
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0"
+      - name: Build and verify JOYO debug APK
+        script: |
+          set -euo pipefail
+          JAVA17_PREFIX="$(brew --prefix openjdk@17)"
+          export JAVA_HOME="$JAVA17_PREFIX/libexec/openjdk.jdk/Contents/Home"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          bash app/scripts/build-debug-apk.sh
+    artifacts:
+      - app/build/outputs/apk/debug/app-debug.apk
+      - app/build/outputs/**/*.txt
