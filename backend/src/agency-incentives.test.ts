@@ -232,6 +232,10 @@ test("monthly agency incentives", async (t) => {
     assert.throws(() => calculateBasisPointCommission(-1n, 600), /INVALID_HIERARCHY_COMMISSION_INPUT/);
     assert.throws(() => calculateBasisPointCommission(100n, 10_001), /INVALID_HIERARCHY_COMMISSION_INPUT/);
     assert.throws(() => calculateBasisPointCommission(100n, 6.5), /INVALID_HIERARCHY_COMMISSION_INPUT/);
+    assert.throws(() => calculateBasisPointCommission(100n, Number.NaN), /INVALID_HIERARCHY_COMMISSION_INPUT/);
+    assert.throws(() => calculateBasisPointCommission(100n, Number.POSITIVE_INFINITY), /INVALID_HIERARCHY_COMMISSION_INPUT/);
+    assert.throws(() => calculateBasisPointCommission(100n, Number.MAX_SAFE_INTEGER + 1), /INVALID_HIERARCHY_COMMISSION_INPUT/);
+    assert.throws(() => calculateBasisPointCommission(null as unknown as bigint, 600), /INVALID_HIERARCHY_COMMISSION_INPUT/);
   });
   await t.test("uses Istanbul calendar month boundaries", () => {
     const window = getIstanbulMonthWindow(new Date("2026-12-26T12:00:00.000Z"));
