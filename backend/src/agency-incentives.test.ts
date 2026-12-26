@@ -27,6 +27,19 @@ describe("monthly agency incentives", () => {
     expect(calculateAgencyIncentives({ eligibleDiamonds: 0n, activePublishers: 38 }).p3RatePercent).toBe(2);
   });
 
+  it("returns the next P2 and P3 targets without skipping tiers", () => {
+    const result = calculateAgencyIncentives({ eligibleDiamonds: 9_850_000n, activePublishers: 37 });
+    expect(result.p2NextTargetDiamonds?.minDiamonds).toBe(10_070_000n);
+    expect(result.p2NextTargetDiamonds?.ratePercent).toBe(4);
+    expect(result.p3NextTarget).toBeNull();
+  });
+
+  it("does not overflow bigint payout calculation for large diamond volumes", () => {
+    const total = 9_000_000_000_000_000_000n;
+    const result = calculateAgencyIncentives({ eligibleDiamonds: total, activePublishers: 38 });
+    expect(result.estimatedRewardDiamonds).toBe(total * 6n / 100n);
+  });
+
   it("uses bigint arithmetic and rounds fractional diamonds down", () => {
     expect(calculateAgencyIncentives({ eligibleDiamonds: 101n, activePublishers: 37 }).estimatedRewardDiamonds).toBe(3n);
   });
