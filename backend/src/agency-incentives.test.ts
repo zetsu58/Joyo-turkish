@@ -7,6 +7,7 @@ import {
   DEFAULT_AGENCY_INCENTIVE_POLICY,
   getIstanbulMonthWindow,
   getIstanbulMonthWindowForPeriod,
+  isIstanbulPeriodClosed,
   summarizeAgencyPublisherDiamonds,
   validateAgencyIncentivePolicy
 } from "./agency-incentives.js";
@@ -201,6 +202,14 @@ test("monthly agency incentives", async (t) => {
     for (const key of ["2026-00", "2026-13", "2026-1", "1999-12", "2026-12-extra"]) {
       assert.throws(() => getIstanbulMonthWindowForPeriod(key), /INVALID_PERIOD_KEY/);
     }
+  });
+  await t.test("marks Istanbul period closed only after its local month end", () => {
+    assert.equal(isIstanbulPeriodClosed("2026-11", new Date("2026-12-01T00:00:00.000Z")), true);
+    assert.equal(isIstanbulPeriodClosed("2026-12", new Date("2026-12-31T20:59:59.999Z")), false);
+    assert.equal(isIstanbulPeriodClosed("2026-12", new Date("2026-12-31T21:00:00.000Z")), true);
+  });
+  await t.test("rejects invalid date while checking period closure", () => {
+    assert.throws(() => isIstanbulPeriodClosed("2026-11", new Date("invalid")), /INVALID_DATE/);
   });
   await t.test("uses Istanbul calendar month boundaries", () => {
     const window = getIstanbulMonthWindow(new Date("2026-12-26T12:00:00.000Z"));
