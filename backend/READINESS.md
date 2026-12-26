@@ -777,6 +777,8 @@ Discovery UI follow-up: the profile card now exposes a confirmation step for blo
 - P3 active publisher currently means at least 10,000 monthly eligible gift diamonds. This is a provisional placeholder, not a confirmed business rule.
 - Preview includes direct active publisher members only; gift earnings before each publisher joined the agency are excluded; child-agency roll-up is not enabled.
 - Hierarchy commission settlement now resolves `YYYY-MM` periods with the same Istanbul calendar helper as the monthly preview, and rejects any period whose Istanbul month-end has not passed.
+- Hierarchy commissions are accrued as `ACCRUED` records only. They do not directly increase wallet balances or create completed wallet-ledger entries; a separately approved and audited payout flow is required.
+- Migration `202612260001_hierarchy_commission_checks` adds database-side nonnegative amount, basis-point range, and Istanbul period-key format checks as `NOT VALID` constraints. It is committed but has not been applied to any database.
 - Settlement gift aggregation excludes inactive accounts and gifts before the publisher's agency join date. Concurrent retries on the unique commission key are treated as idempotent; the losing serializable transaction rolls back wallet and ledger changes. Inactive user accounts are excluded from the SQL aggregation.
 - PostgreSQL SUM(bigint) is returned as decimal text and parsed to JavaScript BigInt, avoiding Prisma Decimal/BigInt runtime mixing.
 - No incentive ledger, month-close snapshot, FX conversion, wallet credit, or payout is implemented. Do not use this preview to make payments.
