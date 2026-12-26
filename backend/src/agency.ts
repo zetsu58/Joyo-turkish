@@ -1108,7 +1108,10 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
       ];
       for (const payout of payouts) {
         if (!payout.beneficiary || payout.beneficiary.status !== "ACTIVE") continue;
-        const commissionDiamonds = eligible * BigInt(payout.rate) / 10000n;
+        if (!Number.isSafeInteger(payout.rate) || payout.rate < 0 || payout.rate > 10_000) {
+          throw new Error("INVALID_HIERARCHY_COMMISSION_RATE");
+        }
+        const commissionDiamonds = eligible * BigInt(payout.rate) / 10_000n;
         if (commissionDiamonds <= 0n) continue;
         const created = await prisma.$transaction(async tx => {
           const existing = await tx.agencyNetworkCommission.findUnique({ where: { periodKey_sourceAgencyId_beneficiaryAgencyId_commissionKind: { periodKey: body.data.periodKey, sourceAgencyId: source.id, beneficiaryAgencyId: payout.beneficiary.id, commissionKind: payout.kind } } });
