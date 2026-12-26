@@ -955,6 +955,10 @@ interface KarsimaApiService {
     @GET("api/v1/publisher/quota/history")
     suspend fun fetchPublisherQuotaHistory(@Query("page") page: Int = 1, @Query("pageSize") pageSize: Int = 20): Response<PublisherQuotaHistoryResponseDto>
 
+    // --- Monthly agency P2/P3 incentives ---
+    @GET("api/v1/agency/{agencyId}/incentives/monthly")
+    suspend fun fetchAgencyMonthlyIncentives(@Path("agencyId") agencyId: String): Response<AgencyIncentiveSnapshotDto>
+
     // --- Ajans Seviye Politikası & Haftalık Bonus ---
     @GET("api/v1/agencies/tier-policy")
     suspend fun fetchAgencyTierPolicy(): Response<List<AgencyTierPolicyDto>>
