@@ -61,6 +61,29 @@ The repository's GitHub Actions workflow is intentionally not part of this check
 - [ ] Android 13, 14, and current target-SDK behavior is checked on physical devices.
 - [ ] Two-device LiveKit audio and host/moderator seat permission synchronization pass before release.
 
+## Voice-room screen and interaction checks
+
+- [ ] Room header truncates long titles without hiding leave, audio-route, participant, info, PK, plugin, and minimize actions.
+- [ ] System Back minimizes the active room; explicit leave disconnects the session.
+- [ ] Speaker, earpiece, and Bluetooth route labels/icons match the active audio route.
+- [ ] Connected, listening, and microphone-publishing states are visually distinct.
+- [ ] Seat grid remains readable with 8, 12, 16, 24, and 48 seats on narrow and large screens.
+- [ ] Empty final seat rows keep equal-width tiles and do not overflow horizontally.
+- [ ] Host and moderator seat-management controls are hidden from ordinary listeners.
+- [ ] Host seat cannot be locked or demoted through the seat tile.
+- [ ] Hidden participants show the generic identity label and do not expose avatar or verification marker.
+- [ ] Listener microphone request is available only when the current user has no seat.
+- [ ] Speaker self-mute control reflects both seat mute and room-wide mute state.
+- [ ] Whitespace-only chat cannot be sent; surrounding whitespace is trimmed.
+- [ ] Chat input enforces the 280-character client limit and remains usable with the keyboard open.
+- [ ] Gift sheet balance matches the latest wallet snapshot; insufficient-balance errors are clear.
+- [ ] Participant sheet refreshes moderation history for host/moderator access.
+- [ ] Kick, ban, moderator grant/revoke, and speaker-request decisions require the expected confirmation/authorization.
+- [ ] PK controls reject unauthorized actions server-side even if a client exposes the dialog.
+- [ ] Room plugin switches reflect persisted server state after reopening the sheet.
+- [ ] Room minimization preserves audio; explicit leave stops foreground audio service and LiveKit.
+- [ ] Test 8/12/16/24/48-seat layouts at 360 dp width and font scale 1.0/1.3/1.5.
+
 ## Layout and accessibility matrix
 
 Test at minimum:
