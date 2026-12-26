@@ -1107,7 +1107,7 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
         ...(management ? [{ beneficiary: management, kind: "MANAGEMENT", rate: management.managementCommissionBps }] : [])
       ];
       for (const payout of payouts) {
-        if (!payout.beneficiary || payout.beneficiary.status !== "ACTIVE") continue;
+        if (!payout.beneficiary || payout.beneficiary.status !== "ACTIVE" || payout.beneficiary.id === source.id) continue;
         if (!Number.isSafeInteger(payout.rate) || payout.rate < 0 || payout.rate > 10_000) {
           throw new Error("INVALID_HIERARCHY_COMMISSION_RATE");
         }
