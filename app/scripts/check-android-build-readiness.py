@@ -27,7 +27,7 @@ manifest = read("app/src/main/AndroidManifest.xml")
 gitignore = read(".gitignore")
 
 check("01 app module included", 'include(":app")' in settings, "Settings include the Android app module")
-check("02 Android application plugin", "com.android.application" in root_gradle and "android-application" in versions, "Android application plugin is declared")
+check("02 Android application plugin", "libs.plugins.android.application" in root_gradle and 'id = "com.android.application"' in versions, "Android application plugin is declared")
 check("03 Gradle wrapper distribution", "gradle-9.3.1-bin.zip" in wrapper, "Pinned Gradle wrapper distribution is declared")
 check("04 Gradle wrapper JAR", (ROOT / "gradle/wrapper/gradle-wrapper.jar").is_file(), "Gradle wrapper bootstrap JAR exists")
 check("05 Android module build file", (APP / "build.gradle.kts").is_file(), "app/build.gradle.kts exists")
