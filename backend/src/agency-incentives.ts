@@ -23,18 +23,41 @@ export const DEFAULT_AGENCY_INCENTIVE_POLICY: AgencyIncentivePolicy = {
   ]
 };
 
+export function validateAgencyIncentivePolicy(policy: AgencyIncentivePolicy): void {
+  const validRate = (rate: number) => Number.isInteger(rate) && rate >= 0 && rate <= 100;
+  if (!validRate(policy.p2BaseRatePercent) || policy.p2BaseMinDiamonds < 0n) {
+    throw new Error("INVALID_AGENCY_INCENTIVE_POLICY");
+  }
+  const p2Thresholds = new Set<string>();
+  for (const tier of policy.p2Tiers) {
+    if (tier.minDiamonds < 0n || !validRate(tier.ratePercent) || p2Thresholds.has(tier.minDiamonds.toString())) {
+      throw new Error("INVALID_AGENCY_INCENTIVE_POLICY");
+    }
+    p2Thresholds.add(tier.minDiamonds.toString());
+  }
+  const p3Thresholds = new Set<number>();
+  for (const tier of policy.p3Tiers) {
+    if (!Number.isSafeInteger(tier.minActivePublishers) || tier.minActivePublishers < 1 ||
+        !validRate(tier.ratePercent) || p3Thresholds.has(tier.minActivePublishers)) {
+      throw new Error("INVALID_AGENCY_INCENTIVE_POLICY");
+    }
+    p3Thresholds.add(tier.minActivePublishers);
+  }
+}
+
 export function calculateAgencyIncentives(input: {
   eligibleDiamonds: bigint;
   activePublishers: number;
   policy?: AgencyIncentivePolicy;
 }) {
   const policy = input.policy ?? DEFAULT_AGENCY_INCENTIVE_POLICY;
+  validateAgencyIncentivePolicy(policy);
   if (input.eligibleDiamonds < 0n || !Number.isSafeInteger(input.activePublishers) || input.activePublishers < 0) {
     throw new Error("INVALID_AGENCY_INCENTIVE_INPUT");
   }
   const p2 = input.eligibleDiamonds < policy.p2BaseMinDiamonds
     ? 0
-    : policy.p2Tiers.find(tier => input.eligibleDiamonds >= tier.minDiamonds)?.ratePercent ?? policy.p2BaseRatePercent;
+    : [...policy.p2Tiers].sort((a, b) => a.minDiamonds > b.minDiamonds ? -1 : a.minDiamonds < b.minDiamonds ? 1 : 0).find(tier => input.eligibleDiamonds >= tier.minDiamonds)?.ratePercent ?? policy.p2BaseRatePercent;
   const p3 = policy.p3Tiers.find(tier => input.activePublishers >= tier.minActivePublishers)?.ratePercent ?? 0;
   const totalRatePercent = p2 + p3;
   const estimatedRewardDiamonds = input.eligibleDiamonds * BigInt(totalRatePercent) / 100n;
@@ -43,7 +66,7 @@ export function calculateAgencyIncentives(input: {
     p3RatePercent: p3,
     totalRatePercent,
     estimatedRewardDiamonds,
-    p2NextTargetDiamonds: [...policy.p2Tiers].sort((a, b) => a.minDiamonds < b.minDiamonds ? -1 : 1)
+    p2NextTargetDiamonds: [...policy.p2Tiers].sort((a, b) => a.minDiamonds < b.minDiamonds ? -1 : a.minDiamonds > b.minDiamonds ? 1 : 0)
       .find(tier => input.eligibleDiamonds < tier.minDiamonds) ?? null,
     p3NextTarget: [...policy.p3Tiers].sort((a, b) => a.minActivePublishers - b.minActivePublishers)
       .find(tier => input.activePublishers < tier.minActivePublishers) ?? null
