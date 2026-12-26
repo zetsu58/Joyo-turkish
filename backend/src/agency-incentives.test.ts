@@ -31,7 +31,7 @@ describe("monthly agency incentives", () => {
     const result = calculateAgencyIncentives({ eligibleDiamonds: 9_850_000n, activePublishers: 37 });
     expect(result.p2NextTargetDiamonds?.minDiamonds).toBe(10_070_000n);
     expect(result.p2NextTargetDiamonds?.ratePercent).toBe(4);
-    expect(result.p3NextTarget).toBeNull();
+    expect(result.p3NextTarget?.minActivePublishers).toBe(38);
   });
 
   it("does not overflow bigint payout calculation for large diamond volumes", () => {
