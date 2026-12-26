@@ -2118,6 +2118,21 @@ class VoiceAgencyRepository(
     }
 
 
+    suspend fun fetchAgencyMonthlyIncentives(agencyId: String): Result<com.example.data.remote.AgencyIncentiveSnapshotDto> = runCatching {
+        require(agencyId.isNotBlank()) { "Ajans seçilmedi." }
+        val service = apiService ?: throw BackendUnavailableException("Ajans teşvik bilgisi için sunucu bağlantısı gerekli.")
+        val response = service.fetchAgencyMonthlyIncentives(agencyId)
+        if (!response.isSuccessful || response.body() == null) {
+            val message = when (response.code()) {
+                403 -> "Ajans teşvik bilgisine erişim yetkin yok."
+                404 -> "Ajans bulunamadı."
+                else -> "Ajans teşvik bilgisi alınamadı (HTTP ${response.code()})."
+            }
+            throw IllegalStateException(message)
+        }
+        response.body()!!
+    }
+
     suspend fun fetchPublisherQuota(): Result<PublisherQuotaSnapshotDto> = runCatching {
         val service = apiService ?: throw BackendUnavailableException("Yayıncı kota bilgisi için sunucu bağlantısı gerekli.")
         val response = service.fetchPublisherQuota()
