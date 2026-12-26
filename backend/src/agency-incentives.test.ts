@@ -123,6 +123,11 @@ test("monthly agency incentives", async (t) => {
     };
     assert.throws(() => validateAgencyIncentivePolicy(overCap), /INVALID_AGENCY_INCENTIVE_POLICY/);
   });
+  await t.test("rejects malformed policy objects and null tier entries", () => {
+    assert.throws(() => validateAgencyIncentivePolicy({ ...DEFAULT_AGENCY_INCENTIVE_POLICY, p2Tiers: [null as never] }), /INVALID_AGENCY_INCENTIVE_POLICY/);
+    assert.throws(() => validateAgencyIncentivePolicy({ ...DEFAULT_AGENCY_INCENTIVE_POLICY, p3Tiers: [null as never] }), /INVALID_AGENCY_INCENTIVE_POLICY/);
+    assert.throws(() => validateAgencyIncentivePolicy({ ...DEFAULT_AGENCY_INCENTIVE_POLICY, p2BaseMinDiamonds: 1 as never }), /INVALID_AGENCY_INCENTIVE_POLICY/);
+  });
   await t.test("returns exact P2 and P3 target boundaries", () => {
     const atP2Tier = calculateAgencyIncentives({ eligibleDiamonds: 10_070_000n, activePublishers: 38 });
     assert.equal(atP2Tier.p2RatePercent, 4);
