@@ -1140,7 +1140,7 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
         if (created) results.push({ sourceAgencyId: source.id, beneficiaryAgencyId: payout.beneficiary.id, kind: payout.kind, diamonds: commissionDiamonds.toString(), status: "ACCRUED" });
       }
       if (source.hierarchyRole === "SUB" && source.parentAgency) {
-        const publisherCount = await prisma.agencyMember.count({ where: { agencyId: source.id, role: "PUBLISHER", status: "ACTIVE" } });
+        const publisherCount = await prisma.agencyMember.count({ where: { agencyId: source.id, role: "PUBLISHER", status: "ACTIVE", user: { status: "ACTIVE" } } });
         if (source.promotionMonthlyDiamondQuota > 0n && eligible >= source.promotionMonthlyDiamondQuota && publisherCount >= source.promotionMinActivePublishers) {
           await prisma.agency.update({ where: { id: source.id }, data: { parentAgencyId: source.parentAgency.parentAgency?.id ?? null, hierarchyRole: "UPPER", hierarchyEffectiveAt: endsAt } });
         }
