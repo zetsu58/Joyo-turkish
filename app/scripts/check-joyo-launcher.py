@@ -25,6 +25,7 @@ legacy_round = read("res/mipmap-anydpi-v21/ic_launcher_round.xml")
 foreground = read("res/drawable/ic_launcher_foreground.xml")
 background = read("res/drawable/ic_launcher_background.xml")
 logo = read("res/drawable/joyo_launcher_foreground.xml")
+monochrome = read("res/drawable/joyo_launcher_monochrome.xml")
 
 check("manifest main icon", 'android:icon="@mipmap/ic_launcher"' in manifest, "Manifest points to launcher icon")
 check("manifest round icon", 'android:roundIcon="@mipmap/ic_launcher_round"' in manifest, "Manifest points to round launcher icon")
@@ -36,12 +37,16 @@ check("legacy round icon", "<vector" in legacy_round, "Android 5-7 round vector 
 check("foreground wrapper", "@drawable/joyo_launcher_foreground" in foreground, "Foreground wrapper references JOYO artwork")
 check("adaptive background", "<vector" in background, "Adaptive background is a vector drawable")
 check("logo vector", "<vector" in logo and "#F8C64E" in logo and "#160526" in logo, "Gold and purple-black logo vector exists")
+check("monochrome asset", "<vector" in monochrome and "#FFFFFFFF" in monochrome, "Single-color monochrome vector exists")
+check("monochrome transparent", "pathData=" not in monochrome or "#160526" not in monochrome, "Monochrome vector has no opaque background plate")
+check("adaptive monochrome main", "@drawable/joyo_launcher_monochrome" in adaptive, "Main adaptive icon uses transparent monochrome artwork")
+check("adaptive monochrome round", "@drawable/joyo_launcher_monochrome" in round_adaptive, "Round adaptive icon uses transparent monochrome artwork")
 
 for name, content in [
     ("manifest", manifest), ("strings", strings), ("adaptive main", adaptive),
     ("adaptive round", round_adaptive), ("legacy main", legacy),
     ("legacy round", legacy_round), ("foreground", foreground),
-    ("background", background), ("logo", logo),
+    ("background", background), ("logo", logo), ("monochrome", monochrome),
 ]:
     try:
         ET.fromstring(content)
