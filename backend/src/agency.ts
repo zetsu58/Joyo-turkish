@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { FastifyInstance } from "fastify";
 import { config } from "./config.js";
 import { prisma } from "./db.js";
-import { ACTIVE_PUBLISHER_MIN_MONTHLY_DIAMONDS, AGENCY_INCENTIVE_POLICY_VERSION, calculateAgencyIncentives, getIstanbulMonthWindow, summarizeAgencyPublisherDiamonds } from "./agency-incentives.js";
+import { ACTIVE_PUBLISHER_MIN_MONTHLY_DIAMONDS, AGENCY_INCENTIVE_POLICY_VERSION, getIstanbulMonthWindow, summarizeAgencyPublisherDiamonds } from "./agency-incentives.js";
 
 const accessKey = new TextEncoder().encode(config.JWT_ACCESS_SECRET);
 
