@@ -43,6 +43,17 @@ export function validateAgencyIncentivePolicy(policy: AgencyIncentivePolicy): vo
     }
     p3Thresholds.add(tier.minActivePublishers);
   }
+  const highestP2 = Math.max(policy.p2BaseRatePercent, ...policy.p2Tiers.map(tier => tier.ratePercent));
+  const highestP3 = Math.max(0, ...policy.p3Tiers.map(tier => tier.ratePercent));
+  if (highestP2 + highestP3 > 100) throw new Error("INVALID_AGENCY_INCENTIVE_POLICY");
+  const p2Ascending = [...policy.p2Tiers].sort((a, b) => a.minDiamonds < b.minDiamonds ? -1 : a.minDiamonds > b.minDiamonds ? 1 : 0);
+  if (p2Ascending.some((tier, index) => index > 0 && tier.ratePercent < p2Ascending[index - 1]!.ratePercent)) {
+    throw new Error("INVALID_AGENCY_INCENTIVE_POLICY");
+  }
+  const p3Ascending = [...policy.p3Tiers].sort((a, b) => a.minActivePublishers - b.minActivePublishers);
+  if (p3Ascending.some((tier, index) => index > 0 && tier.ratePercent < p3Ascending[index - 1]!.ratePercent)) {
+    throw new Error("INVALID_AGENCY_INCENTIVE_POLICY");
+  }
 }
 
 export function calculateAgencyIncentives(input: {
