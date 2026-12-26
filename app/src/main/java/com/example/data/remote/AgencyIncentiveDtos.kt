@@ -22,5 +22,7 @@ data class AgencyIncentiveSnapshotDto(
     val estimatedRewardTry: Double?,
     val usdTryRate: Double?,
     val diamondsPerUsd: Int?,
-    val isFinalized: Boolean
+    val isFinalized: Boolean,
+    val activePublisherMinDiamonds: String? = null,
+    val policyVersion: String? = null
 )
