@@ -10,7 +10,7 @@ command -v java >/dev/null 2>&1 || fail "Java is missing. Install JDK 17."
 command -v python3 >/dev/null 2>&1 || fail "Python 3 is missing."
 command -v keytool >/dev/null 2>&1 || fail "keytool is missing; install a full JDK 17."
 if ! command -v sha256sum >/dev/null 2>&1 && ! command -v shasum >/dev/null 2>&1; then fail "sha256sum or shasum is required."; fi
-[[ -x ./gradlew ]] || fail "Gradle wrapper is missing or not executable; run: chmod +x ./gradlew"
+[[ -f ./gradlew && -s ./gradle/wrapper/gradle-wrapper.jar ]] || fail "Gradle wrapper script or bootstrap JAR is missing."
 
 JAVA_VERSION="$(java -version 2>&1 | head -n 1)"
 printf 'Java runtime: %s\n' "$JAVA_VERSION"
@@ -28,22 +28,25 @@ if [[ ! -s "$ROOT/debug.keystore" ]]; then
     || fail "Could not create the local debug keystore."
 fi
 
-printf '\n[1/5] Checking launcher resources...\n'
+printf '\n[1/6] Checking APK build readiness (20 checks)...\n'
+python3 app/scripts/check-android-build-readiness.py
+
+printf '\\n[2/6] Checking launcher resources...\\n'
 python3 app/scripts/check-joyo-launcher.py
 
-printf '\n[2/5] Checking Android entry points...\n'
+printf '\n[3/6] Checking Android entry points...\n'
 python3 app/scripts/check-android-entrypoints.py
 
-printf '\n[3/5] Checking voice-room UI wiring...\n'
+printf '\n[4/6] Checking voice-room UI wiring...\n'
 python3 app/scripts/check-voice-room-ui.py
 
-printf '\n[4/5] Building debug APK...\n'
-./gradlew --no-daemon :app:assembleDebug
+printf '\n[5/6] Building debug APK...\n'
+bash ./gradlew --no-daemon --stacktrace :app:assembleDebug
 
 APK="app/build/outputs/apk/debug/app-debug.apk"
 [[ -s "$APK" ]] || fail "Gradle finished without producing $APK"
 
-printf '\n[5/5] Verifying artifact...\n'
+printf '\n[6/6] Verifying artifact...\n'
 printf 'APK: %s\n' "$APK"
 printf 'Size: %s bytes\n' "$(wc -c < "$APK" | tr -d ' ')"
 if command -v sha256sum >/dev/null 2>&1; then
