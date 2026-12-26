@@ -1081,7 +1081,7 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
     const { startsAt, endsAt } = getIstanbulMonthWindowForPeriod(body.data.periodKey);
     if (!isIstanbulPeriodClosed(body.data.periodKey, new Date())) return reply.code(400).send({ error: "PERIOD_NOT_CLOSED" });
     const agencies = await prisma.agency.findMany({ where: { status: "ACTIVE" }, include: { parentAgency: { include: { parentAgency: true } } } });
-    const results: Array<{ sourceAgencyId: string; beneficiaryAgencyId: string; kind: string; diamonds: string }> = [];
+    const results: Array<{ sourceAgencyId: string; beneficiaryAgencyId: string; kind: string; diamonds: string; status: "ACCRUED" }> = [];
     for (const source of agencies) {
       // Only gifts earned while the publisher belonged to this agency and while
       // the account was active are eligible for the closed Istanbul month.
@@ -1135,7 +1135,7 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
             throw error;
           }
         }
-        if (created) results.push({ sourceAgencyId: source.id, beneficiaryAgencyId: payout.beneficiary.id, kind: payout.kind, diamonds: commissionDiamonds.toString() });
+        if (created) results.push({ sourceAgencyId: source.id, beneficiaryAgencyId: payout.beneficiary.id, kind: payout.kind, diamonds: commissionDiamonds.toString(), status: "ACCRUED" });
       }
       if (source.hierarchyRole === "SUB" && source.parentAgency) {
         const publisherCount = await prisma.agencyMember.count({ where: { agencyId: source.id, role: "PUBLISHER", status: "ACTIVE" } });
