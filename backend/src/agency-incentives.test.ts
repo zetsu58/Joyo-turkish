@@ -6,6 +6,7 @@ import {
   calculateAgencyIncentives,
   DEFAULT_AGENCY_INCENTIVE_POLICY,
   getIstanbulMonthWindow,
+  getIstanbulMonthWindowForPeriod,
   summarizeAgencyPublisherDiamonds,
   validateAgencyIncentivePolicy
 } from "./agency-incentives.js";
@@ -190,6 +191,16 @@ test("monthly agency incentives", async (t) => {
     const january = getIstanbulMonthWindow(new Date("2027-01-02T12:00:00.000Z"));
     assert.equal(january.startsAt.toISOString(), "2026-12-31T21:00:00.000Z");
     assert.equal(january.endsAt.toISOString(), "2027-01-31T21:00:00.000Z");
+  });
+  await t.test("resolves closed-period keys to Istanbul boundaries", () => {
+    const window = getIstanbulMonthWindowForPeriod("2026-12");
+    assert.equal(window.startsAt.toISOString(), "2026-11-30T21:00:00.000Z");
+    assert.equal(window.endsAt.toISOString(), "2026-12-31T21:00:00.000Z");
+  });
+  await t.test("rejects invalid hierarchy settlement period keys", () => {
+    for (const key of ["2026-00", "2026-13", "2026-1", "1999-12", "2026-12-extra"]) {
+      assert.throws(() => getIstanbulMonthWindowForPeriod(key), /INVALID_PERIOD_KEY/);
+    }
   });
   await t.test("uses Istanbul calendar month boundaries", () => {
     const window = getIstanbulMonthWindow(new Date("2026-12-26T12:00:00.000Z"));
