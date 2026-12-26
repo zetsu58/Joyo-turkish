@@ -30,14 +30,14 @@ export function validateAgencyIncentivePolicy(policy: AgencyIncentivePolicy): vo
   }
   const p2Thresholds = new Set<string>();
   for (const tier of policy.p2Tiers) {
-    if (typeof tier.minDiamonds !== "bigint" || tier.minDiamonds < 0n || !validRate(tier.ratePercent) || p2Thresholds.has(tier.minDiamonds.toString())) {
+    if (!tier || typeof tier.minDiamonds !== "bigint" || tier.minDiamonds < 0n || !validRate(tier.ratePercent) || p2Thresholds.has(tier.minDiamonds.toString())) {
       throw new Error("INVALID_AGENCY_INCENTIVE_POLICY");
     }
     p2Thresholds.add(tier.minDiamonds.toString());
   }
   const p3Thresholds = new Set<number>();
   for (const tier of policy.p3Tiers) {
-    if (!Number.isSafeInteger(tier.minActivePublishers) || tier.minActivePublishers < 1 ||
+    if (!tier || !Number.isSafeInteger(tier.minActivePublishers) || tier.minActivePublishers < 1 ||
         !validRate(tier.ratePercent) || p3Thresholds.has(tier.minActivePublishers)) {
       throw new Error("INVALID_AGENCY_INCENTIVE_POLICY");
     }
