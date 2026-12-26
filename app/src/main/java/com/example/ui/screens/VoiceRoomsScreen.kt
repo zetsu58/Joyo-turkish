@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -587,6 +588,7 @@ fun ActiveVoiceRoomScreen(
     BackHandler(onBack = onMinimizeRoom)
 
     var chatInput by remember { mutableStateOf("") }
+    val chatListState = rememberLazyListState()
     var giftTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
     var showPluginsSheet by remember { mutableStateOf(false) }
     var showParticipantsSheet by remember { mutableStateOf(false) }
@@ -604,6 +606,17 @@ fun ActiveVoiceRoomScreen(
     }
     val playingTrack = remember(effects.playingTrackId) {
         RoomMusicCatalog.tracks.firstOrNull { it.id == effects.playingTrackId }
+    }
+
+    // Keep the newest chat visible without pulling users away from older messages.
+    LaunchedEffect(room.id, messages.size) {
+        if (messages.isNotEmpty()) {
+            val layoutInfo = chatListState.layoutInfo
+            val lastVisibleIndex = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+            val wasAtBottom = layoutInfo.totalItemsCount == 0 ||
+                lastVisibleIndex >= layoutInfo.totalItemsCount - 2
+            if (wasAtBottom) chatListState.animateScrollToItem(messages.lastIndex)
+        }
     }
 
     var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -919,7 +932,8 @@ fun ActiveVoiceRoomScreen(
                     .fillMaxWidth()
             ) {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    state = chatListState,
+                    modifier = Modifier.fillMaxSize().testTag("voice_room_chat_feed"),
                     contentPadding = PaddingValues(12.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
