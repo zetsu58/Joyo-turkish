@@ -768,3 +768,13 @@ Discovery UI follow-up: the profile card now exposes a confirmation step for blo
 - Still pending: install backend dependencies, run `npm run db:validate`, `npm run build`, `npm run test:unit`, replay migrations on disposable PostgreSQL, and run Android Gradle unit/build/device tests. Docker and repository checkout are not available in this execution environment; no CI run exists for the latest push.
 
 - Additional isolated Kotlin/JVM check executed 17 assertions against the current `BackendUrlPolicy` implementation, including HTTPS enforcement, emulator/IPv6 loopback, encoded paths, credentials, query/fragment and invalid ports. This is not an Android Gradle/Robolectric run.
+
+## Monthly agency incentive preview status
+
+- Added read-only owner/admin endpoint `GET /api/v1/agency/:agencyId/incentives/monthly`.
+- P2/P3 arithmetic is isolated in `src/agency-incentives.ts` with unit tests for inclusive boundaries, additive rates, BigInt rounding, invalid inputs, and Istanbul month boundaries.
+- P2 2% base threshold is not present in the supplied reference image and currently uses a provisional zero-diamond threshold.
+- P3 active publisher currently means at least 10,000 monthly eligible gift diamonds. This is a provisional placeholder, not a confirmed business rule.
+- Preview includes direct active publisher members only; child-agency roll-up is not enabled.
+- No incentive ledger, month-close snapshot, FX conversion, wallet credit, or payout is implemented. Do not use this preview to make payments.
+- Android API, repository, ViewModel, and Agency Hub screen are connected to the preview endpoint. Android build and Compose tests remain outstanding.
