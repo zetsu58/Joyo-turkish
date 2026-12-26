@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { FastifyInstance } from "fastify";
 import { config } from "./config.js";
 import { prisma } from "./db.js";
-import { ACTIVE_PUBLISHER_MIN_MONTHLY_DIAMONDS, AGENCY_INCENTIVE_POLICY_VERSION, calculateBasisPointCommission, getIstanbulMonthWindow, getIstanbulMonthWindowForPeriod, isIstanbulPeriodClosed, summarizeAgencyPublisherDiamonds } from "./agency-incentives.js";
+import { ACTIVE_PUBLISHER_MIN_MONTHLY_DIAMONDS, AGENCY_INCENTIVE_POLICY_VERSION, AGENCY_HIERARCHY_COMMISSION_POLICY_VERSION, calculateBasisPointCommission, getIstanbulMonthWindow, getIstanbulMonthWindowForPeriod, isIstanbulPeriodClosed, summarizeAgencyPublisherDiamonds } from "./agency-incentives.js";
 
 const accessKey = new TextEncoder().encode(config.JWT_ACCESS_SECRET);
 
@@ -1122,7 +1122,7 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
             if (existing) return false;
             const commission = await tx.agencyNetworkCommission.create({ data: {
               periodKey: body.data.periodKey, sourceAgencyId: source.id, beneficiaryAgencyId: payout.beneficiary.id,
-              commissionKind: payout.kind, eligibleDiamonds: eligible, rateBps: payout.rate, commissionDiamonds, status: "ACCRUED"
+              commissionKind: payout.kind, policyVersion: AGENCY_HIERARCHY_COMMISSION_POLICY_VERSION, eligibleDiamonds: eligible, rateBps: payout.rate, commissionDiamonds, status: "ACCRUED"
             }});
             // Accrue the calculated commission only. Wallet credit is deliberately
             // withheld until the finance policy and audited approval flow are finalized.
@@ -1137,7 +1137,7 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
             throw error;
           }
         }
-        if (created) results.push({ sourceAgencyId: source.id, beneficiaryAgencyId: payout.beneficiary.id, kind: payout.kind, diamonds: commissionDiamonds.toString(), status: "ACCRUED" });
+        if (created) results.push({ sourceAgencyId: source.id, beneficiaryAgencyId: payout.beneficiary.id, kind: payout.kind, policyVersion: AGENCY_HIERARCHY_COMMISSION_POLICY_VERSION, diamonds: commissionDiamonds.toString(), status: "ACCRUED" });
       }
       if (source.hierarchyRole === "SUB" && source.parentAgency) {
         const publisherCount = await prisma.agencyMember.count({ where: { agencyId: source.id, role: "PUBLISHER", status: "ACTIVE", user: { status: "ACTIVE" } } });
