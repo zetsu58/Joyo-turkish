@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { FastifyInstance } from "fastify";
 import { config } from "./config.js";
 import { prisma } from "./db.js";
-import { ACTIVE_PUBLISHER_MIN_MONTHLY_DIAMONDS, AGENCY_INCENTIVE_POLICY_VERSION, getIstanbulMonthWindow, getIstanbulMonthWindowForPeriod, isIstanbulPeriodClosed, summarizeAgencyPublisherDiamonds } from "./agency-incentives.js";
+import { ACTIVE_PUBLISHER_MIN_MONTHLY_DIAMONDS, AGENCY_INCENTIVE_POLICY_VERSION, calculateBasisPointCommission, getIstanbulMonthWindow, getIstanbulMonthWindowForPeriod, isIstanbulPeriodClosed, summarizeAgencyPublisherDiamonds } from "./agency-incentives.js";
 
 const accessKey = new TextEncoder().encode(config.JWT_ACCESS_SECRET);
 
@@ -1111,7 +1111,7 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
         if (!Number.isSafeInteger(payout.rate) || payout.rate < 0 || payout.rate > 10_000) {
           throw new Error("INVALID_HIERARCHY_COMMISSION_RATE");
         }
-        const commissionDiamonds = eligible * BigInt(payout.rate) / 10_000n;
+        const commissionDiamonds = calculateBasisPointCommission(eligible, payout.rate);
         if (commissionDiamonds <= 0n) continue;
         const created = await prisma.$transaction(async tx => {
           const existing = await tx.agencyNetworkCommission.findUnique({ where: { periodKey_sourceAgencyId_beneficiaryAgencyId_commissionKind: { periodKey: body.data.periodKey, sourceAgencyId: source.id, beneficiaryAgencyId: payout.beneficiary.id, commissionKind: payout.kind } } });
