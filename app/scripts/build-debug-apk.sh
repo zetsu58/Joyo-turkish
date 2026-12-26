@@ -68,10 +68,14 @@ except zipfile.BadZipFile:
     raise SystemExit("APK output is not a valid ZIP/APK archive")
 print("PASS APK archive contains manifest, DEX, resources and valid CRCs")
 PY
-if command -v apksigner >/dev/null 2>&1; then
-  apksigner verify --verbose "$APK" || fail "APK signature verification failed."
+APKSIGNER="$(command -v apksigner || true)"
+if [[ -z "$APKSIGNER" && -d "$SDK_ROOT/build-tools" ]]; then
+  APKSIGNER="$(find "$SDK_ROOT/build-tools" -type f -name apksigner 2>/dev/null | sort -V | tail -n 1)"
+fi
+if [[ -n "$APKSIGNER" ]]; then
+  "$APKSIGNER" verify --verbose "$APK" || fail "APK signature verification failed."
 else
-  printf 'WARN apksigner is not on PATH; signature verification was skipped.\n'
+  printf 'WARN apksigner was not found in PATH or Android SDK build-tools; signature verification was skipped.\\n'
 fi
 printf 'APK: %s\n' "$APK"
 printf 'Size: %s bytes\n' "$(wc -c < "$APK" | tr -d ' ')"
