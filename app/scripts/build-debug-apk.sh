@@ -24,7 +24,7 @@ SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
 printf '\n[1/6] Checking APK build readiness (20 checks)...\n'
 python3 app/scripts/check-android-build-readiness.py
 
-printf '\\n[2/6] Checking launcher resources...\\n'
+printf '\n[2/6] Checking launcher resources...\n'
 python3 app/scripts/check-joyo-launcher.py
 
 printf '\n[3/6] Checking Android entry points...\n'
@@ -33,11 +33,11 @@ python3 app/scripts/check-android-entrypoints.py
 printf '\n[4/6] Checking voice-room UI wiring...\n'
 python3 app/scripts/check-voice-room-ui.py
 
-printf 'Preparing local debug signing key...\\n'
+printf 'Preparing local debug signing key...\n'
 if [[ ! -s "$ROOT/debug.keystore" ]]; then
-  keytool -genkeypair -v -keystore "$ROOT/debug.keystore" -storepass android \\
-    -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \\
-    -validity 10000 -dname "CN=Android Debug,O=Android,C=US" >/dev/null 2>&1 \\
+  keytool -genkeypair -v -keystore "$ROOT/debug.keystore" -storepass android \
+    -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
+    -validity 10000 -dname "CN=Android Debug,O=Android,C=US" >/dev/null 2>&1 \
     || fail "Could not create the local debug keystore."
 fi
 
@@ -48,7 +48,7 @@ APK="app/build/outputs/apk/debug/app-debug.apk"
 [[ -s "$APK" ]] || fail "Gradle finished without producing $APK"
 
 printf '\n[6/6] Verifying artifact...\n'
-printf 'Verifying APK archive...\\n'
+printf 'Verifying APK archive...\n'
 python3 - "$APK" <<'PY'
 import sys
 import zipfile
@@ -71,7 +71,7 @@ PY
 if command -v apksigner >/dev/null 2>&1; then
   apksigner verify --verbose "$APK" || fail "APK signature verification failed."
 else
-  printf 'WARN apksigner is not on PATH; signature verification was skipped.\\n'
+  printf 'WARN apksigner is not on PATH; signature verification was skipped.\n'
 fi
 printf 'APK: %s\n' "$APK"
 printf 'Size: %s bytes\n' "$(wc -c < "$APK" | tr -d ' ')"
