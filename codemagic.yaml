@@ -25,7 +25,14 @@ workflows:
             SDKMANAGER="$(find "$ANDROID_SDK_ROOT/cmdline-tools" -type f -name sdkmanager 2>/dev/null | sort -V | tail -n 1)"
           fi
           test -n "$SDKMANAGER" || { echo "Android sdkmanager not found"; exit 1; }
-          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0"
+          AVAILABLE_PACKAGES="$("$SDKMANAGER" --list)"
+          if grep -q 'platforms;android-36-ext1' <<< "$AVAILABLE_PACKAGES"; then
+            ANDROID_PLATFORM="platforms;android-36-ext1"
+          else
+            ANDROID_PLATFORM="platforms;android-36"
+          fi
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" "$ANDROID_PLATFORM" "build-tools;36.0.0"
       - name: Build and verify JOYO debug APK
         script: |
           set -euo pipefail
