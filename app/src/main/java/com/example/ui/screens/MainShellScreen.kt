@@ -550,7 +550,11 @@ fun MainShellScreen(
                 publisherQuotaError = joyoState.publisherQuotaError,
                 publisherQuotaClaimingPlanId = joyoState.publisherQuotaClaimingPlanId,
                 onRefreshPublisherQuota = joyoViewModel::refreshPublisherQuota,
-                onClaimPublisherQuota = joyoViewModel::claimPublisherQuota
+                onClaimPublisherQuota = joyoViewModel::claimPublisherQuota,
+                agencyIncentiveSnapshot = joyoState.agencyIncentiveSnapshot,
+                agencyIncentiveLoading = joyoState.agencyIncentiveLoading,
+                agencyIncentiveError = joyoState.agencyIncentiveError,
+                onRefreshAgencyIncentives = { profile.agencyId?.let { agencyId -> joyoViewModel.refreshAgencyMonthlyIncentives(agencyId) } }
             )
             return
         }
