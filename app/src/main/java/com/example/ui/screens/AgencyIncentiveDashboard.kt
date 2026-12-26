@@ -119,6 +119,14 @@ internal fun AgencyIncentiveDashboard(
             }
         }
 
+        snapshot.activePublisherMinDiamonds?.let { minimum ->
+            Text(
+                "Aktif yayıncı tanımı: ay içinde en az ${formatCount(minimum)} uygun elmas üreten yayıncı. Bu kural geçici politika sürümüdür.",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
         IncentiveProgressCard(
             title = "P2 • Elmas teşvik payı",
             currentValue = formatCount(snapshot.eligibleDiamonds),
