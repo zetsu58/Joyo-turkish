@@ -91,6 +91,14 @@ test("monthly agency incentives", async (t) => {
     assert.equal(result.activePublishers, 2);
     assert.equal(result.p3RatePercent, 0);
   });
+  await t.test("rejects blank publisher ids and non-bigint totals", () => {
+    assert.throws(() => summarizeAgencyPublisherDiamonds([
+      { recipientId: "   ", diamondReward: 10n }
+    ]), /INVALID_AGENCY_PUBLISHER_TOTALS/);
+    assert.throws(() => summarizeAgencyPublisherDiamonds([
+      { recipientId: "publisher-a", diamondReward: 10 as never }
+    ]), /INVALID_AGENCY_PUBLISHER_TOTALS/);
+  });
   await t.test("rejects duplicate publisher rows and negative totals", () => {
     assert.throws(() => summarizeAgencyPublisherDiamonds([
       { recipientId: "publisher-a", diamondReward: 1n },
