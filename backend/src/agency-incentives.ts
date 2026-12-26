@@ -86,6 +86,14 @@ export function calculateAgencyIncentives(input: {
   };
 }
 
+export function calculateBasisPointCommission(eligibleDiamonds: bigint, rateBps: number): bigint {
+  if (typeof eligibleDiamonds !== "bigint" || eligibleDiamonds < 0n ||
+      !Number.isSafeInteger(rateBps) || rateBps < 0 || rateBps > 10_000) {
+    throw new Error("INVALID_HIERARCHY_COMMISSION_INPUT");
+  }
+  return eligibleDiamonds * BigInt(rateBps) / 10_000n;
+}
+
 export function summarizeAgencyPublisherDiamonds(
   publisherDiamondTotals: Array<{ recipientId: string; diamondReward: bigint }>
 ) {
