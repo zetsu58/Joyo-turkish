@@ -1113,23 +1113,34 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
         }
         const commissionDiamonds = calculateBasisPointCommission(eligible, payout.rate);
         if (commissionDiamonds <= 0n) continue;
-        const created = await prisma.$transaction(async tx => {
-          const existing = await tx.agencyNetworkCommission.findUnique({ where: { periodKey_sourceAgencyId_beneficiaryAgencyId_commissionKind: { periodKey: body.data.periodKey, sourceAgencyId: source.id, beneficiaryAgencyId: payout.beneficiary.id, commissionKind: payout.kind } } });
-          if (existing) return false;
-          const commission = await tx.agencyNetworkCommission.create({ data: {
-            periodKey: body.data.periodKey, sourceAgencyId: source.id, beneficiaryAgencyId: payout.beneficiary.id,
-            commissionKind: payout.kind, eligibleDiamonds: eligible, rateBps: payout.rate, commissionDiamonds
-          }});
-          const wallet = await tx.walletAccount.upsert({ where: { userId: payout.beneficiary.ownerId }, create: { userId: payout.beneficiary.ownerId }, update: {} });
-          const updated = await tx.walletAccount.update({ where: { userId: payout.beneficiary.ownerId }, data: { diamondBalance: { increment: commissionDiamonds } } });
-          await tx.walletLedgerEntry.create({ data: {
-            userId: payout.beneficiary.ownerId, type: "AGENCY_NETWORK_COMMISSION", category: "BONUS", status: "COMPLETED",
-            amountCoins: 0n, amountDiamonds: commissionDiamonds, coinBalanceAfter: updated.coinBalance,
-            diamondBalanceAfter: updated.diamondBalance, description: payout.kind === "MANAGEMENT" ? "Yönetim ajansı komisyonu" : "Üst ajans komisyonu",
-            referenceCode: commission.id
-          }});
-          return true;
-        }, { isolationLevel: "Serializable" });
+        let created = false;
+        try {
+          created = await prisma.$transaction(async tx => {
+            const existing = await tx.agencyNetworkCommission.findUnique({ where: { periodKey_sourceAgencyId_beneficiaryAgencyId_commissionKind: { periodKey: body.data.periodKey, sourceAgencyId: source.id, beneficiaryAgencyId: payout.beneficiary.id, commissionKind: payout.kind } } });
+            if (existing) return false;
+            const commission = await tx.agencyNetworkCommission.create({ data: {
+              periodKey: body.data.periodKey, sourceAgencyId: source.id, beneficiaryAgencyId: payout.beneficiary.id,
+              commissionKind: payout.kind, eligibleDiamonds: eligible, rateBps: payout.rate, commissionDiamonds
+            }});
+            await tx.walletAccount.upsert({ where: { userId: payout.beneficiary.ownerId }, create: { userId: payout.beneficiary.ownerId }, update: {} });
+            const updated = await tx.walletAccount.update({ where: { userId: payout.beneficiary.ownerId }, data: { diamondBalance: { increment: commissionDiamonds } } });
+            await tx.walletLedgerEntry.create({ data: {
+              userId: payout.beneficiary.ownerId, type: "AGENCY_NETWORK_COMMISSION", category: "BONUS", status: "COMPLETED",
+              amountCoins: 0n, amountDiamonds: commissionDiamonds, coinBalanceAfter: updated.coinBalance,
+              diamondBalanceAfter: updated.diamondBalance, description: payout.kind === "MANAGEMENT" ? "Yönetim ajansı komisyonu" : "Üst ajans komisyonu",
+              referenceCode: commission.id
+            }});
+            return true;
+          }, { isolationLevel: "Serializable" });
+        } catch (error) {
+          // Concurrent admin retries can race on the period's unique commission key.
+          // The losing transaction rolls back its wallet and ledger writes in full.
+          if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") {
+            created = false;
+          } else {
+            throw error;
+          }
+        }
         if (created) results.push({ sourceAgencyId: source.id, beneficiaryAgencyId: payout.beneficiary.id, kind: payout.kind, diamonds: commissionDiamonds.toString() });
       }
       if (source.hierarchyRole === "SUB" && source.parentAgency) {
