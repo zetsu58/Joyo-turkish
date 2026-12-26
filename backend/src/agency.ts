@@ -193,6 +193,7 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
       usdTryRate: null,
       diamondsPerUsd: null,
       isFinalized: false,
+      activePublisherMinDiamonds: "10000",
       policyVersion: "monthly-agency-incentives-v1-provisional"
     };
   });
