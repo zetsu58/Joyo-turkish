@@ -790,6 +790,6 @@ Discovery UI follow-up: the profile card now exposes a confirmation step for blo
 ## Free local validation path (without GitHub Actions)
 
 - GitHub Actions run `startup_failure` on the latest observed commit before any job was created; this is an infrastructure/account-level workflow startup result, not a failed compiler or test step.
-- Do not treat Actions as the validation source until the repository can start jobs again. From `backend/`, run `npm ci`, `npm run db:migrations:check`, `npm run db:validate` (with a syntactically valid `DATABASE_URL`), `npm run build`, and `npm run test:unit` locally or in another free runner.
+- Do not treat Actions as the validation source until the repository can start jobs again. From `backend/`, run `npm install` (the repository currently has no `package-lock.json`), `npm run db:migrations:check`, `npm run db:validate` (with a syntactically valid `DATABASE_URL`), `npm run build`, and `npm run test:unit` locally or in another free runner.
 - `db:migrations:check` only inspects migration files. No migration is applied by this check or by `preflight`.
 - The local commands have been committed as source changes but have not been executed in this session.
