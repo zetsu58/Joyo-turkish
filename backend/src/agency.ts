@@ -1078,8 +1078,9 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
     const body = z.object({ periodKey: z.string().regex(/^20[0-9]{2}-(0[1-9]|1[0-2])$/) }).safeParse(req.body);
     if (!body.success) return reply.code(400).send({ error: "INVALID_PERIOD_KEY" });
     const [year, month] = body.data.periodKey.split("-").map(Number);
-    const startsAt = new Date(Date.UTC(year, month - 1, 1));
-    const endsAt = new Date(Date.UTC(year, month, 1));
+    // The monthly incentive and hierarchy ledgers use Istanbul calendar months consistently.
+    const periodAnchor = new Date(Date.UTC(year, month - 1, 15, 12, 0, 0));
+    const { startsAt, endsAt } = getIstanbulMonthWindow(periodAnchor);
     if (endsAt.getTime() > Date.now()) return reply.code(400).send({ error: "PERIOD_NOT_CLOSED" });
     const agencies = await prisma.agency.findMany({ where: { status: "ACTIVE" }, include: { parentAgency: { include: { parentAgency: true } } } });
     const results: Array<{ sourceAgencyId: string; beneficiaryAgencyId: string; kind: string; diamonds: string }> = [];
