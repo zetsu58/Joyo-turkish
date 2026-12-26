@@ -20,13 +20,6 @@ SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
 [[ -n "$SDK_ROOT" ]] || fail "Android SDK not configured. Set ANDROID_SDK_ROOT or ANDROID_HOME."
 [[ -d "$SDK_ROOT" ]] || fail "Android SDK directory does not exist: $SDK_ROOT"
 
-if [[ ! -s "$ROOT/debug.keystore" ]]; then
-  printf 'Creating local Android debug keystore (ignored by Git)...\n'
-  keytool -genkeypair -v -keystore "$ROOT/debug.keystore" -storepass android \
-    -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \
-    -validity 10000 -dname "CN=Android Debug,O=Android,C=US" >/dev/null 2>&1 \
-    || fail "Could not create the local debug keystore."
-fi
 
 printf '\n[1/6] Checking APK build readiness (20 checks)...\n'
 python3 app/scripts/check-android-build-readiness.py
@@ -40,6 +33,14 @@ python3 app/scripts/check-android-entrypoints.py
 printf '\n[4/6] Checking voice-room UI wiring...\n'
 python3 app/scripts/check-voice-room-ui.py
 
+printf 'Preparing local debug signing key...\\n'
+if [[ ! -s "$ROOT/debug.keystore" ]]; then
+  keytool -genkeypair -v -keystore "$ROOT/debug.keystore" -storepass android \\
+    -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 \\
+    -validity 10000 -dname "CN=Android Debug,O=Android,C=US" >/dev/null 2>&1 \\
+    || fail "Could not create the local debug keystore."
+fi
+
 printf '\n[5/6] Building debug APK...\n'
 bash ./gradlew --no-daemon --stacktrace :app:assembleDebug
 
@@ -47,6 +48,31 @@ APK="app/build/outputs/apk/debug/app-debug.apk"
 [[ -s "$APK" ]] || fail "Gradle finished without producing $APK"
 
 printf '\n[6/6] Verifying artifact...\n'
+printf 'Verifying APK archive...\\n'
+python3 - "$APK" <<'PY'
+import sys
+import zipfile
+from pathlib import Path
+apk = Path(sys.argv[1])
+try:
+    with zipfile.ZipFile(apk) as archive:
+        names = set(archive.namelist())
+        required = {"AndroidManifest.xml", "classes.dex", "resources.arsc"}
+        missing = sorted(required - names)
+        if missing:
+            raise SystemExit("APK is missing required entries: " + ", ".join(missing))
+        bad = archive.testzip()
+        if bad:
+            raise SystemExit("APK archive CRC check failed at: " + bad)
+except zipfile.BadZipFile:
+    raise SystemExit("APK output is not a valid ZIP/APK archive")
+print("PASS APK archive contains manifest, DEX, resources and valid CRCs")
+PY
+if command -v apksigner >/dev/null 2>&1; then
+  apksigner verify --verbose "$APK" || fail "APK signature verification failed."
+else
+  printf 'WARN apksigner is not on PATH; signature verification was skipped.\\n'
+fi
 printf 'APK: %s\n' "$APK"
 printf 'Size: %s bytes\n' "$(wc -c < "$APK" | tr -d ' ')"
 if command -v sha256sum >/dev/null 2>&1; then
