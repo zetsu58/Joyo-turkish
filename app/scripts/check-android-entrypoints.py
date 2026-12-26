@@ -39,8 +39,14 @@ for label, token in [
     check(label, token in activity, f"MainActivity contains {token}")
 
 check("auth screen source", bool(auth), "AuthScreen source file exists")
-check("registration UI marker", "Kaydol" in auth or "Kayıt" in auth or "register" in auth.lower(),
-      "Auth screen exposes a registration control or registration flow")
+check("registration UI marker", 'testTag("auth_tab_register")' in auth and 'Text("Kaydol")' in auth,
+      "Visible Kaydol tab has a stable Compose test tag")
+check("registration submit control", 'testTag = "register_submit_button"' in auth,
+      "Registration submit button has a stable Compose test tag")
+check("registration callback wiring", "onRegister(email, password, birthDateIso, kvkkAccepted)" in auth,
+      "Registration form submits email, password, birth date, and KVKK consent")
+check("login submit control", 'testTag = "login_submit_button"' in auth or 'onLogin(email, password)' in auth,
+      "Login form exposes callback wiring")
 check("microphone runtime permission", "Manifest.permission.RECORD_AUDIO" in permissions,
       "Permissions screen requests RECORD_AUDIO at runtime")
 check("notification permission is optional", "Manifest.permission.POST_NOTIFICATIONS" in permissions,
