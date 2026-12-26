@@ -73,6 +73,24 @@ export function calculateAgencyIncentives(input: {
   };
 }
 
+export function summarizeAgencyPublisherDiamonds(
+  publisherDiamondTotals: Array<{ recipientId: string; diamondReward: bigint }>
+) {
+  const uniqueRecipients = new Set<string>();
+  let eligibleDiamonds = 0n;
+  let activePublishers = 0;
+  for (const item of publisherDiamondTotals) {
+    if (!item.recipientId || uniqueRecipients.has(item.recipientId) || item.diamondReward < 0n) {
+      throw new Error("INVALID_AGENCY_PUBLISHER_TOTALS");
+    }
+    uniqueRecipients.add(item.recipientId);
+    eligibleDiamonds += item.diamondReward;
+    if (item.diamondReward >= ACTIVE_PUBLISHER_MIN_MONTHLY_DIAMONDS) activePublishers += 1;
+  }
+  const calculation = calculateAgencyIncentives({ eligibleDiamonds, activePublishers });
+  return { eligibleDiamonds, activePublishers, ...calculation };
+}
+
 export function getIstanbulMonthWindow(now: Date) {
   if (!Number.isFinite(now.getTime())) throw new Error("INVALID_DATE");
   const parts = new Intl.DateTimeFormat("en-CA", {
