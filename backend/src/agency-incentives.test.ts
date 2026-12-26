@@ -93,6 +93,30 @@ test("monthly agency incentives", async (t) => {
       { recipientId: "publisher-a", diamondReward: -1n }
     ]), /INVALID_AGENCY_PUBLISHER_TOTALS/);
   });
+  await t.test("rejects decreasing rates and combined rates above one hundred", () => {
+    const decreasing = {
+      ...DEFAULT_AGENCY_INCENTIVE_POLICY,
+      p2Tiers: [
+        { minDiamonds: 9_850_000n, ratePercent: 4 },
+        { minDiamonds: 10_070_000n, ratePercent: 3 }
+      ]
+    };
+    assert.throws(() => validateAgencyIncentivePolicy(decreasing), /INVALID_AGENCY_INCENTIVE_POLICY/);
+    const overCap = {
+      ...DEFAULT_AGENCY_INCENTIVE_POLICY,
+      p2BaseRatePercent: 90,
+      p3Tiers: [{ minActivePublishers: 1, ratePercent: 20 }]
+    };
+    assert.throws(() => validateAgencyIncentivePolicy(overCap), /INVALID_AGENCY_INCENTIVE_POLICY/);
+  });
+  await t.test("handles February leap-year and year rollover boundaries", () => {
+    const february = getIstanbulMonthWindow(new Date("2028-02-14T12:00:00.000Z"));
+    assert.equal(february.startsAt.toISOString(), "2028-01-31T21:00:00.000Z");
+    assert.equal(february.endsAt.toISOString(), "2028-02-29T21:00:00.000Z");
+    const january = getIstanbulMonthWindow(new Date("2027-01-02T12:00:00.000Z"));
+    assert.equal(january.startsAt.toISOString(), "2026-12-31T21:00:00.000Z");
+    assert.equal(january.endsAt.toISOString(), "2027-01-31T21:00:00.000Z");
+  });
   await t.test("uses Istanbul calendar month boundaries", () => {
     const window = getIstanbulMonthWindow(new Date("2026-12-26T12:00:00.000Z"));
     assert.equal(window.startsAt.toISOString(), "2026-11-30T21:00:00.000Z");
