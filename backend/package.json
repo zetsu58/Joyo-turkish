@@ -22,7 +22,7 @@
     "test:integration-config": "tsx --test src/integration-config-validation.test.ts",
     "test:config": "tsx --test src/config.test.ts src/integration-config-validation.test.ts",
     "test:unit": "tsx --test src/*.test.ts",
-    "preflight": "npm run db:migrations:check && npm run db:validate && npm run build && npm run test:unit",
+    "preflight": "npm run db:migrations:check && npm run test:migrations:checker && npm run db:validate && npm run build && npm run test:unit",
     "test:health": "tsx --test src/health.test.ts",
     "test:publisher-quota": "tsx --test src/publisher-quota.test.ts",
     "test:livekit-webhook": "tsx --test src/livekit-webhook.test.ts src/livekit-webhook-utils.test.ts",
@@ -45,7 +45,8 @@
     "test:agency-incentives": "tsx --test src/agency-incentives.test.ts",
     "test:agency": "npm run test:agency-incentives && npm run test:publisher-quota",
     "db:migrations:check": "sh scripts/check-migrations.sh",
-    "preflight:offline": "npm run db:migrations:check && npm run build && npm run test:unit"
+    "preflight:offline": "npm run db:migrations:check && npm run test:migrations:checker && npm run build && npm run test:unit",
+    "test:migrations:checker": "sh scripts/check-migrations.test.sh"
   },
   "dependencies": {
     "@fastify/cors": "^10.0.2",
