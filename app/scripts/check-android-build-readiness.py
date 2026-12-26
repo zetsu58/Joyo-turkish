@@ -57,7 +57,7 @@ check("25 Java source compatibility", "sourceCompatibility = JavaVersion.VERSION
 check("26 Java target compatibility", "targetCompatibility = JavaVersion.VERSION_11" in app_gradle, "Java bytecode target is explicitly set to 11")
 check("27 Compose build feature", "compose = true" in app_gradle and "buildFeatures {" in app_gradle, "Jetpack Compose build feature is enabled")
 check("28 BuildConfig generation", "buildConfig = true" in app_gradle, "BuildConfig generation is enabled for configured API base URL")
-check("29 app version metadata", bool(re.search(r"versionCode\\s*=\\s*[1-9]\\d*", app_gradle)) and bool(re.search(r'versionName\\s*=\\s*"[^"]+"', app_gradle)), "Positive versionCode and non-empty versionName are configured")
+check("29 app version metadata", bool(re.search(r"versionCode\s*=\s*[1-9]\d*", app_gradle)) and bool(re.search(r'versionName\s*=\s*"[^"]+"', app_gradle)), "Positive versionCode and non-empty versionName are configured")
 check("30 release keystore path externalized", 'System.getenv("KEYSTORE_PATH")' in app_gradle, "Release keystore path is supplied through environment")
 check("31 release passwords externalized", 'System.getenv("STORE_PASSWORD")' in app_gradle and 'System.getenv("KEY_PASSWORD")' in app_gradle, "Release signing passwords are not hardcoded")
 check("32 API base URL configurable", "providers.gradleProperty(\"KARSIMA_API_BASE_URL\")" in app_gradle and "providers.environmentVariable(\"KARSIMA_API_BASE_URL\")" in app_gradle, "API base URL can be supplied through Gradle property or environment")
