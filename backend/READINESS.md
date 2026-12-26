@@ -775,7 +775,7 @@ Discovery UI follow-up: the profile card now exposes a confirmation step for blo
 - P2/P3 arithmetic is isolated in `src/agency-incentives.ts` with unit tests for inclusive boundaries, additive rates, BigInt rounding, invalid inputs, and Istanbul month boundaries.
 - P2 2% base threshold is not present in the supplied reference image and currently uses a provisional zero-diamond threshold.
 - P3 active publisher currently means at least 10,000 monthly eligible gift diamonds. This is a provisional placeholder, not a confirmed business rule.
-- Preview includes direct active publisher members only; gift earnings before each publisher joined the agency are excluded; child-agency roll-up is not enabled.
+- Preview includes direct active publisher members only; gift earnings before each publisher joined the agency are excluded; child-agency roll-up is not enabled. Inactive user accounts are excluded from the SQL aggregation.
 - PostgreSQL SUM(bigint) is returned as decimal text and parsed to JavaScript BigInt, avoiding Prisma Decimal/BigInt runtime mixing.
 - No incentive ledger, month-close snapshot, FX conversion, wallet credit, or payout is implemented. Do not use this preview to make payments.
 - Android API, repository, ViewModel, and Agency Hub screen are connected to the preview endpoint. Android build and Compose tests remain outstanding.
