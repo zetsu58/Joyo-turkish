@@ -687,6 +687,7 @@ model AgencyNetworkCommission {
   beneficiaryAgency Agency @relation("NetworkCommissionBeneficiary", fields: [beneficiaryAgencyId], references: [id], onDelete: Restrict)
   @@unique([periodKey, sourceAgencyId, beneficiaryAgencyId, commissionKind])
   @@index([beneficiaryAgencyId, periodKey])
+  @@index([periodKey, status])
 }
 
 model AgencyCoinBankDelivery {
