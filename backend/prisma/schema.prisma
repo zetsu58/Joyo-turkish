@@ -674,6 +674,7 @@ model AgencyDealerCoinTransfer {
 model AgencyNetworkCommission {
   id String @id @default(uuid()) @db.Uuid
   periodKey String @db.VarChar(16)
+  policyVersion String @default("hierarchy-commission-v1") @db.VarChar(48)
   sourceAgencyId String @db.Uuid
   beneficiaryAgencyId String @db.Uuid
   commissionKind String @db.VarChar(16)
