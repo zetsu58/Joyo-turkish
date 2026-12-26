@@ -132,5 +132,10 @@ mkdir -p "$TMP/case/prisma/migrations/202612010001_first"
 printf 'SELECT 1;\\n' > "$TMP/case/prisma/migrations/202612010001_first/migration.sql"
 expect_pass "valid migration with minimal SQL"
 
+setup
+mkdir -p "$TMP/case/prisma/migrations/202612010001_first"
+printf 'SELECT 1;\\n' > "$TMP/case/prisma/migrations/202612010001_first/other.sql"
+expect_fail "wrong SQL filename rejected"
+
 printf 'Migration checker tests: %s passed, %s failed.\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]
