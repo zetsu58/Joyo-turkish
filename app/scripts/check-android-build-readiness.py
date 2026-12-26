@@ -45,6 +45,19 @@ check("16 launcher manifest icon", 'android:icon="@mipmap/ic_launcher"' in manif
 check("17 launcher activity", "android.intent.action.MAIN" in manifest and "android.intent.category.LAUNCHER" in manifest, "Manifest contains launcher intent filter")
 check("18 internet permission", 'android:name="android.permission.INTERNET"' in manifest, "Manifest declares network access")
 check("19 microphone permission", 'android:name="android.permission.RECORD_AUDIO"' in manifest, "Manifest declares microphone permission")
+check("21 Kotlin Compose plugin applied", "alias(libs.plugins.kotlin.compose)" in app_gradle, "Compose compiler plugin is applied to the Android module")
+check("22 KSP plugin applied", "alias(libs.plugins.google.devtools.ksp)" in app_gradle, "KSP plugin is applied for Room/Moshi code generation")
+check("23 Google Services plugin applied", "alias(libs.plugins.google.services)" in app_gradle, "Google Services plugin is applied with missing-config warning strategy")
+check("24 Kotlin Compose plugin declared at root", "alias(libs.plugins.kotlin.compose) apply false" in root_gradle, "Root plugin management declares Kotlin Compose plugin")
+check("25 Java source compatibility", "sourceCompatibility = JavaVersion.VERSION_11" in app_gradle, "Java source compatibility is explicitly set to 11")
+check("26 Java target compatibility", "targetCompatibility = JavaVersion.VERSION_11" in app_gradle, "Java bytecode target is explicitly set to 11")
+check("27 Compose build feature", bool(re.search(r"buildFeatures\\s*\\{[\\s\\S]*?compose\\s*=\\s*true", app_gradle)), "Jetpack Compose build feature is enabled")
+check("28 BuildConfig generation", "buildConfig = true" in app_gradle, "BuildConfig generation is enabled for configured API base URL")
+check("29 app version metadata", bool(re.search(r"versionCode\\s*=\\s*[1-9]\\d*", app_gradle)) and bool(re.search(r'versionName\\s*=\\s*"[^"]+"', app_gradle)), "Positive versionCode and non-empty versionName are configured")
+check("30 release keystore path externalized", 'System.getenv("KEYSTORE_PATH")' in app_gradle, "Release keystore path is supplied through environment")
+check("31 release passwords externalized", 'System.getenv("STORE_PASSWORD")' in app_gradle and 'System.getenv("KEY_PASSWORD")' in app_gradle, "Release signing passwords are not hardcoded")
+check("32 API base URL configurable", "providers.gradleProperty(\"KARSIMA_API_BASE_URL\")" in app_gradle and "providers.environmentVariable(\"KARSIMA_API_BASE_URL\")" in app_gradle, "API base URL can be supplied through Gradle property or environment")
+
 google_json = APP / "google-services.json"
 check("20 Firebase config status documented", google_json.is_file() or "missingGoogleServicesStrategy = MissingGoogleServicesStrategy.WARN" in app_gradle,
       "google-services.json is present or the missing-file warning strategy is explicit")
