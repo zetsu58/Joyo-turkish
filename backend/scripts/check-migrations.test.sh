@@ -78,5 +78,59 @@ mkdir -p "$TMP/case/prisma/migrations/202612010001_first"
 printf 'SELECT 1;\n' > "$TMP/case/prisma/migrations/202612010001_first/migration.sql"
 expect_pass "single valid migration"
 
+
+setup
+mkdir -p "$TMP/case/prisma/migrations/202612010001_good_name"
+printf 'SELECT 1;\\n' > "$TMP/case/prisma/migrations/202612010001_good_name/migration.sql"
+expect_pass "underscores accepted"
+
+setup
+mkdir -p "$TMP/case/prisma/migrations/202612010001_UPPER"
+printf 'SELECT 1;\\n' > "$TMP/case/prisma/migrations/202612010001_UPPER/migration.sql"
+expect_fail "uppercase suffix rejected"
+
+setup
+mkdir -p "$TMP/case/prisma/migrations/202612010001_bad!"
+printf 'SELECT 1;\\n' > "$TMP/case/prisma/migrations/202612010001_bad!/migration.sql"
+expect_fail "punctuation rejected"
+
+setup
+mkdir -p "$TMP/case/prisma/migrations/20261201001_short"
+printf 'SELECT 1;\\n' > "$TMP/case/prisma/migrations/20261201001_short/migration.sql"
+expect_fail "short timestamp rejected"
+
+setup
+mkdir -p "$TMP/case/prisma/migrations/202612020001_second" "$TMP/case/prisma/migrations/202612010001_first"
+printf 'SELECT 2;\\n' > "$TMP/case/prisma/migrations/202612020001_second/migration.sql"
+printf 'SELECT 1;\\n' > "$TMP/case/prisma/migrations/202612010001_first/migration.sql"
+expect_pass "out-of-order creation sorted lexically"
+
+setup
+mkdir -p "$TMP/case/prisma/migrations/notes"
+expect_fail "non-timestamp folder rejected"
+
+setup
+mkdir -p "$TMP/case/prisma/migrations/202612010001_first"
+printf 'SELECT 1;\\n' > "$TMP/case/prisma/migrations/202612010001_first/migration.sql"
+printf 'ignored\\n' > "$TMP/case/prisma/migrations/README.txt"
+expect_pass "non-directory files ignored"
+
+setup
+mkdir -p "$TMP/case/prisma/migrations/202612010001_first"
+printf 'SELECT 1;\\n' > "$TMP/case/prisma/migrations/202612010001_first/migration.sql"
+printf 'provider = "mysql"\\n' > "$TMP/case/prisma/migrations/migration_lock.toml"
+expect_fail "mysql provider rejected"
+
+setup
+mkdir -p "$TMP/case/prisma/migrations/202612010001_first"
+printf 'SELECT 1;\\n' > "$TMP/case/prisma/migrations/202612010001_first/migration.sql"
+printf 'provider = "postgresql"\\nextra = true\\n' > "$TMP/case/prisma/migrations/migration_lock.toml"
+expect_pass "extra lock metadata tolerated"
+
+setup
+mkdir -p "$TMP/case/prisma/migrations/202612010001_first"
+printf 'SELECT 1;\\n' > "$TMP/case/prisma/migrations/202612010001_first/migration.sql"
+expect_pass "valid migration with minimal SQL"
+
 printf 'Migration checker tests: %s passed, %s failed.\n' "$PASS" "$FAIL"
 [ "$FAIL" -eq 0 ]
