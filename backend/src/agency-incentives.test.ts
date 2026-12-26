@@ -5,7 +5,8 @@ import {
   AGENCY_INCENTIVE_POLICY_VERSION,
   calculateAgencyIncentives,
   DEFAULT_AGENCY_INCENTIVE_POLICY,
-  getIstanbulMonthWindow
+  getIstanbulMonthWindow,
+  validateAgencyIncentivePolicy
 } from "./agency-incentives.js";
 
 test("monthly agency incentives", async (t) => {
@@ -53,6 +54,24 @@ test("monthly agency incentives", async (t) => {
   await t.test("rejects negative and unsafe inputs", () => {
     assert.throws(() => calculateAgencyIncentives({ eligibleDiamonds: -1n, activePublishers: 0 }), /INVALID_AGENCY_INCENTIVE_INPUT/);
     assert.throws(() => calculateAgencyIncentives({ eligibleDiamonds: 0n, activePublishers: Number.MAX_SAFE_INTEGER + 1 }), /INVALID_AGENCY_INCENTIVE_INPUT/);
+  });
+  await t.test("accepts tiers regardless of declaration order", () => {
+    const policy = {
+      ...DEFAULT_AGENCY_INCENTIVE_POLICY,
+      p2Tiers: [
+        { minDiamonds: 9_850_000n, ratePercent: 3 },
+        { minDiamonds: 10_070_000n, ratePercent: 4 }
+      ]
+    };
+    assert.equal(calculateAgencyIncentives({ eligibleDiamonds: 10_070_000n, activePublishers: 0, policy }).p2RatePercent, 4);
+  });
+  await t.test("rejects duplicate thresholds and invalid rates", () => {
+    const duplicate = { ...DEFAULT_AGENCY_INCENTIVE_POLICY, p2Tiers: [
+      { minDiamonds: 100n, ratePercent: 2 }, { minDiamonds: 100n, ratePercent: 3 }
+    ] };
+    assert.throws(() => validateAgencyIncentivePolicy(duplicate), /INVALID_AGENCY_INCENTIVE_POLICY/);
+    const invalidRate = { ...DEFAULT_AGENCY_INCENTIVE_POLICY, p3Tiers: [{ minActivePublishers: 2, ratePercent: 101 }] };
+    assert.throws(() => validateAgencyIncentivePolicy(invalidRate), /INVALID_AGENCY_INCENTIVE_POLICY/);
   });
   await t.test("uses Istanbul calendar month boundaries", () => {
     const window = getIstanbulMonthWindow(new Date("2026-12-26T12:00:00.000Z"));
