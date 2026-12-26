@@ -6,6 +6,7 @@ import {
   calculateAgencyIncentives,
   DEFAULT_AGENCY_INCENTIVE_POLICY,
   getIstanbulMonthWindow,
+  summarizeAgencyPublisherDiamonds,
   validateAgencyIncentivePolicy
 } from "./agency-incentives.js";
 
@@ -72,6 +73,25 @@ test("monthly agency incentives", async (t) => {
     assert.throws(() => validateAgencyIncentivePolicy(duplicate), /INVALID_AGENCY_INCENTIVE_POLICY/);
     const invalidRate = { ...DEFAULT_AGENCY_INCENTIVE_POLICY, p3Tiers: [{ minActivePublishers: 2, ratePercent: 101 }] };
     assert.throws(() => validateAgencyIncentivePolicy(invalidRate), /INVALID_AGENCY_INCENTIVE_POLICY/);
+  });
+  await t.test("sums unique publisher totals and counts active publishers once", () => {
+    const result = summarizeAgencyPublisherDiamonds([
+      { recipientId: "publisher-a", diamondReward: 10_000n },
+      { recipientId: "publisher-b", diamondReward: 9_999n },
+      { recipientId: "publisher-c", diamondReward: 10_001n }
+    ]);
+    assert.equal(result.eligibleDiamonds, 30_000n);
+    assert.equal(result.activePublishers, 2);
+    assert.equal(result.p3RatePercent, 0);
+  });
+  await t.test("rejects duplicate publisher rows and negative totals", () => {
+    assert.throws(() => summarizeAgencyPublisherDiamonds([
+      { recipientId: "publisher-a", diamondReward: 1n },
+      { recipientId: "publisher-a", diamondReward: 2n }
+    ]), /INVALID_AGENCY_PUBLISHER_TOTALS/);
+    assert.throws(() => summarizeAgencyPublisherDiamonds([
+      { recipientId: "publisher-a", diamondReward: -1n }
+    ]), /INVALID_AGENCY_PUBLISHER_TOTALS/);
   });
   await t.test("uses Istanbul calendar month boundaries", () => {
     const window = getIstanbulMonthWindow(new Date("2026-12-26T12:00:00.000Z"));
