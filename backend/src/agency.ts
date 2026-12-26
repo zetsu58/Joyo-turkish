@@ -170,6 +170,9 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
        AND am."agencyId" = ${params.data.agencyId}::uuid
        AND am."status" = 'ACTIVE'
        AND am."role" = 'PUBLISHER'
+      INNER JOIN "User" u
+        ON u."id" = rg."recipientId"
+       AND u."status" = 'ACTIVE'
       WHERE rg."createdAt" >= GREATEST(${startsAt}, am."joinedAt")
         AND rg."createdAt" < ${endsAt}
       GROUP BY rg."recipientId"
