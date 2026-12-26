@@ -55,7 +55,10 @@ for name, content in [
         valid = False
     check(f"XML parse: {name}", valid, "XML is well-formed")
 
-refs = re.findall(r'@(?:drawable|mipmap|string)/([A-Za-z0-9_]+)', manifest + adaptive + round_adaptive + foreground)
+refs = re.findall(
+    r'@(?:drawable|mipmap|string)/([A-Za-z0-9_]+)',
+    manifest + adaptive + round_adaptive + foreground + background + logo + monochrome + legacy + legacy_round,
+)
 resource_dirs = [APP / "res"]
 available = set()
 for directory in resource_dirs:
@@ -63,8 +66,11 @@ for directory in resource_dirs:
         for path in directory.rglob("*"):
             if path.is_file():
                 available.add(path.stem)
-check("referenced resources", all(ref in available or ref in {"app_name"} for ref in refs),
-      "Manifest/adaptive icon resource references resolve in source tree")
+missing_refs = sorted({ref for ref in refs if ref not in available and ref != "app_name"})
+check("referenced resources", not missing_refs,
+      "All referenced drawable/mipmap resources resolve" if not missing_refs else f"Missing resources: {missing_refs}")
+check("monochrome not reused as full-color", "@drawable/joyo_launcher_monochrome" not in foreground,
+      "Themed monochrome asset is separate from the normal foreground")
 
 failed = [item for item in checks if not item[1]]
 for name, ok, detail in checks:
