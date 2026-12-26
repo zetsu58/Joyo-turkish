@@ -772,7 +772,7 @@ Discovery UI follow-up: the profile card now exposes a confirmation step for blo
 ## Monthly agency incentive preview status
 
 - Added read-only owner/admin endpoint `GET /api/v1/agency/:agencyId/incentives/monthly`.
-- P2/P3 arithmetic is isolated in `src/agency-incentives.ts` with unit tests for inclusive boundaries, additive rates, BigInt rounding, invalid inputs, and Istanbul month boundaries.
+- P2/P3 arithmetic is isolated in `src/agency-incentives.ts` with unit tests for inclusive boundaries, additive rates, BigInt rounding, invalid inputs, and Istanbul month boundaries. Policy validation now rejects malformed tiers, duplicate thresholds, decreasing rates, and combined rates above 100%; P3 tiers are evaluated by the highest qualifying threshold regardless of declaration order.
 - P2 2% base threshold is not present in the supplied reference image and currently uses a provisional zero-diamond threshold.
 - P3 active publisher currently means at least 10,000 monthly eligible gift diamonds. This is a provisional placeholder, not a confirmed business rule.
 - Preview includes direct active publisher members only; gift earnings before each publisher joined the agency are excluded; child-agency roll-up is not enabled. Inactive user accounts are excluded from the SQL aggregation.
