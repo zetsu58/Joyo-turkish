@@ -1013,11 +1013,13 @@ fun ActiveVoiceRoomScreen(
 
                 IconButton(
                     onClick = {
-                        if (chatInput.isNotBlank()) {
-                            onSendMessage(chatInput)
+                        val message = chatInput.trim()
+                        if (message.isNotEmpty()) {
+                            onSendMessage(message)
                             chatInput = ""
                         }
                     },
+                    enabled = chatInput.isNotBlank(),
                     modifier = Modifier
                         .size(46.dp)
                         .background(MaterialTheme.colorScheme.primary, CircleShape)
