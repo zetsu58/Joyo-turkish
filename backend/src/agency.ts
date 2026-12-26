@@ -1120,7 +1120,7 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
             if (existing) return false;
             const commission = await tx.agencyNetworkCommission.create({ data: {
               periodKey: body.data.periodKey, sourceAgencyId: source.id, beneficiaryAgencyId: payout.beneficiary.id,
-              commissionKind: payout.kind, eligibleDiamonds: eligible, rateBps: payout.rate, commissionDiamonds
+              commissionKind: payout.kind, eligibleDiamonds: eligible, rateBps: payout.rate, commissionDiamonds, status: "ACCRUED"
             }});
             // Accrue the calculated commission only. Wallet credit is deliberately
             // withheld until the finance policy and audited approval flow are finalized.
