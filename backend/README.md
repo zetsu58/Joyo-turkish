@@ -352,7 +352,7 @@ For the complete step-by-step local backend and Android verification procedure, 
 ## Monthly agency P2/P3 incentive preview
 
 - `GET /api/v1/agency/:agencyId/incentives/monthly` is a read-only, owner/admin-only preview endpoint.
-- It aggregates settled room-gift diamond rewards for direct active publisher memberships within the Istanbul calendar month. Child-agency production is not rolled into a parent agency in this first version, preventing accidental double counting.
+- It aggregates successful room-gift diamond rewards for direct active publisher memberships within the Istanbul calendar month, starting no earlier than each publisher’s agency join timestamp. Child-agency production is not rolled into a parent agency in this first version, preventing accidental double counting.
 - P2 reference tiers are 9,850,000 diamonds => 3% and 10,070,000 => 4%; the 2% base tier is provisional because the reference image did not show its qualifying threshold.
 - P3 reference tiers are 37 active publishers => 1% and 38 => 2%. The first-pass active definition is at least 10,000 eligible gift diamonds per publisher in the month. This is provisional and must be approved/versioned before financial settlement.
 - The endpoint returns estimated reward diamonds only. USD/TRY conversion, finalized periods, wallet credits, and payouts are deliberately disabled until finance policy and audit-ledger requirements are approved.
