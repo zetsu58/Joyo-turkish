@@ -7,6 +7,7 @@ export type AgencyIncentivePolicy = {
 
 export const ACTIVE_PUBLISHER_MIN_MONTHLY_DIAMONDS = 10_000n;
 export const AGENCY_INCENTIVE_POLICY_VERSION = "monthly-agency-incentives-v1-provisional";
+export const AGENCY_HIERARCHY_COMMISSION_POLICY_VERSION = "hierarchy-commission-v1";
 
 export const DEFAULT_AGENCY_INCENTIVE_POLICY: AgencyIncentivePolicy = {
   // The supplied reference image shows a 2% estimate but does not expose its
