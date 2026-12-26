@@ -1085,16 +1085,22 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
     const agencies = await prisma.agency.findMany({ where: { status: "ACTIVE" }, include: { parentAgency: { include: { parentAgency: true } } } });
     const results: Array<{ sourceAgencyId: string; beneficiaryAgencyId: string; kind: string; diamonds: string }> = [];
     for (const source of agencies) {
-      const publisherMemberships = await prisma.agencyMember.findMany({
-        where: { agencyId: source.id, role: "PUBLISHER", status: "ACTIVE" },
-        select: { userId: true }
-      });
-      if (publisherMemberships.length === 0) continue;
-      const giftAggregate = await prisma.roomGift.aggregate({
-        where: { recipientId: { in: publisherMemberships.map(member => member.userId) }, createdAt: { gte: startsAt, lt: endsAt } },
-        _sum: { diamondReward: true }
-      });
-      const eligible = giftAggregate._sum.diamondReward ?? 0n;
+      // Only gifts earned while the publisher belonged to this agency and while
+      // the account was active are eligible for the closed Istanbul month.
+      const publisherTotals = await prisma.$queryRaw<Array<{ recipientId: string; diamondReward: string }>>`
+        SELECT rg."recipientId" AS "recipientId", SUM(rg."diamondReward")::text AS "diamondReward"
+        FROM "RoomGift" rg
+        INNER JOIN "AgencyMember" am
+          ON am."userId" = rg."recipientId"
+         AND am."agencyId" = ${source.id}::uuid
+         AND am."role" = 'PUBLISHER'
+         AND am."status" = 'ACTIVE'
+        INNER JOIN "User" u ON u."id" = rg."recipientId" AND u."status" = 'ACTIVE'
+        WHERE rg."createdAt" >= GREATEST(${startsAt}, am."joinedAt")
+          AND rg."createdAt" < ${endsAt}
+        GROUP BY rg."recipientId"
+      `;
+      const eligible = publisherTotals.reduce((sum, item) => sum + BigInt(item.diamondReward), 0n);
       if (eligible <= 0n) continue;
       const upper = source.hierarchyRole === "SUB" ? source.parentAgency : null;
       const management = source.hierarchyRole === "SUB" ? source.parentAgency?.parentAgency : source.hierarchyRole === "UPPER" ? source.parentAgency : null;
