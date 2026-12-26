@@ -160,21 +160,25 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
 
     const now = new Date();
     const { startsAt, endsAt } = getIstanbulMonthWindow(now);
-    const memberships = await prisma.agencyMember.findMany({
-      where: { agencyId: params.data.agencyId, status: "ACTIVE", role: "PUBLISHER", agency: { status: "ACTIVE" } },
-      select: { userId: true }
-    });
-    const publisherIds = memberships.map(item => item.userId);
-    const grouped = publisherIds.length ? await prisma.roomGift.groupBy({
-      by: ["recipientId"],
-      where: { recipientId: { in: publisherIds }, createdAt: { gte: startsAt, lt: endsAt } },
-      _sum: { diamondReward: true }
-    }) : [];
+    // Count gifts only from the publisher's agency-join timestamp onward. A publisher
+    // must not carry gifts earned before joining this agency into its monthly quota.
+    const grouped = await prisma.$queryRaw<Array<{ recipientId: string; diamondReward: bigint }>>`
+      SELECT rg."recipientId" AS "recipientId", SUM(rg."diamondReward") AS "diamondReward"
+      FROM "RoomGift" rg
+      INNER JOIN "AgencyMember" am
+        ON am."userId" = rg."recipientId"
+       AND am."agencyId" = ${params.data.agencyId}::uuid
+       AND am."status" = 'ACTIVE'
+       AND am."role" = 'PUBLISHER'
+      WHERE rg."createdAt" >= GREATEST(${startsAt}, am."joinedAt")
+        AND rg."createdAt" < ${endsAt}
+      GROUP BY rg."recipientId"
+    `;
     // RoomGift rows are created only after the gift transaction succeeds; aggregate each
     // distinct publisher once and keep all financial arithmetic in the pure policy module.
     const result = summarizeAgencyPublisherDiamonds(grouped.map(item => ({
       recipientId: item.recipientId,
-      diamondReward: item._sum.diamondReward ?? 0n
+      diamondReward: item.diamondReward
     })));
     const { eligibleDiamonds, activePublishers: activePublisherCount } = result;
     const nextP2 = result.p2NextTargetDiamonds;
