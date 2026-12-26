@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { FastifyInstance } from "fastify";
 import { config } from "./config.js";
 import { prisma } from "./db.js";
+import { calculateAgencyIncentives, getIstanbulMonthWindow } from "./agency-incentives.js";
 
 const accessKey = new TextEncoder().encode(config.JWT_ACCESS_SECRET);
 
@@ -141,6 +142,60 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
       thresholds: PUBLISHER_WEEKLY_BONUS_THRESHOLDS.map(asString)
     }
   }));
+
+  // Monthly P2/P3 agency incentive preview. Only the agency owner/admin may inspect it.
+  // This endpoint is read-only; settlement and wallet credit are intentionally separate.
+  app.get("/api/v1/agency/:agencyId/incentives/monthly", { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } }, async (req, reply) => {
+    reply.header("Cache-Control", "private, no-store, max-age=0");
+    reply.header("Vary", "Authorization");
+    const userId = await requireVerifiedUser(req, reply);
+    if (!userId) return;
+    const params = z.object({ agencyId: z.string().uuid() }).safeParse(req.params);
+    if (!params.success) return reply.code(400).send({ error: "INVALID_AGENCY_ID" });
+    const manager = await prisma.agencyMember.findFirst({
+      where: { agencyId: params.data.agencyId, userId, status: "ACTIVE", role: { in: ["OWNER", "ADMIN"] }, agency: { status: "ACTIVE" } },
+      select: { id: true }
+    });
+    if (!manager) return reply.code(403).send({ error: "AGENCY_PERMISSION_DENIED" });
+
+    const now = new Date();
+    const { startsAt, endsAt } = getIstanbulMonthWindow(now);
+    const memberships = await prisma.agencyMember.findMany({
+      where: { agencyId: params.data.agencyId, status: "ACTIVE", role: "PUBLISHER", agency: { status: "ACTIVE" } },
+      select: { userId: true }
+    });
+    const publisherIds = memberships.map(item => item.userId);
+    const grouped = publisherIds.length ? await prisma.roomGift.groupBy({
+      by: ["recipientId"],
+      where: { recipientId: { in: publisherIds }, createdAt: { gte: startsAt, lt: endsAt } },
+      _sum: { diamondReward: true }
+    }) : [];
+    const eligibleDiamonds = grouped.reduce((sum, item) => sum + (item._sum.diamondReward ?? 0n), 0n);
+    // Provisional P3 activity rule: at least 10,000 settled gift diamonds in this month.
+    // Make this a versioned admin policy before enabling financial settlement.
+    const activePublisherCount = grouped.filter(item => (item._sum.diamondReward ?? 0n) >= 10_000n).length;
+    const result = calculateAgencyIncentives({ eligibleDiamonds, activePublishers: activePublisherCount });
+    const nextP2 = result.p2NextTargetDiamonds;
+    const nextP3 = result.p3NextTarget;
+    return {
+      periodStartsAt: startsAt.toISOString(),
+      periodEndsAt: endsAt.toISOString(),
+      eligibleDiamonds: eligibleDiamonds.toString(),
+      activePublishers: activePublisherCount,
+      p2RatePercent: result.p2RatePercent,
+      p2NextTargetDiamonds: nextP2?.minDiamonds.toString() ?? null,
+      p2NextRatePercent: nextP2?.ratePercent ?? null,
+      p3RatePercent: result.p3RatePercent,
+      p3NextPublisherTarget: nextP3?.minActivePublishers ?? null,
+      p3NextRatePercent: nextP3?.ratePercent ?? null,
+      estimatedRewardDiamonds: result.estimatedRewardDiamonds.toString(),
+      estimatedRewardTry: null,
+      usdTryRate: null,
+      diamondsPerUsd: null,
+      isFinalized: false,
+      policyVersion: "monthly-agency-incentives-v1-provisional"
+    };
+  });
 
   app.get("/api/v1/agency/me", async (req, reply) => {
     const userId = await requireVerifiedUser(req, reply); if (!userId) return;
