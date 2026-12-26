@@ -31,6 +31,16 @@ describe("monthly agency incentives", () => {
     expect(calculateAgencyIncentives({ eligibleDiamonds: 101n, activePublishers: 37 }).estimatedRewardDiamonds).toBe(3n);
   });
 
+  it("keeps the provisional two-percent base below the first published tier", () => {
+    expect(calculateAgencyIncentives({ eligibleDiamonds: 9_849_999n, activePublishers: 0 }).p2RatePercent).toBe(2);
+  });
+
+  it("returns no P3 tier when publisher count is below the first threshold", () => {
+    const result = calculateAgencyIncentives({ eligibleDiamonds: 0n, activePublishers: 0 });
+    expect(result.p3RatePercent).toBe(0);
+    expect(result.p3NextTarget?.minActivePublishers).toBe(37);
+  });
+
   it("supports an explicitly configured P2 base threshold", () => {
     const policy = { ...DEFAULT_AGENCY_INCENTIVE_POLICY, p2BaseMinDiamonds: 1_000n };
     expect(calculateAgencyIncentives({ eligibleDiamonds: 999n, activePublishers: 0, policy }).p2RatePercent).toBe(0);
