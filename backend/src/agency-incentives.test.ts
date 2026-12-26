@@ -199,6 +199,16 @@ test("monthly agency incentives", async (t) => {
     assert.equal(window.startsAt.toISOString(), "2026-11-30T21:00:00.000Z");
     assert.equal(window.endsAt.toISOString(), "2026-12-31T21:00:00.000Z");
   });
+  await t.test("resolves leap-year February settlement boundaries", () => {
+    const window = getIstanbulMonthWindowForPeriod("2028-02");
+    assert.equal(window.startsAt.toISOString(), "2028-01-31T21:00:00.000Z");
+    assert.equal(window.endsAt.toISOString(), "2028-02-29T21:00:00.000Z");
+  });
+  await t.test("resolves January settlement across the prior year", () => {
+    const window = getIstanbulMonthWindowForPeriod("2027-01");
+    assert.equal(window.startsAt.toISOString(), "2026-12-31T21:00:00.000Z");
+    assert.equal(window.endsAt.toISOString(), "2027-01-31T21:00:00.000Z");
+  });
   await t.test("rejects invalid hierarchy settlement period keys", () => {
     for (const key of ["2026-00", "2026-13", "2026-1", "1999-12", "2026-12-extra"]) {
       assert.throws(() => getIstanbulMonthWindowForPeriod(key), /INVALID_PERIOD_KEY/);
