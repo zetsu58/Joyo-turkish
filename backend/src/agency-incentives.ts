@@ -92,7 +92,7 @@ export function summarizeAgencyPublisherDiamonds(
   let eligibleDiamonds = 0n;
   let activePublishers = 0;
   for (const item of publisherDiamondTotals) {
-    if (!item.recipientId || uniqueRecipients.has(item.recipientId) || item.diamondReward < 0n) {
+    if (typeof item.recipientId !== "string" || !item.recipientId.trim() || uniqueRecipients.has(item.recipientId) || typeof item.diamondReward !== "bigint" || item.diamondReward < 0n) {
       throw new Error("INVALID_AGENCY_PUBLISHER_TOTALS");
     }
     uniqueRecipients.add(item.recipientId);
