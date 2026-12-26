@@ -147,6 +147,12 @@ test("monthly agency incentives", async (t) => {
     };
     assert.throws(() => validateAgencyIncentivePolicy(overCap), /INVALID_AGENCY_INCENTIVE_POLICY/);
   });
+  await t.test("rejects fractional or negative incentive rates", () => {
+    const fractional = { ...DEFAULT_AGENCY_INCENTIVE_POLICY, p2BaseRatePercent: 2.5 };
+    const negative = { ...DEFAULT_AGENCY_INCENTIVE_POLICY, p3Tiers: [{ minActivePublishers: 1, ratePercent: -1 }] };
+    assert.throws(() => validateAgencyIncentivePolicy(fractional), /INVALID_AGENCY_INCENTIVE_POLICY/);
+    assert.throws(() => validateAgencyIncentivePolicy(negative), /INVALID_AGENCY_INCENTIVE_POLICY/);
+  });
   await t.test("rejects invalid P3 thresholds and negative P2 thresholds", () => {
     const badP3 = { ...DEFAULT_AGENCY_INCENTIVE_POLICY, p3Tiers: [{ minActivePublishers: 0, ratePercent: 1 }] };
     const badP2 = { ...DEFAULT_AGENCY_INCENTIVE_POLICY, p2Tiers: [{ minDiamonds: -1n, ratePercent: 2 }] };
