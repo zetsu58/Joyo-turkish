@@ -96,3 +96,11 @@ The isolated backend test setup, Android emulator URL configuration, and local v
 - Until the monthly agency incentive endpoint and its auditable period snapshot are implemented, the screen intentionally shows an explicit not-connected state rather than fabricated sample earnings.
 - Existing **Yayıncı Kotası** remains the separate weekly publisher reward flow. The two systems must not be conflated.
 - **Outstanding:** implement and test the monthly agency incentive backend contract, connect Retrofit/Repository/ViewModel state, add Compose screenshot/UI tests, and run Android Gradle compilation before treating the screen as release-ready.
+
+## Monthly agency incentives (P2/P3)
+
+- Agency Hub now has a dedicated **Ajans Teşvikleri** tab, separate from the existing weekly publisher quota.
+- The Android screen fetches the monthly owner/admin preview through the backend and displays period dates, eligible diamonds, active publisher count, P2/P3 rates, next targets, and estimated diamond reward.
+- The backend preview uses Istanbul calendar months and direct active publisher memberships only. It does not roll child-agency production into parent agencies.
+- **Provisional business rule:** P3 currently counts a publisher as active at 10,000 eligible gift diamonds in the month. P2 starts at 2% with a provisional zero-diamond base, then 3% at 9,850,000 and 4% at 10,070,000. These assumptions require business approval before payout.
+- The endpoint is read-only. No monthly incentive wallet credit or payout is enabled.
