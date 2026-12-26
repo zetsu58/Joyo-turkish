@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   ACTIVE_PUBLISHER_MIN_MONTHLY_DIAMONDS,
   AGENCY_INCENTIVE_POLICY_VERSION,
+  AGENCY_HIERARCHY_COMMISSION_POLICY_VERSION,
   calculateAgencyIncentives,
   calculateBasisPointCommission,
   DEFAULT_AGENCY_INCENTIVE_POLICY,
@@ -17,6 +18,7 @@ test("monthly agency incentives", async (t) => {
   await t.test("exposes versioned provisional policy metadata", () => {
     assert.equal(ACTIVE_PUBLISHER_MIN_MONTHLY_DIAMONDS, 10_000n);
     assert.match(AGENCY_INCENTIVE_POLICY_VERSION, /provisional/);
+    assert.equal(AGENCY_HIERARCHY_COMMISSION_POLICY_VERSION, "hierarchy-commission-v1");
   });
   await t.test("keeps P2 and P3 independent and adds them", () => {
     const result = calculateAgencyIncentives({ eligibleDiamonds: 10_070_000n, activePublishers: 38 });
