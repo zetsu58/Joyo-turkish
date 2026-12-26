@@ -12,6 +12,8 @@ Additive production API for the existing Kotlin/Jetpack Compose Android applicat
 
 ## Validation commands
 
+- `npm run db:migrations:check` checks migration naming, provider lock and non-empty SQL files without connecting to a database.
+- `npm run test:migrations:checker` runs fixture-based regression cases for valid and invalid migration layouts.
 - `npm run db:validate` checks the Prisma schema against the configured datasource without applying migrations.
 - `npm run build` compiles the TypeScript API.
 - `npm run test:unit` runs the backend pure/unit regression suite.
