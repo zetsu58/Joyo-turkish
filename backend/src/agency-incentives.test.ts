@@ -109,6 +109,14 @@ test("monthly agency incentives", async (t) => {
     };
     assert.throws(() => validateAgencyIncentivePolicy(overCap), /INVALID_AGENCY_INCENTIVE_POLICY/);
   });
+  await t.test("returns exact P2 and P3 target boundaries", () => {
+    const atP2Tier = calculateAgencyIncentives({ eligibleDiamonds: 10_070_000n, activePublishers: 38 });
+    assert.equal(atP2Tier.p2RatePercent, 4);
+    assert.equal(atP2Tier.p3RatePercent, 2);
+    assert.equal(atP2Tier.totalRatePercent, 6);
+    assert.equal(atP2Tier.p2NextTargetDiamonds, null);
+    assert.equal(atP2Tier.p3NextTarget, null);
+  });
   await t.test("handles February leap-year and year rollover boundaries", () => {
     const february = getIstanbulMonthWindow(new Date("2028-02-14T12:00:00.000Z"));
     assert.equal(february.startsAt.toISOString(), "2028-01-31T21:00:00.000Z");
