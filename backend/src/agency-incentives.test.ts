@@ -1,11 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
+  ACTIVE_PUBLISHER_MIN_MONTHLY_DIAMONDS,
+  AGENCY_INCENTIVE_POLICY_VERSION,
   calculateAgencyIncentives,
   DEFAULT_AGENCY_INCENTIVE_POLICY,
   getIstanbulMonthWindow
 } from "./agency-incentives.js";
 
 describe("monthly agency incentives", () => {
+  it("exposes a versioned provisional policy and active-publisher threshold", () => {
+    expect(ACTIVE_PUBLISHER_MIN_MONTHLY_DIAMONDS).toBe(10_000n);
+    expect(AGENCY_INCENTIVE_POLICY_VERSION).toContain("provisional");
+  });
+
   it("keeps P2 and P3 rates independent and adds them", () => {
     const result = calculateAgencyIncentives({ eligibleDiamonds: 10_070_000n, activePublishers: 38 });
     expect(result.p2RatePercent).toBe(4);
