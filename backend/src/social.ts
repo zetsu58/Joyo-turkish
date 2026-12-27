@@ -162,7 +162,7 @@ export async function registerSocialRoutes(app: FastifyInstance) {
       }
     });
     return { moments: posts.map(post => ({
-      id: post.id, authorId: post.authorId, actorRef: createSocialActorRef(post.authorId, userId), authorUsername: post.author.profile?.anonymousEverywhere ? "Gizli Kişi" : (post.author.profile?.username ?? null),
+      id: post.id, authorId: post.author.profile?.anonymousEverywhere ? null : post.authorId, actorRef: createSocialActorRef(post.authorId, userId), authorUsername: post.author.profile?.anonymousEverywhere ? "Gizli Kişi" : (post.author.profile?.username ?? null),
       authorCity: post.author.profile?.city ?? "",
       body: post.body, mediaAssetId: post.mediaAssetId, activeRoomId: post.activeRoomId,
       isLikedByMe: post.likes.length > 0,
@@ -387,7 +387,7 @@ export async function registerSocialRoutes(app: FastifyInstance) {
       orderBy: { createdAt: "asc" }, take: 100
     });
     return { comments: comments.map(comment => ({
-      id: comment.id, postId: comment.postId, userId: comment.userId,
+      id: comment.id, postId: comment.postId, userId: comment.user.profile?.anonymousEverywhere ? null : comment.userId,
       actorRef: createSocialActorRef(comment.userId, userId),
       username: comment.user.profile?.anonymousEverywhere ? "Gizli Kişi" : (comment.user.profile?.username ?? null), body: comment.body,
       createdAt: comment.createdAt.toISOString()
