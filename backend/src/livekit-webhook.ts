@@ -8,7 +8,7 @@ import { splitMicSessionByUtcWeek } from "./publisher-quota.js";
 
 const eventSchema = z.object({
   event: z.string().min(1).max(64),
-  createdAt: z.number().int().positive().optional(),
+  createdAt: z.union([z.number().int().positive(), z.string().regex(/^[0-9]{1,16}$/)]).optional(),
   room: z.object({ name: z.string().min(1).max(128) }).passthrough(),
   participant: z.object({ identity: z.string().min(1).max(256) }).passthrough().optional(),
   track: z.object({
@@ -29,9 +29,10 @@ function isMicrophoneTrack(track: z.infer<typeof eventSchema>["track"]) {
   return track.source === "MICROPHONE" || track.source === 2;
 }
 
-function eventTime(seconds: number | undefined) {
+function eventTime(seconds: number | string | undefined) {
   const now = Date.now();
-  const value = seconds === undefined ? now : seconds * 1000;
+  const parsedSeconds = seconds === undefined ? undefined : Number(seconds);
+  const value = parsedSeconds === undefined ? now : parsedSeconds * 1000;
   if (!Number.isFinite(value) || value > now + 300_000 || value < now - 30 * 86400000) {
     throw new Error("INVALID_LIVEKIT_EVENT_TIME");
   }
@@ -76,13 +77,13 @@ export async function registerLiveKitWebhookRoutes(app: FastifyInstance) {
     const raw = request.body;
     if (!Buffer.isBuffer(raw) || raw.length === 0) return reply.code(400).send({ error: "INVALID_WEBHOOK_BODY" });
     const authorization = request.headers.authorization;
-    if (typeof authorization !== "string" || !authorization.startsWith("Bearer ")) {
+    if (typeof authorization !== "string" || authorization.length < 20 || authorization.startsWith("Bearer ")) {
       return reply.code(401).send({ error: "WEBHOOK_SIGNATURE_REQUIRED" });
     }
 
     try {
       await verifyLiveKitWebhookSignature(
-        authorization.slice(7), raw, config.LIVEKIT_API_KEY, config.LIVEKIT_API_SECRET
+        authorization, raw, config.LIVEKIT_API_KEY, config.LIVEKIT_API_SECRET
       );
     } catch {
       return reply.code(401).send({ error: "INVALID_WEBHOOK_SIGNATURE" });
