@@ -9,6 +9,6 @@ object PlayAccountObfuscator {
         }
         val digest = MessageDigest.getInstance("SHA-256")
             .digest("joyo-play-account:${userId.lowercase()}".toByteArray(Charsets.UTF_8))
-        return digest.joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, "0") }
+        return digest.joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
     }
 }
