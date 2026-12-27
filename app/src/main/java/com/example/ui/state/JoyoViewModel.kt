@@ -2141,6 +2141,21 @@ class JoyoViewModel(
         }
     }
 
+    fun refreshRemoteVoiceRooms() {
+        if (!voiceAgencyRepository.isRemoteBackendConfigured()) return
+        viewModelScope.launch {
+            voiceAgencyRepository.refreshRemoteVoiceRooms()
+                .onFailure { error ->
+                    _uiState.update {
+                        it.copy(
+                            bannerMessage = error.message ?: "Canlı odalar yenilenemedi.",
+                            bannerIsError = true
+                        )
+                    }
+                }
+        }
+    }
+
     fun refreshDiscovery() {
         val generation = ++discoveryRequestGeneration
         viewModelScope.launch {
