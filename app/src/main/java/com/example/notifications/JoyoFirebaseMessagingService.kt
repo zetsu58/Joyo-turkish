@@ -21,7 +21,6 @@ import kotlinx.coroutines.launch
 
 class JoyoFirebaseMessagingService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
-        val pendingResult = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 withTimeout(8_000) {
@@ -29,8 +28,6 @@ class JoyoFirebaseMessagingService : FirebaseMessagingService() {
                 }
             } catch (_: Exception) {
                 // Startup token sync retries on the next authenticated app launch.
-            } finally {
-                pendingResult.finish()
             }
         }
     }
