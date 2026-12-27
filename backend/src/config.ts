@@ -3,6 +3,7 @@ import { validateIntegrationEnvironment } from "./integration-config-validation.
 const schema = z.object({
   NODE_ENV: z.enum(["development","test","production"]).default("development"),
   PORT: z.coerce.number().int().positive().default(8080),
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(0),
   HOST: z.string().default("0.0.0.0"),
   DATABASE_URL: z.string().min(1),
   JWT_ACCESS_SECRET: z.string().min(32),
