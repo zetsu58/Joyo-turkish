@@ -546,7 +546,7 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
     const rows = await prisma.agencyMessage.findMany({
       where: { agencyId: membership.agencyId, ...(query.data.before ? { createdAt: { lt: new Date(query.data.before) } } : {}) },
       orderBy: { createdAt: "desc" }, take: query.data.limit,
-      include: { author: { select: { id: true, profile: { select: { username: true, avatarUrl: true } } } }
+      include: { author: { select: { id: true, profile: { select: { username: true, avatarUrl: true } } } } }
     });
     return rows.reverse().map(row => ({ id: row.id, authorId: row.authorId, username: row.author.profile?.username ?? "Kullanıcı", avatarUrl: row.author.profile?.avatarUrl ?? null, body: row.body, createdAt: row.createdAt.toISOString() }));
   });
@@ -1081,7 +1081,7 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
     const { startsAt, endsAt } = getIstanbulMonthWindowForPeriod(body.data.periodKey);
     if (!isIstanbulPeriodClosed(body.data.periodKey, new Date())) return reply.code(400).send({ error: "PERIOD_NOT_CLOSED" });
     const agencies = await prisma.agency.findMany({ where: { status: "ACTIVE" }, include: { parentAgency: { include: { parentAgency: true } } } });
-    const results: Array<{ sourceAgencyId: string; beneficiaryAgencyId: string; kind: string; diamonds: string; status: "ACCRUED" }> = [];
+    const results: Array<{ sourceAgencyId: string; beneficiaryAgencyId: string; kind: string; policyVersion: string; diamonds: string; status: "ACCRUED" }> = [];
     for (const source of agencies) {
       // Only gifts earned while the publisher belonged to this agency and while
       // the account was active are eligible for the closed Istanbul month.
