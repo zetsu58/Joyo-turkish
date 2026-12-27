@@ -697,6 +697,11 @@ interface KarsimaApiService {
         @Body body: PrivacySettingsDto
     ): Response<PrivacySettingsDto>
 
+    @GET("api/v1/users/me")
+    suspend fun getCurrentUser(
+        @Header("Authorization") bearerToken: String
+    ): Response<UserProfileDto>
+
     @PUT("api/v1/users/me/profile")
     suspend fun updateProfile(
         @Header("Authorization") bearerToken: String,
