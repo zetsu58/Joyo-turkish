@@ -38,3 +38,9 @@ export function canLinkGoogleIdentity(existingSubject: unknown, incomingSubject:
 export function requiresGoogleLinkReverification(emailVerifiedAt: Date | null): boolean {
   return emailVerifiedAt === null;
 }
+
+
+/** Birth date is an immutable age-gate attribute after initial registration. */
+export function canChangeBirthDate(current: Date, next: Date): boolean {
+  return current.getTime() === next.getTime();
+}
