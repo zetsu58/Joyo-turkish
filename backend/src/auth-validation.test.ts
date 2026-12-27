@@ -55,3 +55,10 @@ test("rejects oversized Google subject", () => {
 test("rejects non-string Google subject", () => {
  assert.equal(canLinkGoogleIdentity(null, 123), false);
 });
+
+
+test("unverified email account requires registration re-confirmation before Google linking", async () => {
+ const { requiresGoogleLinkReverification } = await import("./auth-validation.js");
+ assert.equal(requiresGoogleLinkReverification(null), true);
+ assert.equal(requiresGoogleLinkReverification(new Date("2026-01-01T00:00:00.000Z")), false);
+});
