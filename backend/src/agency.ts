@@ -282,10 +282,81 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
       where: { userId: target.id, status: "ACTIVE", agency: { status: "ACTIVE" } }
     });
     if (current) return reply.code(409).send({ error: "USER_ALREADY_IN_AGENCY" });
-    await prisma.agencyMember.create({
-      data: { agencyId: params.data.agencyId, userId: target.id, role: body.data.role, status: "ACTIVE" }
+    const existingInvite = await prisma.agencyMember.findUnique({
+      where: { agencyId_userId: { agencyId: params.data.agencyId, userId: target.id } }
     });
-    return reply.code(201).send({ accepted: true });
+    if (existingInvite?.status === "ACTIVE") return reply.code(409).send({ error: "USER_ALREADY_IN_AGENCY" });
+    const invite = existingInvite
+      ? await prisma.agencyMember.update({
+          where: { id: existingInvite.id },
+          data: { role: body.data.role, status: "PENDING", joinedAt: new Date() }
+        })
+      : await prisma.agencyMember.create({
+          data: { agencyId: params.data.agencyId, userId: target.id, role: body.data.role, status: "PENDING" }
+        });
+    return reply.code(202).send({ invited: true, invitationId: invite.id, status: invite.status });
+  });
+
+  app.get("/api/v1/agency/invitations", async (req, reply) => {
+    const userId = await requireVerifiedUser(req, reply); if (!userId) return;
+    const invitations = await prisma.agencyMember.findMany({
+      where: { userId, status: "PENDING", agency: { status: "ACTIVE" } },
+      include: { agency: { select: { id: true, name: true } } },
+      orderBy: { joinedAt: "desc" }, take: 50
+    });
+    return { invitations: invitations.map(row => ({
+      invitationId: row.id, agencyId: row.agencyId, agencyName: row.agency.name,
+      role: row.role, invitedAt: row.joinedAt.toISOString()
+    })) };
+  });
+
+  app.post("/api/v1/agency/invitations/:agencyId/accept", async (req, reply) => {
+    const userId = await requireVerifiedUser(req, reply); if (!userId) return;
+    const params = z.object({ agencyId: z.string().uuid() }).safeParse(req.params);
+    if (!params.success) return reply.code(400).send({ error: "INVALID_AGENCY_ID" });
+    const invitation = await prisma.agencyMember.findUnique({
+      where: { agencyId_userId: { agencyId: params.data.agencyId, userId } },
+      include: { agency: { select: { status: true } } }
+    });
+    if (!invitation || invitation.status !== "PENDING" || invitation.agency.status !== "ACTIVE") {
+      return reply.code(404).send({ error: "PENDING_AGENCY_INVITATION_NOT_FOUND" });
+    }
+    const active = await prisma.agencyMember.findFirst({
+      where: { userId, status: "ACTIVE", agency: { status: "ACTIVE" } },
+      select: { id: true }
+    });
+    if (active) return reply.code(409).send({ error: "USER_ALREADY_IN_AGENCY" });
+    const accepted = await prisma.agencyMember.updateMany({
+      where: { id: invitation.id, userId, status: "PENDING" },
+      data: { status: "ACTIVE", joinedAt: new Date() }
+    });
+    if (accepted.count !== 1) return reply.code(409).send({ error: "INVITATION_ALREADY_REVIEWED" });
+    return { accepted: true, agencyId: invitation.agencyId, role: invitation.role };
+  });
+
+  app.post("/api/v1/agency/invitations/:agencyId/decline", async (req, reply) => {
+    const userId = await requireVerifiedUser(req, reply); if (!userId) return;
+    const params = z.object({ agencyId: z.string().uuid() }).safeParse(req.params);
+    if (!params.success) return reply.code(400).send({ error: "INVALID_AGENCY_ID" });
+    const declined = await prisma.agencyMember.deleteMany({
+      where: { agencyId: params.data.agencyId, userId, status: "PENDING" }
+    });
+    if (!declined.count) return reply.code(404).send({ error: "PENDING_AGENCY_INVITATION_NOT_FOUND" });
+    return { declined: true };
+  });
+
+  app.delete("/api/v1/agency/me/membership", async (req, reply) => {
+    const userId = await requireVerifiedUser(req, reply); if (!userId) return;
+    const membership = await prisma.agencyMember.findFirst({
+      where: { userId, status: "ACTIVE", agency: { status: "ACTIVE" } }
+    });
+    if (!membership) return reply.code(404).send({ error: "ACTIVE_AGENCY_MEMBERSHIP_NOT_FOUND" });
+    if (membership.role === "OWNER") return reply.code(409).send({ error: "OWNER_MUST_TRANSFER_AGENCY_FIRST" });
+    await prisma.$transaction([
+      prisma.agencyMember.update({ where: { id: membership.id }, data: { status: "LEFT" } }),
+      prisma.agencyDealerAccount.updateMany({ where: { agencyId: membership.agencyId, dealerUserId: userId, status: "ACTIVE" }, data: { status: "SUSPENDED" } })
+    ]);
+    return { left: true, agencyId: membership.agencyId };
   });
 
 
