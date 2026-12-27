@@ -16,5 +16,5 @@
     <string name="permission_rationale_single">Abbiamo bisogno del permesso del microfono per i match vocali e le stanze live.</string>
     <string name="permission_denied_message">Impossibile accedere al microfono. Abilita il permesso nelle impostazioni.</string>
     <string name="age_gate_error">Joyo è riservato esclusivamente agli utenti maggiorenni (18+).</string>
-    <string name="kvkk_consent_label">Ho letto e accetto le regole della community, l'informativa sulla privacy e la tutela dei dati.</string>
+    <string name="kvkk_consent_label">Ho letto e accetto le regole della community, l\'informativa sulla privacy e la tutela dei dati.</string>
 </resources>
