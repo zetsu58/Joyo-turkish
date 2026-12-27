@@ -190,6 +190,7 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
       const message = error instanceof Error ? error.message : "";
       if (message === "IDEMPOTENCY_KEY_REUSED") return reply.code(409).send({ error: message });
       if (message === "ROOM_NOT_ACTIVE") return reply.code(404).send({ error: message });
+      if (message === "GIFT_BLOCKED_BY_PRIVACY") return reply.code(403).send({ error: message });
       if (message === "ROOM_MEMBERSHIP_REQUIRED" || message === "VIP_REQUIRED_FOR_GIFT" ||
           message === "INSUFFICIENT_COINS") return reply.code(409).send({ error: message });
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
