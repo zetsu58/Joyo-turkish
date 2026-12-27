@@ -473,7 +473,7 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
         metricsWindowStartsAt: startsAt, metricsWindowEndsAt: endsAt,
         grossGiftDiamonds90d: diamonds90d, averageGrossMonthlyDiamonds: monthlyAverage,
         proposedFeeMinor: null, feePolicyVersion: "DIAMOND_AVG_1_5X_V1",
-        publisherConsentAt: new Date(), status: "REQUESTED"
+        publisherConsentAt: null, status: "REQUESTED"
       }
     });
     return reply.code(201).send({
@@ -575,6 +575,7 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
     if (!params.success || !body.success) return reply.code(400).send({ error: "INVALID_TRANSFER_EVIDENCE" });
     const transfer = await prisma.agencyTransfer.findUnique({ where: { id: params.data.transferId } });
     if (!transfer || transfer.status !== "REQUESTED") return reply.code(409).send({ error: "TRANSFER_NOT_AWAITING_NEW_AGENCY_PAYMENT" });
+    if (!transfer.publisherConsentAt) return reply.code(409).send({ error: "PUBLISHER_CONSENT_REQUIRED" });
     if (!await requireAgencyTransferManager(actorId, transfer.toAgencyId)) return reply.code(403).send({ error: "AGENCY_PERMISSION_DENIED" });
     const asset = await prisma.mediaAsset.findFirst({
       where: { id: body.data.evidenceAssetId, userId: actorId, status: "READY", mimeType: { in: ["image/jpeg", "image/png", "image/webp", "application/pdf"] } },
