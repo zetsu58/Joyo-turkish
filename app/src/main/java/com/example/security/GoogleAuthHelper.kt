@@ -63,12 +63,10 @@ object GoogleAuthHelper {
             val credential = result.credential
             if (credential is CustomCredential && credential.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                 val googleCred = GoogleIdTokenCredential.createFrom(credential.data)
-                val googleId = googleCred.id.trim()
-                val email = googleCred.email?.trim()?.takeIf { it.isNotEmpty() }
+                // googleid 1.1.1 exposes the account email through id, not an email property.
+                val email = googleCred.id.trim().takeIf { it.isNotEmpty() }
                     ?: return GoogleSignInOutcome.Error("Google hesabından e-posta bilgisi alınamadı.")
-                if (googleId.isEmpty()) {
-                    return GoogleSignInOutcome.Error("Google hesabının benzersiz kimliği alınamadı.")
-                }
+                val googleId = email
                 GoogleSignInOutcome.Success(
                     GoogleCredentialAccount(
                         googleId = googleId,
