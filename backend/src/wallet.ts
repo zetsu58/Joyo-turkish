@@ -137,6 +137,11 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
         }
         const room = await tx.voiceRoom.findUnique({ where: { id: roomId } });
         if (!room || !room.isActive) throw new Error("ROOM_NOT_ACTIVE");
+        const block = await tx.userBlock.findFirst({
+          where: { OR: [{ blockerId: senderId, blockedId: recipientId }, { blockerId: recipientId, blockedId: senderId }] },
+          select: { id: true }
+        });
+        if (block) throw new Error("GIFT_BLOCKED_BY_PRIVACY");
         const [senderMember, recipientMember] = await Promise.all([
           tx.voiceRoomMember.findUnique({ where: { roomId_userId: { roomId, userId: senderId } } }),
           tx.voiceRoomMember.findUnique({ where: { roomId_userId: { roomId, userId: recipientId } } })
