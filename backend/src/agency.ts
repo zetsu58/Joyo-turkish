@@ -752,10 +752,17 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
           return { duplicate: true, transferId: duplicate.id };
         }
         const dayStart = new Date(); dayStart.setHours(0,0,0,0);
-        const daily = await tx.agencyDealerCoinTransfer.aggregate({
-          where: { dealerAccountId: account.id, createdAt: { gte: dayStart } }, _sum: { coinAmount: true }
-        });
-        if ((daily._sum.coinAmount ?? 0n) + amount > account.dailyLimit) throw new Error("DEALER_DAILY_LIMIT_EXCEEDED");
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${account.id}, 0))`;
+        const [dailyTransfers, dailyDeliveries] = await Promise.all([
+          tx.agencyDealerCoinTransfer.aggregate({
+            where: { dealerAccountId: account.id, createdAt: { gte: dayStart } }, _sum: { coinAmount: true }
+          }),
+          tx.agencyCoinBankDelivery.aggregate({
+            where: { agencyId: account.agencyId, senderUserId: dealerUserId, createdAt: { gte: dayStart } }, _sum: { sourceCoins: true }
+          })
+        ]);
+        const dailyTotal = (dailyTransfers._sum.coinAmount ?? 0n) + (dailyDeliveries._sum.sourceCoins ?? 0n);
+        if (dailyTotal + amount > account.dailyLimit) throw new Error("DEALER_DAILY_LIMIT_EXCEEDED");
         const inventory = await tx.agencyCoinInventory.findUnique({ where: { agencyId: account.agencyId } });
         if (!inventory || inventory.balance < amount) throw new Error("INSUFFICIENT_AGENCY_COIN_STOCK");
         await tx.agencyCoinInventory.update({ where: { agencyId: account.agencyId }, data: { balance: { decrement: amount } } });
@@ -989,6 +996,9 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
     const manager = await requireAgencyTransferManager(actorId, body.data.agencyId);
     const dealer = manager ? null : await prisma.agencyDealerAccount.findFirst({ where: { agencyId: body.data.agencyId, dealerUserId: actorId, status: "ACTIVE", agency: { status: "ACTIVE", starLevel: { in: ["A", "S"] } } } });
     if (!manager && !dealer) return reply.code(403).send({ error: "AGENCY_MANAGER_OR_ACTIVE_DEALER_REQUIRED" });
+    if (body.data.recipientMode === "SELF" && !manager) {
+      return reply.code(403).send({ error: "SELF_DELIVERY_MANAGER_ONLY" });
+    }
     const recipient = body.data.recipientMode === "SELF"
       ? { id: actorId }
       : await prisma.user.findFirst({ where: { status: "ACTIVE", profile: { is: { username: body.data.recipientJoyoId } } }, select: { id: true } });
@@ -1007,11 +1017,19 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
         }
         if (dealer) {
           const dayStart = new Date(); dayStart.setHours(0, 0, 0, 0);
-          const daily = await tx.agencyCoinBankDelivery.aggregate({
-            where: { agencyId: body.data.agencyId, senderUserId: actorId, createdAt: { gte: dayStart } },
-            _sum: { sourceCoins: true }
-          });
-          if ((daily._sum.sourceCoins ?? 0n) + sourceCoins > dealer.dailyLimit) throw new Error("DEALER_DAILY_LIMIT_EXCEEDED");
+          await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${dealer.id}, 0))`;
+          const [dailyDeliveries, dailyTransfers] = await Promise.all([
+            tx.agencyCoinBankDelivery.aggregate({
+              where: { agencyId: body.data.agencyId, senderUserId: actorId, createdAt: { gte: dayStart } },
+              _sum: { sourceCoins: true }
+            }),
+            tx.agencyDealerCoinTransfer.aggregate({
+              where: { dealerAccountId: dealer.id, createdAt: { gte: dayStart } },
+              _sum: { coinAmount: true }
+            })
+          ]);
+          const dailyTotal = (dailyDeliveries._sum.sourceCoins ?? 0n) + (dailyTransfers._sum.coinAmount ?? 0n);
+          if (dailyTotal + sourceCoins > dealer.dailyLimit) throw new Error("DEALER_DAILY_LIMIT_EXCEEDED");
         }
         const inventory = await tx.agencyCoinInventory.findUnique({ where: { agencyId: body.data.agencyId } });
         if (!inventory || inventory.balance < sourceCoins) throw new Error("INSUFFICIENT_AGENCY_COIN_STOCK");
