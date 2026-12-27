@@ -62,3 +62,11 @@ test("unverified email account requires registration re-confirmation before Goog
  assert.equal(requiresGoogleLinkReverification(null), true);
  assert.equal(requiresGoogleLinkReverification(new Date("2026-01-01T00:00:00.000Z")), false);
 });
+
+
+test("birth date cannot be changed after initial registration", async () => {
+ const { canChangeBirthDate } = await import("./auth-validation.js");
+ const original = new Date("1999-01-01T00:00:00.000Z");
+ assert.equal(canChangeBirthDate(original, new Date(original)), true);
+ assert.equal(canChangeBirthDate(original, new Date("2005-01-01T00:00:00.000Z")), false);
+});
