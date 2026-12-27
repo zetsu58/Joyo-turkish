@@ -32,3 +32,9 @@ export function canLinkGoogleIdentity(existingSubject: unknown, incomingSubject:
   if (typeof incomingSubject !== "string" || incomingSubject.length < 1 || incomingSubject.length > 255) return false;
   return existingSubject === null || existingSubject === undefined || existingSubject === "" || existingSubject === incomingSubject;
 }
+
+
+/** Unverified email accounts must re-confirm registration details before Google linking. */
+export function requiresGoogleLinkReverification(emailVerifiedAt: Date | null): boolean {
+  return emailVerifiedAt === null;
+}
