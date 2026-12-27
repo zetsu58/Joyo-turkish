@@ -237,6 +237,15 @@ data class RefreshTokenRequestDto(
 )
 
 @JsonClass(generateAdapter = true)
+data class VerifyEmailRequestDto(val email: String, val code: String)
+@JsonClass(generateAdapter = true)
+data class PasswordResetRequestDto(val email: String)
+@JsonClass(generateAdapter = true)
+data class PasswordResetConfirmRequestDto(val email: String, val code: String, val newPassword: String)
+@JsonClass(generateAdapter = true)
+data class LogoutRequestDto(val refreshToken: String, val deviceId: String)
+
+@JsonClass(generateAdapter = true)
 data class AuthResponseDto(
     val userId: String,
     val accessToken: String,
@@ -589,6 +598,21 @@ interface KarsimaApiService {
 
     @POST("api/v1/auth/refresh")
     suspend fun refreshToken(@Body body: RefreshTokenRequestDto): Response<AuthResponseDto>
+
+    @POST("api/v1/auth/verify-email")
+    suspend fun verifyEmail(@Body body: VerifyEmailRequestDto): Response<Unit>
+
+    @POST("api/v1/auth/resend-verification")
+    suspend fun resendEmailVerification(@Header("Authorization") bearerToken: String): Response<Unit>
+
+    @POST("api/v1/auth/password-reset/request")
+    suspend fun requestPasswordReset(@Body body: PasswordResetRequestDto): Response<Unit>
+
+    @POST("api/v1/auth/password-reset/confirm")
+    suspend fun confirmPasswordReset(@Body body: PasswordResetConfirmRequestDto): Response<Unit>
+
+    @POST("api/v1/auth/logout")
+    suspend fun logout(@Body body: LogoutRequestDto): Response<Unit>
 
 
     @GET("api/v1/progression/me")
