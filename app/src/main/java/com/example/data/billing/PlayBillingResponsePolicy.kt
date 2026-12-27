@@ -7,7 +7,7 @@ object PlayBillingResponsePolicy {
         require(purchaseToken.length in 1..4096) { "Invalid purchase token" }
         return MessageDigest.getInstance("SHA-256")
             .digest(purchaseToken.toByteArray(Charsets.UTF_8))
-            .joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, "0") }
+            .joinToString("") { (it.toInt() and 0xff).toString(16).padStart(2, '0') }
     }
 
     fun isRetryableHttpStatus(statusCode: Int): Boolean =
