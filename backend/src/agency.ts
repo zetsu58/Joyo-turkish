@@ -1194,7 +1194,7 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
     const adminId = await requireVerifiedUser(req, reply); if (!adminId) return;
     if (!hierarchyAdmins.has(adminId)) return reply.code(403).send({ error: "ADMIN_ACCESS_REQUIRED" });
     const body = z.object({
-      agencyId: z.string().uuid(), hierarchyRole: z.enum(["MANAGEMENT","UPPER","INDEPENDENT"]),
+      agencyId: z.string().uuid(), hierarchyRole: z.enum(["MANAGEMENT","UPPER","SUB","INDEPENDENT"]).optional(),
       managementCommissionBps: z.number().int().min(600).max(700),
       upperAgencyCommissionBps: z.number().int().min(100).max(200),
       promotionMonthlyDiamondQuota: z.string().regex(/^(0|[1-9][0-9]{0,14})$/),
@@ -1204,9 +1204,10 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
     if (!body.success) return reply.code(400).send({ error: "INVALID_HIERARCHY_POLICY" });
     const agency = await prisma.agency.findUnique({ where: { id: body.data.agencyId } });
     if (!agency) return reply.code(404).send({ error: "AGENCY_NOT_FOUND" });
+    if (body.data.hierarchyRole && body.data.hierarchyRole !== agency.hierarchyRole) return reply.code(409).send({ error: "HIERARCHY_ROLE_MUST_CHANGE_THROUGH_APPROVED_REQUEST" });
     const [updated] = await prisma.$transaction([
       prisma.agency.update({ where: { id: agency.id }, data: {
-        hierarchyRole: body.data.hierarchyRole, managementCommissionBps: body.data.managementCommissionBps,
+        managementCommissionBps: body.data.managementCommissionBps,
         upperAgencyCommissionBps: body.data.upperAgencyCommissionBps,
         promotionMonthlyDiamondQuota: BigInt(body.data.promotionMonthlyDiamondQuota),
         promotionMinActivePublishers: body.data.promotionMinActivePublishers
