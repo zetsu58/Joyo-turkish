@@ -25,7 +25,7 @@ import { registerPrivacyRoutes } from "./privacy.js";
 import { registerPublisherQuotaRoutes } from "./publisher-quota-routes.js";
 import { registerLiveKitWebhookRoutes } from "./livekit-webhook.js";
 import { getReadiness } from "./health.js";
-import { isSixDigitCode, normalizeAuthEmail, canLinkGoogleIdentity } from "./auth-validation.js";
+import { isSixDigitCode, normalizeAuthEmail, canLinkGoogleIdentity, requiresGoogleLinkReverification } from "./auth-validation.js";
 
 const app = Fastify({
   logger: { level: config.NODE_ENV === "production" ? "info" : "debug", redact: ["req.headers.authorization","req.body.password","req.body.idToken","req.body.refreshToken","req.body.token"] },
@@ -183,7 +183,31 @@ app.post("/api/v1/auth/google", { config: { rateLimit: { max: 10, timeWindow: "1
     const birth=new Date(`${p.data.birthDateIso}T00:00:00.000Z`);
     if(!adult(birth)) return reply.code(403).send({error:"AGE_RESTRICTED"});
     user=await prisma.user.create({data:{email:normalizeAuthEmail(claims.email),googleSubject:claims.sub,birthDate:birth,kvkkAcceptedAt:new Date(),emailVerifiedAt:new Date(),profile:{create:{country:"TR"}}}});
-  } else if(!user.googleSubject) user=await prisma.user.update({where:{id:user.id},data:{googleSubject:claims.sub,emailVerifiedAt:user.emailVerifiedAt??new Date()}});
+  } else if(!user.googleSubject) {
+    const mustReconfirm = requiresGoogleLinkReverification(user.emailVerifiedAt);
+    if (mustReconfirm && (!p.data.birthDateIso || !p.data.kvkkAccepted)) {
+      return reply.code(428).send({ error: "GOOGLE_LINK_REGISTRATION_DETAILS_REQUIRED" });
+    }
+    const birth = mustReconfirm ? new Date(p.data.birthDateIso + "T00:00:00.000Z") : user.birthDate;
+    if (!adult(birth)) return reply.code(403).send({ error: "AGE_RESTRICTED" });
+    user = await prisma.$transaction(async tx => {
+      const linked = await tx.user.update({
+        where: { id: user!.id, googleSubject: null },
+        data: {
+          googleSubject: claims!.sub,
+          emailVerifiedAt: user!.emailVerifiedAt ?? new Date(),
+          ...(mustReconfirm ? { passwordHash: null, birthDate: birth, kvkkAcceptedAt: new Date() } : {})
+        }
+      });
+      if (mustReconfirm) {
+        await tx.refreshSession.updateMany({
+          where: { userId: linked.id, revokedAt: null },
+          data: { revokedAt: new Date() }
+        });
+      }
+      return linked;
+    });
+  }
   if(user.status==="BANNED") {
     await recordBannedDevice(p.data.deviceId, "Cihazla ilişkili hesap kalıcı olarak yasaklandı");
     return reply.code(403).send({error:"ACCOUNT_UNAVAILABLE"});
