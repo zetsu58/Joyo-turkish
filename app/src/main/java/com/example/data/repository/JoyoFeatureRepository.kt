@@ -1359,6 +1359,7 @@ class JoyoFeatureRepository(
     )
 
     suspend fun createActorCallInvite(actorRef: String): Result<DirectCallInviteDto> = runCatching {
+        val api = apiService ?: throw IllegalStateException("Doğrudan arama için sunucu bağlantısı gerekli.")
         require(actorRef.startsWith("v1.") && actorRef.length <= 2048) { "Geçersiz kullanıcı referansı." }
         val token = actorActionToken()
         val response = api.createActorCallInvite("Bearer $token", actorRef, DirectCallInviteCreateRequestDto())
@@ -1367,6 +1368,7 @@ class JoyoFeatureRepository(
     }
 
     suspend fun fetchIncomingCallInvites(): Result<List<DirectCallInviteDto>> = runCatching {
+        val api = apiService ?: throw IllegalStateException("Doğrudan arama için sunucu bağlantısı gerekli.")
         val token = actorActionToken()
         val response = api.fetchIncomingCallInvites("Bearer $token")
         if (!response.isSuccessful) throw IllegalStateException("Gelen çağrılar yüklenemedi (HTTP ${response.code()}).")
@@ -1374,6 +1376,7 @@ class JoyoFeatureRepository(
     }
 
     suspend fun respondToActorCallInvite(inviteId: String, accept: Boolean): Result<Unit> = runCatching {
+        val api = apiService ?: throw IllegalStateException("Doğrudan arama için sunucu bağlantısı gerekli.")
         require(runCatching { UUID.fromString(inviteId) }.isSuccess) { "Geçersiz çağrı daveti." }
         val token = actorActionToken()
         val response = api.respondToCallInvite("Bearer $token", inviteId, DirectCallInviteResponseRequestDto(if (accept) "ACCEPT" else "DECLINE"))
@@ -1381,6 +1384,7 @@ class JoyoFeatureRepository(
     }
 
     suspend fun cancelActorCallInvite(inviteId: String): Result<Unit> = runCatching {
+        val api = apiService ?: throw IllegalStateException("Doğrudan arama için sunucu bağlantısı gerekli.")
         require(runCatching { UUID.fromString(inviteId) }.isSuccess) { "Geçersiz çağrı daveti." }
         val token = actorActionToken()
         val response = api.cancelCallInvite("Bearer $token", inviteId)
@@ -1389,6 +1393,7 @@ class JoyoFeatureRepository(
 
 
     suspend fun fetchDirectCallMediaToken(inviteId: String): Result<DirectCallMediaTokenDto> = runCatching {
+        val api = apiService ?: throw IllegalStateException("Doğrudan arama için sunucu bağlantısı gerekli.")
         require(runCatching { UUID.fromString(inviteId) }.isSuccess) { "Geçersiz çağrı kimliği." }
         val token = actorActionToken()
         val response = api.fetchDirectCallMediaToken("Bearer $token", inviteId)
@@ -1397,6 +1402,7 @@ class JoyoFeatureRepository(
     }
 
     suspend fun endDirectCall(inviteId: String): Result<Unit> = runCatching {
+        val api = apiService ?: throw IllegalStateException("Doğrudan arama için sunucu bağlantısı gerekli.")
         require(runCatching { UUID.fromString(inviteId) }.isSuccess) { "Geçersiz çağrı kimliği." }
         val token = actorActionToken()
         val response = api.endDirectCall("Bearer $token", inviteId)
@@ -1405,6 +1411,7 @@ class JoyoFeatureRepository(
 
 
     suspend fun fetchDirectCallInviteStatus(inviteId: String): Result<DirectCallInviteStatusDto> = runCatching {
+        val api = apiService ?: throw IllegalStateException("Doğrudan arama için sunucu bağlantısı gerekli.")
         require(runCatching { UUID.fromString(inviteId) }.isSuccess) { "Geçersiz çağrı kimliği." }
         val token = actorActionToken()
         val response = api.fetchDirectCallInviteStatus("Bearer $token", inviteId)
