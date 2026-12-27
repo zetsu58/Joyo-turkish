@@ -243,13 +243,13 @@ async function createLiveKitToken(userId: string, roomId: string, displayName: s
     .setIssuer(config.LIVEKIT_API_KEY)
     .setSubject(liveKitIdentity(roomId, userId, hiddenIdentity))
     .setIssuedAt()
-    .setExpirationTime("10m")
+    .setExpirationTime("1m")
     .sign(new TextEncoder().encode(config.LIVEKIT_API_SECRET));
   return {
     url: config.LIVEKIT_URL,
     roomName,
     token,
-    expiresAtMillis: Date.now() + 10 * 60 * 1000
+    expiresAtMillis: Date.now() + 60 * 1000
   };
 }
 
@@ -377,7 +377,7 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
       select: { id: true, expiresAt: true }
     });
     if (activeBan) return reply.code(403).send({ error: "ROOM_BANNED", expiresAt: activeBan.expiresAt?.toISOString() ?? null });
-    if (await hasBlockedRoomPeer(userId, room.id)) {
+    if (userId !== room.hostId && await hasBlockedRoomPeer(userId, room.id)) {
       return reply.code(403).send({ error: "BLOCKED_ROOM_MEMBER" });
     }
     if (room.pinHash && (!body.data.pin || !(await argon2.verify(room.pinHash, body.data.pin)))) {
@@ -609,6 +609,13 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
       select: { userId: true }
     });
     if (!target) return reply.code(404).send({ error: "ROOM_MEMBER_NOT_FOUND" });
+    const targetProfile = await prisma.profile.findUnique({
+      where: { userId: target.userId },
+      select: { hiddenRoomIdentity: true, anonymousEverywhere: true }
+    });
+    if (shouldUseHiddenRoomIdentity(targetProfile?.hiddenRoomIdentity, targetProfile?.anonymousEverywhere)) {
+      return reply.code(404).send({ error: "ROOM_MEMBER_NOT_FOUND" });
+    }
     return { participantKey: roomParticipantKey(room.id, target.userId) };
   });
 
