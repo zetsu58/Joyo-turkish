@@ -492,6 +492,60 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
       select: { id: true }
     });
 
+  app.get("/api/v1/agency/transfers/me", async (req, reply) => {
+    const publisherId = await requireVerifiedUser(req, reply); if (!publisherId) return;
+    const rows = await prisma.agencyTransfer.findMany({
+      where: { publisherId, status: { in: ["REQUESTED", "PROOF_SUBMITTED", "OLD_AGENCY_CONFIRMED", "UNDER_REVIEW"] } },
+      include: { fromAgency: { select: { id: true, name: true } }, toAgency: { select: { id: true, name: true } } },
+      orderBy: { createdAt: "desc" }, take: 20
+    });
+    return { transfers: rows.map(row => ({
+      id: row.id, status: row.status, publisherConsentAt: row.publisherConsentAt?.toISOString() ?? null,
+      fromAgency: row.fromAgency, toAgency: row.toAgency, createdAt: row.createdAt.toISOString()
+    })) };
+  });
+
+  app.post("/api/v1/agency/transfers/:transferId/publisher-consent", async (req, reply) => {
+    const publisherId = await requireVerifiedUser(req, reply); if (!publisherId) return;
+    const params = z.object({ transferId: z.string().uuid() }).safeParse(req.params);
+    const body = z.object({ accepted: z.boolean() }).safeParse(req.body);
+    if (!params.success || !body.success) return reply.code(400).send({ error: "INVALID_TRANSFER_CONSENT" });
+    const transfer = await prisma.agencyTransfer.findUnique({ where: { id: params.data.transferId } });
+    if (!transfer || transfer.publisherId !== publisherId || transfer.status !== "REQUESTED") return reply.code(404).send({ error: "PENDING_PUBLISHER_TRANSFER_NOT_FOUND" });
+    if (!body.data.accepted) {
+      const declined = await prisma.agencyTransfer.updateMany({
+        where: { id: transfer.id, publisherId, status: "REQUESTED", publisherConsentAt: null },
+        data: { status: "PUBLISHER_DECLINED", reviewedAt: new Date(), reviewNote: "Publisher declined transfer" }
+      });
+      if (declined.count !== 1) return reply.code(409).send({ error: "TRANSFER_STATE_CHANGED" });
+      return { accepted: false, status: "PUBLISHER_DECLINED" };
+    }
+    const accepted = await prisma.agencyTransfer.updateMany({
+      where: { id: transfer.id, publisherId, status: "REQUESTED", publisherConsentAt: null },
+      data: { publisherConsentAt: new Date() }
+    });
+    if (accepted.count !== 1) return reply.code(409).send({ error: "TRANSFER_CONSENT_ALREADY_RECORDED" });
+    return { accepted: true, status: "REQUESTED" };
+  });
+
+  app.post("/api/v1/agency/transfers/:transferId/cancel", async (req, reply) => {
+    const actorId = await requireVerifiedUser(req, reply); if (!actorId) return;
+    const params = z.object({ transferId: z.string().uuid() }).safeParse(req.params);
+    if (!params.success) return reply.code(400).send({ error: "INVALID_TRANSFER_ID" });
+    const transfer = await prisma.agencyTransfer.findUnique({ where: { id: params.data.transferId } });
+    if (!transfer || !["REQUESTED", "PROOF_SUBMITTED", "OLD_AGENCY_CONFIRMED"].includes(transfer.status)) return reply.code(409).send({ error: "TRANSFER_NOT_CANCELLABLE" });
+    const isPublisher = transfer.publisherId === actorId;
+    const isFromManager = Boolean(await requireAgencyTransferManager(actorId, transfer.fromAgencyId));
+    const isToManager = Boolean(await requireAgencyTransferManager(actorId, transfer.toAgencyId));
+    if (!isPublisher && !isFromManager && !isToManager) return reply.code(403).send({ error: "TRANSFER_CANCEL_PERMISSION_DENIED" });
+    const canceled = await prisma.agencyTransfer.updateMany({
+      where: { id: transfer.id, status: transfer.status },
+      data: { status: "CANCELED", reviewedByUserId: actorId, reviewedAt: new Date(), reviewNote: "Canceled by authorized participant" }
+    });
+    if (canceled.count !== 1) return reply.code(409).send({ error: "TRANSFER_STATE_CHANGED" });
+    return { canceled: true, status: "CANCELED" };
+  });
+
   app.post("/api/v1/agency/transfers/:transferId/old-agency-confirm", async (req, reply) => {
     const actorId = await requireVerifiedUser(req, reply); if (!actorId) return;
     const params = z.object({ transferId: z.string().uuid() }).safeParse(req.params);
