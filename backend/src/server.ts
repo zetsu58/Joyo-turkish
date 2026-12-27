@@ -13,7 +13,7 @@ import { Prisma } from "@prisma/client";
 import { config } from "./config.js";
 import { lockPushDevice } from "./push-device-lock.js";
 import { prisma } from "./db.js";
-import { sendVerificationEmail } from "./email.js";
+import { sendVerificationEmail, sendPasswordResetEmail } from "./email.js";
 import { registerVoiceRoutes } from "./voice.js";
 import { registerSocialRoutes } from "./social.js";
 import { registerDiscoveryRoutes } from "./discovery.js";
@@ -25,12 +25,12 @@ import { registerPrivacyRoutes } from "./privacy.js";
 import { registerPublisherQuotaRoutes } from "./publisher-quota-routes.js";
 import { registerLiveKitWebhookRoutes } from "./livekit-webhook.js";
 import { getReadiness } from "./health.js";
-import { isSixDigitCode, normalizeAuthEmail, canLinkGoogleIdentity, requiresGoogleLinkReverification } from "./auth-validation.js";
+import { isSixDigitCode, normalizeAuthEmail, canLinkGoogleIdentity, requiresGoogleLinkReverification, canChangeBirthDate } from "./auth-validation.js";
 
 const app = Fastify({
   logger: { level: config.NODE_ENV === "production" ? "info" : "debug", redact: ["req.headers.authorization","req.body.password","req.body.idToken","req.body.refreshToken","req.body.token"] },
   bodyLimit: 1_048_576,
-  trustProxy: true
+  trustProxy: config.TRUST_PROXY_HOPS > 0 ? config.TRUST_PROXY_HOPS : false
 });
 const accessKey = new TextEncoder().encode(config.JWT_ACCESS_SECRET);
 let purgeTimer: NodeJS.Timeout | undefined;
@@ -263,7 +263,7 @@ app.post("/api/v1/auth/password-reset/request", { config: { rateLimit: { max: 5,
       await tx.verificationCode.updateMany({ where: { userId: user.id, purpose: "PASSWORD_RESET", consumedAt: null }, data: { consumedAt: now } });
       await tx.verificationCode.create({ data: { userId: user.id, purpose: "PASSWORD_RESET", codeHash: hash(resetCode), expiresAt: new Date(now.getTime() + 600_000) } });
     });
-    try { await sendVerificationEmail(user.email, resetCode); }
+    try { await sendPasswordResetEmail(user.email, resetCode); }
     catch (error) { req.log.error(error, "password reset email failed"); }
   }
   return { accepted: true };
@@ -390,6 +390,13 @@ app.get("/api/v1/profiles/:userId", { config: { rateLimit: { max: 60, timeWindow
     }
   });
   if (!target?.profile) return reply.code(404).send({ error: "PROFILE_NOT_FOUND" });
+  if (target.id !== viewerId) {
+    const blocked = await prisma.userBlock.findFirst({
+      where: { OR: [{ blockerId: viewerId, blockedId: target.id }, { blockerId: target.id, blockedId: viewerId }] },
+      select: { id: true }
+    });
+    if (blocked) return reply.code(404).send({ error: "PROFILE_NOT_FOUND" });
+  }
   if (target.id !== viewerId && target.profile.protectProfile) {
     return reply.code(403).send({ error: "PROFILE_PROTECTED" });
   }
@@ -448,6 +455,9 @@ app.put("/api/v1/users/me/profile",async(req,reply)=>{
   }).safeParse(req.body);
   if(!p.success) return reply.code(400).send({error:"INVALID_INPUT",details:p.error.flatten()});
   const b=p.data, birth=new Date(`${b.birthDateIso}T00:00:00.000Z`);
+  const existingUser = await prisma.user.findUnique({ where: { id: userId }, select: { birthDate: true } });
+  if (!existingUser) return reply.code(404).send({ error: "USER_NOT_FOUND" });
+  if (!canChangeBirthDate(existingUser.birthDate, birth)) return reply.code(409).send({ error: "BIRTH_DATE_IMMUTABLE" });
   if(!adult(birth)) return reply.code(403).send({error:"AGE_RESTRICTED"});
   if (b.avatarAssetId) {
     const asset = await prisma.mediaAsset.findFirst({
