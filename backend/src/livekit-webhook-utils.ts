@@ -9,13 +9,13 @@ export async function verifyLiveKitWebhookSignature(
     algorithms: ["HS256"]
   });
   const signedDigest = verified.payload.sha256;
-  if (typeof signedDigest !== "string" || !/^[a-f0-9]{64}$/i.test(signedDigest)) {
+  if (typeof signedDigest !== "string") {
     throw new Error("INVALID_WEBHOOK_BODY_DIGEST");
   }
-  const digest = createHash("sha256").update(rawBody).digest("hex");
-  const expected = Buffer.from(digest, "hex");
-  const supplied = Buffer.from(signedDigest, "hex");
-  if (expected.length !== supplied.length || !timingSafeEqual(expected, supplied)) {
+  // LiveKit encodes the SHA-256 digest as standard base64 in the JWT claim.
+  const supplied = Buffer.from(signedDigest, "base64");
+  const digest = createHash("sha256").update(rawBody).digest();
+  if (supplied.length !== digest.length || !timingSafeEqual(digest, supplied)) {
     throw new Error("WEBHOOK_BODY_DIGEST_MISMATCH");
   }
   return verified.payload;
