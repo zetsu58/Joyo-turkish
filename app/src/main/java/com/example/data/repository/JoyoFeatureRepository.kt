@@ -1357,8 +1357,6 @@ class JoyoFeatureRepository(
         val phoneVerified: Boolean,
         val isVip: Boolean
     )
-}
-
 
     suspend fun createActorCallInvite(actorRef: String): Result<DirectCallInviteDto> = runCatching {
         require(actorRef.startsWith("v1.") && actorRef.length <= 2048) { "Geçersiz kullanıcı referansı." }
@@ -1413,3 +1411,4 @@ class JoyoFeatureRepository(
         if (!response.isSuccessful) throw IllegalStateException("Çağrı durumu alınamadı (HTTP ${response.code()}).")
         response.body() ?: throw IllegalStateException("Çağrı durumu yanıtı boş.")
     }
+}
