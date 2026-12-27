@@ -8,7 +8,7 @@ const key = "test-livekit-api-secret-which-is-long-enough";
 const apiKey = "joyo-test-key";
 
 async function signedToken(body: Buffer, secret = key, issuer = apiKey, digestOverride?: string) {
-  const sha256 = digestOverride ?? createHash("sha256").update(body).digest("hex");
+  const sha256 = digestOverride ?? createHash("sha256").update(body).digest("base64");
   return new SignJWT({ sha256 })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuer(issuer)
