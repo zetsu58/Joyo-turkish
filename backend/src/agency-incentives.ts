@@ -138,3 +138,21 @@ export function getIstanbulMonthWindow(now: Date) {
   const endsAt = new Date(Date.UTC(year, month, 1) - 3 * 60 * 60 * 1000);
   return { startsAt, endsAt };
 }
+
+export function getIstanbulWeekWindow(now: Date) {
+  if (!Number.isFinite(now.getTime())) throw new Error("INVALID_DATE");
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Istanbul", year: "numeric", month: "2-digit", day: "2-digit"
+  }).formatToParts(now);
+  const year = Number(parts.find(part => part.type === "year")?.value);
+  const month = Number(parts.find(part => part.type === "month")?.value);
+  const day = Number(parts.find(part => part.type === "day")?.value);
+  if (!year || !month || !day) throw new Error("INVALID_DATE");
+  const localDate = new Date(Date.UTC(year, month - 1, day, 12));
+  const daysSinceMonday = (localDate.getUTCDay() + 6) % 7;
+  const mondayUtcDate = Date.UTC(year, month - 1, day - daysSinceMonday);
+  // Türkiye is UTC+3; each local midnight starts at 21:00 UTC on the prior day.
+  const startsAt = new Date(mondayUtcDate - 3 * 60 * 60 * 1000);
+  const endsAt = new Date(startsAt.getTime() + 7 * 24 * 60 * 60 * 1000);
+  return { startsAt, endsAt };
+}
