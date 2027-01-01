@@ -502,10 +502,23 @@ app.post("/api/v1/users/me/freeze",async(req,reply)=>{
   return reply.code(204).send();
 });
 
-app.delete("/api/v1/users/me",async(req,reply)=>{
-  const userId=await authenticatedUser(req,reply); if(!userId) return;
-  await prisma.user.update({where:{id:userId},data:{status:"PENDING_DELETION",deletionRequestedAt:new Date()}});
-  await prisma.refreshSession.updateMany({where:{userId,revokedAt:null},data:{revokedAt:new Date()}});
+app.delete("/api/v1/users/me", async (req, reply) => {
+  const userId = await authenticatedUser(req, reply);
+  if (!userId) return;
+
+  // Account state and session revocation must commit atomically.
+  const requestedAt = new Date();
+  await prisma.$transaction(async tx => {
+    await tx.user.update({
+      where: { id: userId },
+      data: { status: "PENDING_DELETION", deletionRequestedAt: requestedAt }
+    });
+    await tx.refreshSession.updateMany({
+      where: { userId, revokedAt: null },
+      data: { revokedAt: requestedAt }
+    });
+  });
+
   return reply.code(204).send();
 });
 
