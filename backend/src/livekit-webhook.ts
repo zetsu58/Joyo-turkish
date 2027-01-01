@@ -1,4 +1,5 @@
 import { createHash, createHmac } from "node:crypto";
+import { SignJWT } from "jose";
 import type { FastifyInstance } from "fastify";
 import { isLiveKitEventBeforeJoin, isStaleLiveKitEvent, verifyLiveKitWebhookSignature } from "./livekit-webhook-utils.js";
 import { z } from "zod";
@@ -95,18 +96,52 @@ export async function registerLiveKitWebhookRoutes(app: FastifyInstance) {
     } catch {
       return reply.code(400).send({ error: "INVALID_WEBHOOK_EVENT" });
     }
-    if (!["track_published", "track_unpublished", "track_muted", "track_unmuted", "participant_disconnected"].includes(parsed.event)) {
+    if (!["track_published", "track_unpublished", "track_muted", "track_unmuted", "participant_disconnected", "participant_joined"].includes(parsed.event)) {
       return reply.code(200).send({ received: true, ignored: true });
     }
     const roomMatch = /^joyo_([0-9a-f-]{36})$/i.exec(parsed.room.name);
     if (!roomMatch || !parsed.participant?.identity) {
       return reply.code(400).send({ error: "INVALID_ROOM_OR_PARTICIPANT" });
     }
-    if (parsed.event !== "participant_disconnected" && !isMicrophoneTrack(parsed.track)) {
+    if (!["participant_disconnected", "participant_joined"].includes(parsed.event) && !isMicrophoneTrack(parsed.track)) {
       return reply.code(200).send({ received: true, ignored: true });
     }
 
     const roomId = roomMatch[1];
+    if (parsed.event === "participant_joined") {
+      const member = await resolveMember(roomId, parsed.participant.identity);
+      const activeModeration = member ? await prisma.voiceRoomModerationAction.findFirst({
+        where: {
+          roomId,
+          targetUserId: member.userId,
+          action: { in: ["BAN", "KICK"] },
+          revokedAt: null,
+          OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }]
+        },
+        select: { id: true }
+      }) : null;
+      if (member && !activeModeration) {
+        return reply.code(200).send({ received: true, removed: false });
+      }
+      const adminToken = await new SignJWT({ video: { room: parsed.room.name, roomAdmin: true } })
+        .setProtectedHeader({ alg: "HS256", typ: "JWT" })
+        .setIssuer(config.LIVEKIT_API_KEY)
+        .setSubject("joyo-webhook-enforcer")
+        .setIssuedAt()
+        .setExpirationTime("60s")
+        .sign(new TextEncoder().encode(config.LIVEKIT_API_SECRET));
+      const baseUrl = config.LIVEKIT_URL!.replace(/^wss:/, "https:").replace(/^ws:/, "http:").replace(/\/$/, "");
+      const removal = await fetch(baseUrl + "/twirp/livekit.RoomService/RemoveParticipant", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + adminToken, "Content-Type": "application/json" },
+        body: JSON.stringify({ room: parsed.room.name, identity: parsed.participant.identity })
+      });
+      if (!removal.ok && removal.status !== 404) {
+        request.log.error({ roomId, status: removal.status }, "LiveKit unauthorized participant removal failed");
+        return reply.code(503).send({ error: "UNAUTHORIZED_PARTICIPANT_REMOVAL_FAILED" });
+      }
+      return reply.code(200).send({ received: true, removed: true });
+    }
     let eventAt: Date;
     try { eventAt = eventTime(parsed.createdAt); }
     catch { return reply.code(400).send({ error: "INVALID_LIVEKIT_EVENT_TIME" }); }
