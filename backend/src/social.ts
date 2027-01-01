@@ -132,12 +132,59 @@ export async function registerSocialRoutes(app: FastifyInstance) {
       create: { blockerId: userId, blockedId: target.id },
       update: {}
     });
-    await prisma.friendship.deleteMany({
-      where: { OR: [
-        { requesterId: userId, recipientId: target.id },
-        { requesterId: target.id, recipientId: userId }
-      ] }
+    await prisma.$transaction(async tx => {
+      await tx.friendship.deleteMany({
+        where: { OR: [
+          { requesterId: userId, recipientId: target.id },
+          { requesterId: target.id, recipientId: userId }
+        ] }
+      });
+      await tx.directCallInvite.updateMany({
+        where: {
+          status: { in: ["RINGING", "ACCEPTED"] },
+          OR: [
+            { callerId: userId, calleeId: target.id },
+            { callerId: target.id, calleeId: userId }
+          ]
+        },
+        data: { status: "CANCELLED", respondedAt: new Date() }
+      });
     });
+    if (config.LIVEKIT_URL && config.LIVEKIT_API_KEY && config.LIVEKIT_API_SECRET) {
+      const activeCalls = await prisma.directCallInvite.findMany({
+        where: {
+          status: "CANCELLED",
+          respondedAt: { gte: new Date(Date.now() - 5_000) },
+          OR: [
+            { callerId: userId, calleeId: target.id },
+            { callerId: target.id, calleeId: userId }
+          ]
+        },
+        select: { id: true }
+      });
+      for (const call of activeCalls) {
+        try {
+          const roomName = "joyo_call_" + call.id.replace(/-/g, "");
+          const adminToken = await new SignJWT({ video: { room: roomName, roomAdmin: true } })
+            .setProtectedHeader({ alg: "HS256" })
+            .setIssuer(config.LIVEKIT_API_KEY)
+            .setSubject("joyo-api")
+            .setIssuedAt()
+            .setExpirationTime("60s")
+            .sign(new TextEncoder().encode(config.LIVEKIT_API_SECRET));
+          const base = config.LIVEKIT_URL.replace(/^wss:/, "https:").replace(/^ws:/, "http:").replace(/\/$/, "");
+          const response = await fetch(base + "/twirp/livekit.RoomService/DeleteRoom", {
+            method: "POST",
+            headers: { Authorization: "Bearer " + adminToken, "Content-Type": "application/json" },
+            body: JSON.stringify({ room: roomName }),
+            signal: AbortSignal.timeout(5_000)
+          });
+          if (!response.ok && response.status !== 404) req.log.warn({ status: response.status, inviteId: call.id }, "Blocked direct-call room cleanup failed");
+        } catch (error) {
+          req.log.warn({ err: error, inviteId: call.id }, "Blocked direct-call room cleanup failed");
+        }
+      }
+    }
     return { blocked: true, userId: target.id };
   });
 
