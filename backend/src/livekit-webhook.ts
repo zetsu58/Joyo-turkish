@@ -96,18 +96,48 @@ export async function registerLiveKitWebhookRoutes(app: FastifyInstance) {
     } catch {
       return reply.code(400).send({ error: "INVALID_WEBHOOK_EVENT" });
     }
-    if (!["track_published", "track_unpublished", "track_muted", "track_unmuted", "participant_disconnected", "participant_joined"].includes(parsed.event)) {
+    if (!["track_published", "track_unpublished", "track_muted", "track_unmuted", "participant_disconnected", "participant_joined", "room_finished"].includes(parsed.event)) {
       return reply.code(200).send({ received: true, ignored: true });
     }
     const roomMatch = /^joyo_([0-9a-f-]{36})$/i.exec(parsed.room.name);
-    if (!roomMatch || !parsed.participant?.identity) {
-      return reply.code(400).send({ error: "INVALID_ROOM_OR_PARTICIPANT" });
+    if (!roomMatch) return reply.code(400).send({ error: "INVALID_ROOM" });
+    const roomId = roomMatch[1];
+
+    if (parsed.event === "room_finished") {
+      let finishedAt: Date;
+      try { finishedAt = eventTime(parsed.createdAt); }
+      catch { return reply.code(400).send({ error: "INVALID_LIVEKIT_EVENT_TIME" }); }
+      const payloadHash = createHash("sha256").update(raw).digest("hex");
+      try {
+        await prisma.$transaction(async tx => {
+          await tx.liveKitWebhookReceipt.create({
+            data: { payloadHash, eventName: parsed.event, roomId }
+          });
+          const members = await tx.voiceRoomMember.findMany({
+            where: { roomId },
+            select: { userId: true, micSince: true }
+          });
+          for (const member of members) {
+            if (member.micSince) await accrueSession(tx, member.userId, member.micSince, finishedAt);
+          }
+          await tx.voiceRoom.updateMany({ where: { id: roomId, isActive: true }, data: { isActive: false } });
+          await tx.voiceRoomMember.deleteMany({ where: { roomId } });
+          await tx.liveKitWebhookReceipt.update({ where: { payloadHash }, data: { processedAt: new Date() } });
+        }, { isolationLevel: "Serializable" });
+        return { received: true, roomClosed: true };
+      } catch (error) {
+        if (error && typeof error === "object" && "code" in error && error.code === "P2002") {
+          return reply.code(200).send({ received: true, duplicate: true });
+        }
+        request.log.error({ err: error, roomId }, "LiveKit room-finished cleanup failed");
+        return reply.code(503).send({ error: "ROOM_FINISH_PROCESSING_FAILED" });
+      }
     }
+
+    if (!parsed.participant?.identity) return reply.code(400).send({ error: "INVALID_ROOM_PARTICIPANT" });
     if (!["participant_disconnected", "participant_joined"].includes(parsed.event) && !isMicrophoneTrack(parsed.track)) {
       return reply.code(200).send({ received: true, ignored: true });
     }
-
-    const roomId = roomMatch[1];
     if (parsed.event === "participant_joined") {
       const member = await resolveMember(roomId, parsed.participant.identity);
       const activeModeration = member ? await prisma.voiceRoomModerationAction.findFirst({
