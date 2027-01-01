@@ -161,3 +161,20 @@ test("either privacy switch disabled keeps the public identity", () => {
 test("missing legacy privacy values default to public identity", () => {
   assert.equal(shouldUseHiddenRoomIdentity(undefined, undefined), false);
 });
+
+
+import { canSeeRoomMember } from "./voice-permissions.js";
+
+test("invisible room entry hides a member from ordinary peers", () => {
+  assert.equal(canSeeRoomMember({ viewerId: "peer", viewerRole: "LISTENER", hostId: "host", memberId: "hidden", invisibleRoomEntry: true }), false);
+});
+
+test("invisible room entry does not hide a member from self, host, or moderator", () => {
+  assert.equal(canSeeRoomMember({ viewerId: "hidden", viewerRole: "LISTENER", hostId: "host", memberId: "hidden", invisibleRoomEntry: true }), true);
+  assert.equal(canSeeRoomMember({ viewerId: "host", viewerRole: "HOST", hostId: "host", memberId: "hidden", invisibleRoomEntry: true }), true);
+  assert.equal(canSeeRoomMember({ viewerId: "mod", viewerRole: "MODERATOR", hostId: "host", memberId: "hidden", invisibleRoomEntry: true }), true);
+});
+
+test("visible entry remains visible to ordinary peers", () => {
+  assert.equal(canSeeRoomMember({ viewerId: "peer", viewerRole: "LISTENER", hostId: "host", memberId: "public", invisibleRoomEntry: false }), true);
+});
