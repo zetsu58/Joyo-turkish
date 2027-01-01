@@ -245,7 +245,7 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     });
     const profile = await prisma.profile.findUnique({ where: { userId }, select: { username: true, city: true, anonymousEverywhere: true } });
     return reply.code(201).send({
-      id: post.id, authorId: post.authorId, actorRef: createSocialActorRef(post.authorId, userId), authorUsername: profile?.anonymousEverywhere ? "Gizli Kişi" : (profile?.username ?? null),
+      id: post.id, authorId: profile?.anonymousEverywhere ? null : post.authorId, actorRef: createSocialActorRef(post.authorId, userId), authorUsername: profile?.anonymousEverywhere ? "Gizli Kişi" : (profile?.username ?? null),
       authorCity: profile?.city ?? "", body: post.body, mediaAssetId: post.mediaAssetId,
       activeRoomId: post.activeRoomId, isLikedByMe: false,
       likesCount: 0, commentsCount: 0, createdAt: post.createdAt.toISOString()
