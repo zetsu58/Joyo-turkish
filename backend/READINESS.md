@@ -793,3 +793,10 @@ Discovery UI follow-up: the profile card now exposes a confirmation step for blo
 - Do not treat Actions as the validation source until the repository can start jobs again. From `backend/`, run `npm install` (the repository currently has no `package-lock.json`), `npm run db:migrations:check`, `npm run db:validate` (with a syntactically valid `DATABASE_URL`), `npm run build`, and `npm run test:unit` locally or in another free runner.
 - `db:migrations:check` only inspects migration files; `test:migrations:checker` exercises the checker against isolated temporary fixtures. No migration is applied by these checks or by `preflight`.
 - The local commands have been committed as source changes but have not been executed in this session.
+## Security and lifecycle follow-up (2027-01-01)
+
+- Direct-call blocking: the block endpoint now cancels ringing/accepted invites between the two accounts and attempts to delete the corresponding LiveKit call rooms. Provider cleanup is best-effort and logged; the database state is authoritative.
+- LiveKit room completion: the webhook now accepts room_finished, accrues any open microphone sessions through the event time, marks the JOYO room inactive, and removes persisted room memberships. This supplements the explicit host leave/close endpoints and handles provider-side room termination.
+- Payout identity: withdrawal requests now require both the payout verification timestamp and an active, non-revoked IdentityVerification record. Admin approval/revocation endpoints are guarded by the PAYOUT_VERIFICATION_ADMIN_USER_IDS allowlist. This is not an identity-verification provider integration; the provider flow and operational admin provisioning must exist before payouts can be enabled.
+- Large purchase amounts in the voided-purchase admin response are serialized as decimal strings to avoid JavaScript number precision loss.
+- Validation limitation: these changes were committed and source-reviewed, but no backend TypeScript build, Prisma validation, route integration test, LiveKit provider test, or production deployment was run in this environment.
