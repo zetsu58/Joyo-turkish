@@ -6,7 +6,7 @@ import type { FastifyInstance } from "fastify";
 import { config } from "./config.js";
 import { prisma } from "./db.js";
 import { splitMicSessionByUtcWeek } from "./publisher-quota.js";
-import { canMemberPublishAudio, canModerateTarget, roleAfterModeratorRevocation, roomSeatDemotionPatch, roomSeatPromotionPatch, shouldUseHiddenRoomIdentity, toRoomRosterRole, toRoomTokenRole } from "./voice-permissions.js";
+import { canMemberPublishAudio, canModerateTarget, canSeeRoomMember, roleAfterModeratorRevocation, roomSeatDemotionPatch, roomSeatPromotionPatch, shouldUseHiddenRoomIdentity, toRoomRosterRole, toRoomTokenRole } from "./voice-permissions.js";
 
 const accessKey = new TextEncoder().encode(config.JWT_ACCESS_SECRET);
 const roomCapacities = [8, 10, 12, 14, 16, 17, 20, 24, 30, 48] as const;
@@ -512,7 +512,7 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
     if (!room || !room.isActive) return reply.code(404).send({ error: "ROOM_NOT_FOUND" });
     const membership = await prisma.voiceRoomMember.findUnique({
       where: { roomId_userId: { roomId: room.id, userId } },
-      select: { id: true }
+      select: { id: true, role: true }
     });
     if (!membership) return reply.code(403).send({ error: "ROOM_MEMBERSHIP_REQUIRED" });
     const members = await prisma.voiceRoomMember.findMany({
@@ -526,12 +526,21 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
       select: { blockerId: true, blockedId: true }
     }) : [];
     const blockedIds = new Set(blocks.map(block => block.blockerId === userId ? block.blockedId : block.blockerId));
-    const visibleMembers = members.filter(member => !blockedIds.has(member.userId));
     const profiles = await prisma.profile.findMany({
-      where: { userId: { in: visibleMembers.map(member => member.userId) } },
-      select: { userId: true, username: true, hiddenRoomIdentity: true, anonymousEverywhere: true }
+      where: { userId: { in: members.map(member => member.userId) } },
+      select: { userId: true, username: true, hiddenRoomIdentity: true, anonymousEverywhere: true, invisibleRoomEntry: true }
     });
     const profileByUser = new Map(profiles.map(profile => [profile.userId, profile]));
+    const visibleMembers = members.filter(member =>
+      !blockedIds.has(member.userId) &&
+      canSeeRoomMember({
+        viewerId: userId,
+        viewerRole: membership.role,
+        hostId: room.hostId,
+        memberId: member.userId,
+        invisibleRoomEntry: profileByUser.get(member.userId)?.invisibleRoomEntry
+      })
+    );
     return {
       roomId: room.id,
       participants: visibleMembers.map(member => {
