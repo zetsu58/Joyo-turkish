@@ -101,4 +101,25 @@ class AccountValidationUnitTest {
         now += 61_000L
         limiter.checkAndRecord("login:test@example.com")
     }
+    @Test
+    fun `birth date parser rejects impossible dates and accepts leap day`() {
+        assertTrue(AccountValidators.parseBirthDate("2000-02-29") != null)
+        assertTrue(AccountValidators.parseBirthDate("1900-02-29") == null)
+        assertTrue(AccountValidators.parseBirthDate("2024-04-31") == null)
+        assertTrue(AccountValidators.parseBirthDate("2024-13-01") == null)
+        assertTrue(AccountValidators.parseBirthDate("1899-12-31") == null)
+        assertTrue(AccountValidators.parseBirthDate("2024/01/01") == null)
+    }
+
+    @Test
+    fun `age validation rejects future dates and ages above 110`() {
+        val refCal = Calendar.getInstance().apply {
+            clear()
+            set(2026, Calendar.DECEMBER, 13, 12, 0, 0)
+        }
+        assertTrue(AccountValidators.validateBirthDateAndAge("2027-01-01", refCal) is ValidationResult.Invalid)
+        assertTrue(AccountValidators.validateBirthDateAndAge("1916-12-13", refCal) is ValidationResult.Valid)
+        assertTrue(AccountValidators.validateBirthDateAndAge("1915-12-12", refCal) is ValidationResult.Invalid)
+    }
+
 }
