@@ -8,6 +8,8 @@ import com.example.data.local.UserEntity
 import com.example.data.remote.*
 import com.example.domain.model.*
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
@@ -21,6 +23,8 @@ class RemoteAccountRepository(
     private val api: KarsimaApiService,
     private val mediaUploadRepository: MediaUploadRepository? = null
 ) : LocalAccountRepository(accountDao, sessionStore, featureDao) {
+
+    private val refreshMutex = Mutex()
 
     private fun body(response: retrofit2.Response<*>): Any {
         if (!response.isSuccessful) {
@@ -213,13 +217,34 @@ class RemoteAccountRepository(
     }
 
     override suspend fun refreshAccessTokenIfNeeded(userId: String): Result<SessionTokens> = runCatching {
-        val old = sessionStore.sessionFlow.first().refreshToken ?: throw IllegalStateException("Oturum süresi doldu. Yeniden giriş yap.")
-        val device = sessionStore.getOrCreateDeviceId()
-        val auth = body(api.refreshToken(RefreshTokenRequestDto(old, device))) as AuthResponseDto
-        val tokens = SessionTokens(auth.userId, auth.accessToken, auth.refreshToken, auth.accessExpiresAtMillis, device)
-        sessionStore.saveSession(tokens)
-        runCatching { cacheWithMediaUrl(body(api.getCurrentUser("Bearer " + auth.accessToken)) as UserProfileDto, "Bearer " + auth.accessToken) }
-        tokens
+        refreshMutex.withLock {
+            val current = sessionStore.sessionFlow.first()
+            if (current.userId != userId) {
+                throw IllegalStateException("Oturum değişti. Yeniden giriş yap.")
+            }
+            // A concurrent caller may have completed refresh while this caller waited.
+            val currentAccess = current.accessToken
+            if (!currentAccess.isNullOrBlank() &&
+                current.accessExpiresAtMillis > System.currentTimeMillis() + 60_000L
+            ) {
+                return@withLock SessionTokens(
+                    userId = userId,
+                    accessToken = currentAccess,
+                    refreshToken = current.refreshToken
+                        ?: throw IllegalStateException("Oturum süresi doldu. Yeniden giriş yap."),
+                    accessExpiresAtMillis = current.accessExpiresAtMillis,
+                    deviceId = current.deviceId
+                )
+            }
+            val old = current.refreshToken
+                ?: throw IllegalStateException("Oturum süresi doldu. Yeniden giriş yap.")
+            val device = current.deviceId.ifBlank { sessionStore.getOrCreateDeviceId() }
+            val auth = body(api.refreshToken(RefreshTokenRequestDto(old, device))) as AuthResponseDto
+            val tokens = SessionTokens(auth.userId, auth.accessToken, auth.refreshToken, auth.accessExpiresAtMillis, device)
+            sessionStore.saveSession(tokens)
+            runCatching { cacheWithMediaUrl(body(api.getCurrentUser("Bearer " + auth.accessToken)) as UserProfileDto, "Bearer " + auth.accessToken) }
+            tokens
+        }
     }
 
     override suspend fun requestPhoneVerification(userId: String, phoneNumber: String): Result<String> =
