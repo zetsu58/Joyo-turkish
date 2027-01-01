@@ -6,6 +6,7 @@ type AuthUser = (req: FastifyRequest, reply: FastifyReply) => Promise<string | n
 
 const privacyPatch = z.object({
   anonymousEverywhere: z.boolean().optional(),
+  hiddenRoomIdentity: z.boolean().optional(),
   anonymousLeaderboard: z.boolean().optional(),
   invisibleRoomEntry: z.boolean().optional(),
   hideWinnerNotifications: z.boolean().optional(),
@@ -22,6 +23,7 @@ const privacyPatch = z.object({
 
 const privacySelect = {
   anonymousEverywhere: true,
+  hiddenRoomIdentity: true,
   anonymousLeaderboard: true,
   invisibleRoomEntry: true,
   hideWinnerNotifications: true,
