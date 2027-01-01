@@ -8,6 +8,7 @@ import {
   calculateBasisPointCommission,
   DEFAULT_AGENCY_INCENTIVE_POLICY,
   getIstanbulMonthWindow,
+  getIstanbulWeekWindow,
   getIstanbulMonthWindowForPeriod,
   isIstanbulPeriodClosed,
   summarizeAgencyPublisherDiamonds,
@@ -247,4 +248,20 @@ test("monthly agency incentives", async (t) => {
   await t.test("rejects invalid dates", () => {
     assert.throws(() => getIstanbulMonthWindow(new Date("invalid")), /INVALID_DATE/);
   });
+
+  await t.test("uses Monday-to-Monday Istanbul-local weekly boundaries", () => {
+    const monday = getIstanbulWeekWindow(new Date("2027-01-04T00:30:00.000Z"));
+    assert.equal(monday.startsAt.toISOString(), "2027-01-03T21:00:00.000Z");
+    assert.equal(monday.endsAt.toISOString(), "2027-01-10T21:00:00.000Z");
+    const sundayLate = getIstanbulWeekWindow(new Date("2027-01-10T20:59:59.999Z"));
+    assert.equal(sundayLate.startsAt.toISOString(), "2027-01-03T21:00:00.000Z");
+    assert.equal(sundayLate.endsAt.toISOString(), "2027-01-10T21:00:00.000Z");
+    const nextWeek = getIstanbulWeekWindow(new Date("2027-01-10T21:00:00.000Z"));
+    assert.equal(nextWeek.startsAt.toISOString(), "2027-01-10T21:00:00.000Z");
+    assert.equal(nextWeek.endsAt.toISOString(), "2027-01-17T21:00:00.000Z");
+  });
+  await t.test("rejects invalid dates for Istanbul weekly windows", () => {
+    assert.throws(() => getIstanbulWeekWindow(new Date("invalid")), /INVALID_DATE/);
+  });
+
 });
