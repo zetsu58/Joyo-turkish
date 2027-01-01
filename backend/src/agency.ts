@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { FastifyInstance } from "fastify";
 import { config } from "./config.js";
 import { prisma } from "./db.js";
-import { ACTIVE_PUBLISHER_MIN_MONTHLY_DIAMONDS, AGENCY_INCENTIVE_POLICY_VERSION, AGENCY_HIERARCHY_COMMISSION_POLICY_VERSION, calculateBasisPointCommission, getIstanbulMonthWindow, getIstanbulMonthWindowForPeriod, isIstanbulPeriodClosed, summarizeAgencyPublisherDiamonds } from "./agency-incentives.js";
+import { ACTIVE_PUBLISHER_MIN_MONTHLY_DIAMONDS, AGENCY_INCENTIVE_POLICY_VERSION, AGENCY_HIERARCHY_COMMISSION_POLICY_VERSION, calculateBasisPointCommission, getIstanbulMonthWindow, getIstanbulWeekWindow, getIstanbulMonthWindowForPeriod, isIstanbulPeriodClosed, summarizeAgencyPublisherDiamonds } from "./agency-incentives.js";
 
 const accessKey = new TextEncoder().encode(config.JWT_ACCESS_SECRET);
 
@@ -90,11 +90,7 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
   app.get("/api/v1/agencies/weekly-bonus", async (req, reply) => {
     const userId = await requireVerifiedUser(req, reply);
     if (!userId) return;
-    const now = new Date();
-    const weekStartsAt = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-    const weekday = weekStartsAt.getUTCDay();
-    weekStartsAt.setUTCDate(weekStartsAt.getUTCDate() - ((weekday + 6) % 7));
-    const weekEndsAt = new Date(weekStartsAt.getTime() + 7 * 24 * 60 * 60 * 1000);
+    const { startsAt: weekStartsAt, endsAt: weekEndsAt } = getIstanbulWeekWindow(new Date());
     const [bonus, liveGiftAggregate] = await Promise.all([
       prisma.publisherWeeklyBonus.findUnique({
         where: { userId_weekStartsAt_weekEndsAt: { userId, weekStartsAt, weekEndsAt } }
@@ -387,11 +383,7 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
         });
         if (prior) return { duplicate: true, entry: prior };
 
-        const now = new Date();
-        const weekStartsAt = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-        const weekday = weekStartsAt.getUTCDay();
-        weekStartsAt.setUTCDate(weekStartsAt.getUTCDate() - ((weekday + 6) % 7));
-        const weekEndsAt = new Date(weekStartsAt.getTime() + 7 * 24 * 60 * 60 * 1000);
+        const { startsAt: weekStartsAt, endsAt: weekEndsAt } = getIstanbulWeekWindow(new Date());
         const bonus = await tx.publisherWeeklyBonus.findUnique({
           where: { userId_weekStartsAt_weekEndsAt: { userId, weekStartsAt, weekEndsAt } }
         });
