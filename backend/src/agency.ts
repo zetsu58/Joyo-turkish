@@ -321,17 +321,28 @@ export async function registerAgencyRoutes(app: FastifyInstance) {
     if (!invitation || invitation.status !== "PENDING" || invitation.agency.status !== "ACTIVE") {
       return reply.code(404).send({ error: "PENDING_AGENCY_INVITATION_NOT_FOUND" });
     }
-    const active = await prisma.agencyMember.findFirst({
-      where: { userId, status: "ACTIVE", agency: { status: "ACTIVE" } },
-      select: { id: true }
-    });
-    if (active) return reply.code(409).send({ error: "USER_ALREADY_IN_AGENCY" });
-    const accepted = await prisma.agencyMember.updateMany({
-      where: { id: invitation.id, userId, status: "PENDING" },
-      data: { status: "ACTIVE", joinedAt: new Date() }
-    });
-    if (accepted.count !== 1) return reply.code(409).send({ error: "INVITATION_ALREADY_REVIEWED" });
-    return { accepted: true, agencyId: invitation.agencyId, role: invitation.role };
+    try {
+      await prisma.$transaction(async tx => {
+        const active = await tx.agencyMember.findFirst({
+          where: { userId, status: "ACTIVE", agency: { status: "ACTIVE" } },
+          select: { id: true }
+        });
+        if (active) throw new Error("USER_ALREADY_IN_AGENCY");
+        const accepted = await tx.agencyMember.updateMany({
+          where: { id: invitation.id, userId, status: "PENDING" },
+          data: { status: "ACTIVE", joinedAt: new Date() }
+        });
+        if (accepted.count !== 1) throw new Error("INVITATION_ALREADY_REVIEWED");
+      }, { isolationLevel: "Serializable" });
+      return { accepted: true, agencyId: invitation.agencyId, role: invitation.role };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (message === "USER_ALREADY_IN_AGENCY" || message === "INVITATION_ALREADY_REVIEWED") {
+        return reply.code(409).send({ error: message });
+      }
+      req.log.warn({ err: error, userId, agencyId: invitation.agencyId }, "agency invitation acceptance conflict");
+      return reply.code(409).send({ error: "AGENCY_INVITATION_CONFLICT" });
+    }
   });
 
   app.post("/api/v1/agency/invitations/:agencyId/decline", async (req, reply) => {
