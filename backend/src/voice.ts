@@ -507,7 +507,7 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
     if (!params.success) return reply.code(400).send({ error: "INVALID_INPUT" });
     const room = await prisma.voiceRoom.findUnique({
       where: { id: params.data.roomId },
-      select: { id: true, isActive: true }
+      select: { id: true, hostId: true, isActive: true }
     });
     if (!room || !room.isActive) return reply.code(404).send({ error: "ROOM_NOT_FOUND" });
     const membership = await prisma.voiceRoomMember.findUnique({
