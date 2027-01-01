@@ -800,3 +800,10 @@ Discovery UI follow-up: the profile card now exposes a confirmation step for blo
 - Payout identity: withdrawal requests now require both the payout verification timestamp and an active, non-revoked IdentityVerification record. Admin approval/revocation endpoints are guarded by the PAYOUT_VERIFICATION_ADMIN_USER_IDS allowlist. This is not an identity-verification provider integration; the provider flow and operational admin provisioning must exist before payouts can be enabled.
 - Large purchase amounts in the voided-purchase admin response are serialized as decimal strings to avoid JavaScript number precision loss.
 - Validation limitation: these changes were committed and source-reviewed, but no backend TypeScript build, Prisma validation, route integration test, LiveKit provider test, or production deployment was run in this environment.
+## Follow-up: Play Billing retry and privacy response (2027-01-01)
+
+- Play purchase consume/acknowledge failures no longer return a successful verification response. The API returns HTTP 503 with PLAY_PURCHASE_FINALIZATION_PENDING and retryable=true. Repeating the same idempotent verification request enters the existing-purchase path and retries Google Play finalization without crediting the wallet twice.
+- Anonymous moment creation now omits authorId from the response, matching the feed response behavior; actorRef remains the opaque interaction reference.
+- Hidden room identity is already changed through the tier-gated /api/v1/progression/me/hidden-identity endpoint. It is intentionally not added to the general privacy patch endpoint, which would bypass the progression eligibility check.
+- Several persisted privacy preferences (invisibleRoomEntry, disableGreeting, anonymousLeaderboard, hideProfileViewHistory, hideWinnerNotifications, messageCloudSyncEnabled) still have no corresponding behavior in the currently inspected backend routes. They remain implementation gaps rather than being marked complete.
+- Validation limitation: source changes were re-read on GitHub. Backend build, Prisma validation, unit tests, Google Play sandbox calls, and LiveKit integration tests have not been run.
