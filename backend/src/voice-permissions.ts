@@ -61,3 +61,17 @@ export function shouldUseHiddenRoomIdentity(
 ): boolean {
   return hiddenRoomIdentity === true || anonymousEverywhere === true;
 }
+
+
+/** Invisible room entry hides a member from ordinary peer rosters, never from self/host/moderators. */
+export function canSeeRoomMember(input: {
+  viewerId: string;
+  viewerRole: string | null;
+  hostId: string;
+  memberId: string;
+  invisibleRoomEntry: boolean | null | undefined;
+}): boolean {
+  if (input.viewerId === input.memberId) return true;
+  if (input.viewerId === input.hostId || input.viewerRole === "MODERATOR") return true;
+  return input.invisibleRoomEntry !== true;
+}
