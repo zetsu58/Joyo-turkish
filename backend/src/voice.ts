@@ -569,7 +569,7 @@ export async function registerVoiceRoutes(app: FastifyInstance) {
       where: { roomId_userId: { roomId: room.id, userId } }
     });
     if (!member) return reply.code(403).send({ error: "ROOM_MEMBERSHIP_REQUIRED" });
-    if (await hasBlockedRoomPeer(userId, room.id)) {
+    if (userId !== room.hostId && await hasBlockedRoomPeer(userId, room.id)) {
       return reply.code(403).send({ error: "BLOCKED_ROOM_MEMBER" });
     }
     const profile = await prisma.profile.findUnique({ where: { userId }, select: { username: true, hiddenRoomIdentity: true, anonymousEverywhere: true } });
