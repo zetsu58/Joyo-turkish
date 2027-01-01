@@ -812,3 +812,8 @@ Discovery UI follow-up: the profile card now exposes a confirmation step for blo
 - Agency invitation acceptance now performs the active-membership check and PENDING-to-ACTIVE transition inside a Serializable transaction. This prevents two concurrently accepted invitations from silently creating multiple active agency memberships; conflicts return HTTP 409.
 - Publisher weekly bonus period boundaries now use Europe/Istanbul local Monday 00:00 through the following Monday 00:00 in both the read endpoint and claim endpoint. The previous UTC-based calculation could shift the business week for users in Türkiye.
 - Added unit-test cases for Monday/Sunday boundary behavior and invalid dates in agency-incentives.test.ts. The tests have been authored but not executed in this environment.
+## Invisible room entry enforcement (2027-01-01)
+
+- The room participant roster now applies the persisted invisibleRoomEntry preference. Ordinary peers do not receive hidden entrants in the roster; the user still sees their own entry, while the room host and moderators retain visibility for safety and moderation.
+- Added a pure visibility-policy helper and unit tests covering ordinary peers, self, host, moderator, and visible-entry behavior.
+- The roster endpoint selects room host ID and membership role explicitly for the policy check. This is source-reviewed only; the unit tests and TypeScript build have not been executed.
