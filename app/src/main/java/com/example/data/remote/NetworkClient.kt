@@ -100,6 +100,10 @@ object NetworkClient {
             .readTimeout(12, TimeUnit.SECONDS)
             .build()
 
+        // OkHttp may invoke authenticate concurrently for several 401 responses.
+        // Serialize refresh-token rotation so only one request can consume the token.
+        private val refreshLock = Any()
+
         private val refreshService: KarsimaApiService by lazy {
             Retrofit.Builder()
                 .baseUrl(baseUrl)
@@ -109,37 +113,51 @@ object NetworkClient {
                 .create(KarsimaApiService::class.java)
         }
 
-        override fun authenticate(route: Route?, response: Response): Request? {
-            if (responseCount(response) >= 2) return null
-            val session = runBlocking { sessionDataStore.sessionFlow.first() }
-            val refreshToken = session.refreshToken ?: return null
-            if (session.deviceId.isBlank()) return null
+        override fun authenticate(route: Route?, response: Response): Request? =
+            synchronized(refreshLock) {
+                if (responseCount(response) >= 2) return@synchronized null
 
-            val refreshResp = runBlocking {
-                runCatching {
-                    refreshService.refreshToken(
-                        RefreshTokenRequestDto(refreshToken = refreshToken, deviceId = session.deviceId)
-                    )
-                }.getOrNull()
-            } ?: return null
+                val session = runBlocking { sessionDataStore.sessionFlow.first() }
+                val refreshToken = session.refreshToken ?: return@synchronized null
+                if (session.deviceId.isBlank()) return@synchronized null
 
-            if (!refreshResp.isSuccessful) return null
-            val dto = refreshResp.body() ?: return null
-            runBlocking {
-                sessionDataStore.saveSession(
-                    com.example.domain.model.SessionTokens(
-                        userId = dto.userId,
-                        accessToken = dto.accessToken,
-                        refreshToken = dto.refreshToken,
-                        accessExpiresAtMillis = dto.accessExpiresAtMillis,
-                        deviceId = session.deviceId
+                // Another 401 may already have refreshed the session while this response waited.
+                // Reuse the newer access token instead of rotating the refresh token a second time.
+                val failedAuthorization = response.request.header("Authorization")
+                val currentAuthorization = session.accessToken?.let { "Bearer $it" }
+                if (!currentAuthorization.isNullOrBlank() &&
+                    currentAuthorization != failedAuthorization
+                ) {
+                    return@synchronized response.request.newBuilder()
+                        .header("Authorization", currentAuthorization)
+                        .build()
+                }
+
+                val refreshResp = runBlocking {
+                    runCatching {
+                        refreshService.refreshToken(
+                            RefreshTokenRequestDto(refreshToken = refreshToken, deviceId = session.deviceId)
+                        )
+                    }.getOrNull()
+                } ?: return@synchronized null
+
+                if (!refreshResp.isSuccessful) return@synchronized null
+                val dto = refreshResp.body() ?: return@synchronized null
+                runBlocking {
+                    sessionDataStore.saveSession(
+                        com.example.domain.model.SessionTokens(
+                            userId = dto.userId,
+                            accessToken = dto.accessToken,
+                            refreshToken = dto.refreshToken,
+                            accessExpiresAtMillis = dto.accessExpiresAtMillis,
+                            deviceId = session.deviceId
+                        )
                     )
-                )
+                }
+                response.request.newBuilder()
+                    .header("Authorization", "Bearer ${dto.accessToken}")
+                    .build()
             }
-            return response.request.newBuilder()
-                .header("Authorization", "Bearer ${dto.accessToken}")
-                .build()
-        }
 
         private fun responseCount(response: Response): Int {
             var count = 1
