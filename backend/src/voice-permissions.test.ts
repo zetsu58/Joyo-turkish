@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { canPublishRoomAudio, shouldUseHiddenRoomIdentity, toRoomRosterRole, toRoomTokenRole } from "./voice-permissions.js";
+import { canPublishRoomAudio, canSeeRoomMember, shouldUseHiddenRoomIdentity, toRoomRosterRole, toRoomTokenRole } from "./voice-permissions.js";
 
 test("host can publish without a numbered seat", () => {
   assert.equal(canPublishRoomAudio("HOST", 0), true);
@@ -163,7 +163,6 @@ test("missing legacy privacy values default to public identity", () => {
 });
 
 
-import { canSeeRoomMember } from "./voice-permissions.js";
 
 test("invisible room entry hides a member from ordinary peers", () => {
   assert.equal(canSeeRoomMember({ viewerId: "peer", viewerRole: "LISTENER", hostId: "host", memberId: "hidden", invisibleRoomEntry: true }), false);
