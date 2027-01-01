@@ -255,7 +255,8 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
               "POST"
             );
           } catch (ackError) {
-            req.log.warn({ err: ackError, productId }, "Play subscription acknowledgement retry failed");
+            req.log.error({ err: ackError, productId, tokenHash }, "Play subscription acknowledgement remains pending");
+            return reply.code(503).send({ error: "PLAY_PURCHASE_FINALIZATION_PENDING", retryable: true });
           }
           const vip = effectiveVip(updatedWallet);
           return { verified: true, transactionId: existing.ledgerEntryId, newCoinBalance: Number(updatedWallet.coinBalance), vipAutoRenewing: isPlaySubscriptionAutoRenewing(line), ...vip };
@@ -271,7 +272,8 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
           "POST"
         );
       } catch (ackError) {
-        req.log.warn({ err: ackError, productId }, "Play purchase acknowledgement retry failed");
+        req.log.error({ err: ackError, productId, tokenHash }, "Play purchase consumption remains pending");
+        return reply.code(503).send({ error: "PLAY_PURCHASE_FINALIZATION_PENDING", retryable: true });
       }
       const wallet = await prisma.walletAccount.findUnique({ where: { userId } });
       const vip = effectiveVip(wallet);
@@ -334,7 +336,8 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
         if (coins) await publisherRequest(`/purchases/products/${encodeURIComponent(productId)}/tokens/${encodeURIComponent(purchaseToken)}:consume`, "POST");
         else await publisherRequest(`/purchases/subscriptions/${encodeURIComponent(productId)}/tokens/${encodeURIComponent(purchaseToken)}:acknowledge`, "POST");
       } catch (ackError) {
-        req.log.error({ err: ackError, productId }, "Play purchase acknowledgement/consumption failed");
+        req.log.error({ err: ackError, productId, tokenHash }, "Play purchase finalization remains pending");
+        return reply.code(503).send({ error: "PLAY_PURCHASE_FINALIZATION_PENDING", retryable: true });
       }
       const wallet = await prisma.walletAccount.findUniqueOrThrow({ where: { userId } });
       const vip = effectiveVip(wallet);
