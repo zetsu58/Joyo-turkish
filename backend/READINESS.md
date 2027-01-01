@@ -807,3 +807,8 @@ Discovery UI follow-up: the profile card now exposes a confirmation step for blo
 - Hidden room identity is already changed through the tier-gated /api/v1/progression/me/hidden-identity endpoint. It is intentionally not added to the general privacy patch endpoint, which would bypass the progression eligibility check.
 - Several persisted privacy preferences (invisibleRoomEntry, disableGreeting, anonymousLeaderboard, hideProfileViewHistory, hideWinnerNotifications, messageCloudSyncEnabled) still have no corresponding behavior in the currently inspected backend routes. They remain implementation gaps rather than being marked complete.
 - Validation limitation: source changes were re-read on GitHub. Backend build, Prisma validation, unit tests, Google Play sandbox calls, and LiveKit integration tests have not been run.
+## Agency concurrency and weekly-period follow-up (2027-01-01)
+
+- Agency invitation acceptance now performs the active-membership check and PENDING-to-ACTIVE transition inside a Serializable transaction. This prevents two concurrently accepted invitations from silently creating multiple active agency memberships; conflicts return HTTP 409.
+- Publisher weekly bonus period boundaries now use Europe/Istanbul local Monday 00:00 through the following Monday 00:00 in both the read endpoint and claim endpoint. The previous UTC-based calculation could shift the business week for users in Türkiye.
+- Added unit-test cases for Monday/Sunday boundary behavior and invalid dates in agency-incentives.test.ts. The tests have been authored but not executed in this environment.
