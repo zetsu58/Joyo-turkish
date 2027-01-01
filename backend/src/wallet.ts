@@ -624,7 +624,7 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
         matchedPurchase: purchase ? {
           productId: purchase.productId, userId: purchase.userId,
           purchaseTimeMillis: purchase.purchaseTime.getTime(),
-          originalCoins: original ? Number(original.amountCoins) : null,
+          originalCoins: original ? original.amountCoins.toString() : null,
           originalLedgerStatus: original?.status ?? null
         } : null
       };
