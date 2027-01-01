@@ -358,8 +358,20 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
         !isValidWalletIdempotencyKey(idempotencyKey)) {
       return reply.code(400).send({ error: "INVALID_WITHDRAWAL_INPUT" });
     }
-    const user = await prisma.user.findUnique({ where: { id: userId }, select: { payoutVerifiedAt: true } });
-    if (!user?.payoutVerifiedAt) return reply.code(403).send({ error: "PAYOUT_IDENTITY_NOT_VERIFIED" });
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        payoutVerifiedAt: true,
+        identityVerifications: {
+          where: { status: "VERIFIED", revokedAt: null },
+          select: { id: true },
+          take: 1
+        }
+      }
+    });
+    if (!user?.payoutVerifiedAt || user.identityVerifications.length === 0) {
+      return reply.code(403).send({ error: "PAYOUT_IDENTITY_NOT_VERIFIED" });
+    }
     let encryptedIban: string;
     try { encryptedIban = encryptPayout(iban); }
     catch (error) {
@@ -534,6 +546,58 @@ export async function registerWalletRoutes(app: FastifyInstance, authenticate: A
     }
     return userId;
   };
+
+  const payoutVerificationAdmins = new Set(
+    (process.env.PAYOUT_VERIFICATION_ADMIN_USER_IDS ?? "")
+      .split(",").map(value => value.trim()).filter(Boolean)
+  );
+  const requirePayoutVerificationAdmin = async (req: FastifyRequest, reply: FastifyReply) => {
+    const adminId = await authenticate(req, reply);
+    if (!adminId) return null;
+    if (!payoutVerificationAdmins.has(adminId)) {
+      reply.code(403).send({ error: "PAYOUT_VERIFICATION_ADMIN_REQUIRED" });
+      return null;
+    }
+    return adminId;
+  };
+
+  app.post("/api/v1/admin/wallet/users/:userId/payout-verification", async (req, reply) => {
+    const adminId = await requirePayoutVerificationAdmin(req, reply); if (!adminId) return;
+    const params = z.object({ userId: z.string().uuid() }).safeParse(req.params);
+    const body = z.object({ verificationId: z.string().uuid() }).strict().safeParse(req.body);
+    if (!params.success || !body.success) return reply.code(400).send({ error: "INVALID_PAYOUT_VERIFICATION_INPUT" });
+    const verification = await prisma.identityVerification.findFirst({
+      where: {
+        id: body.data.verificationId,
+        userId: params.data.userId,
+        status: "VERIFIED",
+        revokedAt: null,
+        verifiedAt: { lte: new Date() }
+      },
+      select: { id: true, verifiedAt: true }
+    });
+    if (!verification) return reply.code(409).send({ error: "ACTIVE_IDENTITY_VERIFICATION_REQUIRED" });
+    const updated = await prisma.user.updateMany({
+      where: { id: params.data.userId, status: "ACTIVE" },
+      data: { payoutVerifiedAt: verification.verifiedAt }
+    });
+    if (updated.count !== 1) return reply.code(404).send({ error: "ACTIVE_USER_NOT_FOUND" });
+    req.log.info({ adminId, userId: params.data.userId, verificationId: verification.id }, "payout identity verified");
+    return { verified: true, payoutVerifiedAt: verification.verifiedAt.toISOString() };
+  });
+
+  app.delete("/api/v1/admin/wallet/users/:userId/payout-verification", async (req, reply) => {
+    const adminId = await requirePayoutVerificationAdmin(req, reply); if (!adminId) return;
+    const params = z.object({ userId: z.string().uuid() }).safeParse(req.params);
+    if (!params.success) return reply.code(400).send({ error: "INVALID_USER_ID" });
+    const updated = await prisma.user.updateMany({
+      where: { id: params.data.userId },
+      data: { payoutVerifiedAt: null }
+    });
+    if (!updated.count) return reply.code(404).send({ error: "USER_NOT_FOUND" });
+    req.log.info({ adminId, userId: params.data.userId }, "payout identity verification revoked");
+    return { verified: false };
+  });
 
   app.get("/api/v1/admin/billing/play/voided-purchases", async (req, reply) => {
     const adminId = await requireReconciliationAdmin(req, reply); if (!adminId) return;
