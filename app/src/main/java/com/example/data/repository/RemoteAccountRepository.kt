@@ -8,7 +8,6 @@ import com.example.data.local.UserEntity
 import com.example.data.remote.*
 import com.example.domain.model.*
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emitAll
@@ -23,8 +22,6 @@ class RemoteAccountRepository(
     private val api: KarsimaApiService,
     private val mediaUploadRepository: MediaUploadRepository? = null
 ) : LocalAccountRepository(accountDao, sessionStore, featureDao) {
-
-    private val refreshMutex = Mutex()
 
     private fun body(response: retrofit2.Response<*>): Any {
         if (!response.isSuccessful) {
@@ -217,7 +214,7 @@ class RemoteAccountRepository(
     }
 
     override suspend fun refreshAccessTokenIfNeeded(userId: String): Result<SessionTokens> = runCatching {
-        refreshMutex.withLock {
+        sessionStore.tokenRefreshMutex.withLock {
             val current = sessionStore.sessionFlow.first()
             if (current.userId != userId) {
                 throw IllegalStateException("Oturum değişti. Yeniden giriş yap.")
