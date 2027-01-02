@@ -385,6 +385,11 @@ class VoiceAgencyRepository(
         specialty: HostSpecialty,
         rawPitch: String
     ): Result<AgencySummary> = runCatching {
+        if (apiService != null) {
+            throw BackendUnavailableException(
+                "Yayıncı başvurusu sunucu tarafında henüz desteklenmiyor. Yerel kayıt üretimi engellendi."
+            )
+        }
         val user = featureDao.getUserById(userId)
             ?: throw IllegalStateException("Kullanıcı bulunamadı.")
         if (!user.biometricVerified) {
@@ -452,6 +457,11 @@ class VoiceAgencyRepository(
         rawDescription: String,
         commissionPercent: Int
     ): Result<AgencySummary> = runCatching {
+        if (apiService != null) {
+            throw BackendUnavailableException(
+                "Ajans oluşturma akışının Android sunucu entegrasyonu tamamlanmadı. Yerel üretim kaydı engellendi."
+            )
+        }
         val owner = featureDao.getUserById(ownerId)
             ?: throw IllegalStateException("Kullanıcı bulunamadı.")
         if (!owner.biometricVerified) {
@@ -510,6 +520,11 @@ class VoiceAgencyRepository(
         approve: Boolean,
         note: String = ""
     ): Result<Unit> = runCatching {
+        if (apiService != null) {
+            throw BackendUnavailableException(
+                "Yayıncı başvurusu inceleme endpoint'i bulunmadığından yerel onay/reddetme engellendi."
+            )
+        }
         val app = featureDao.getHostApplicationById(applicationId)
             ?: throw IllegalStateException("Başvuru bulunamadı.")
         val applicant = featureDao.getUserById(app.userId)
