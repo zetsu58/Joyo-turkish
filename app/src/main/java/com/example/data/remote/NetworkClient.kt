@@ -110,8 +110,10 @@ object NetworkClient {
                 .create(KarsimaApiService::class.java)
         }
 
-        override fun authenticate(route: Route?, response: Response): Request? =
-            runBlocking {
+        override fun authenticate(route: Route?, response: Response): Request? {
+            // Never recursively refresh a refresh request itself.
+            if (response.request.url.encodedPath.endsWith("/auth/refresh")) return null
+            return runBlocking {
                 sessionDataStore.tokenRefreshMutex.withLock {
                     if (responseCount(response) >= 2) return@withLock null
 
@@ -152,6 +154,7 @@ object NetworkClient {
                         .build()
                 }
             }
+        }
 
         private fun responseCount(response: Response): Int {
             var count = 1
