@@ -19,6 +19,7 @@ import com.example.domain.model.VoiceVibe
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
 import java.util.UUID
 
 private val Context.sessionDataStore: DataStore<Preferences> by preferencesDataStore(name = "karsima_session")
@@ -33,6 +34,10 @@ data class StoredSessionState(
 )
 
 class SessionDataStore(private val context: Context) {
+
+    // Shared by every SessionDataStore instance so OkHttp and repositories cannot rotate
+    // the same single-use refresh token concurrently.
+    internal val tokenRefreshMutex: Mutex get() = GLOBAL_TOKEN_REFRESH_MUTEX
 
     val sessionFlow: Flow<StoredSessionState> = context.sessionDataStore.data.map { prefs ->
         StoredSessionState(
@@ -152,6 +157,7 @@ class SessionDataStore(private val context: Context) {
     }
 
     private companion object {
+        val GLOBAL_TOKEN_REFRESH_MUTEX = Mutex()
         val KEY_USER_ID = stringPreferencesKey("current_user_id")
         val KEY_ACCESS_TOKEN = stringPreferencesKey("access_token")
         val KEY_REFRESH_TOKEN = stringPreferencesKey("refresh_token")
