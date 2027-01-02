@@ -558,6 +558,45 @@ export async function registerSocialRoutes(app: FastifyInstance) {
     return { blocked: false };
   });
 
+  // Server-side moderation queue. Client-supplied roles are never trusted.
+  const moderationAdminIds = new Set((process.env.WALLET_RECONCILIATION_ADMIN_USER_IDS ?? "").split(",").map(value => value.trim()).filter(Boolean));
+  const requireModerationAdmin = async (req: any, reply: any): Promise<string | null> => {
+    const adminId = await requireVerifiedUser(req, reply);
+    if (!adminId) return null;
+    if (!moderationAdminIds.has(adminId)) { reply.code(403).send({ error: "MODERATION_ADMIN_REQUIRED" }); return null; }
+    return adminId;
+  };
+
+  app.get("/api/v1/admin/reports", { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } }, async (req, reply) => {
+    const adminId = await requireModerationAdmin(req, reply); if (!adminId) return;
+    const query = z.object({ status: z.enum(["OPEN", "REVIEWED", "DISMISSED"]).default("OPEN"), page: z.coerce.number().int().min(1).max(10000).default(1), pageSize: z.coerce.number().int().min(1).max(100).default(30) }).safeParse(req.query);
+    if (!query.success) return reply.code(400).send({ error: "INVALID_REPORT_QUERY" });
+    const where = { status: query.data.status };
+    const [total, reports] = await Promise.all([
+      prisma.report.count({ where }),
+      prisma.report.findMany({ where, orderBy: { createdAt: "asc" }, skip: (query.data.page - 1) * query.data.pageSize, take: query.data.pageSize, select: {
+        id: true, reporterId: true, targetUserId: true, reason: true, details: true, status: true, createdAt: true,
+        reporter: { select: { profile: { select: { username: true } } } },
+        target: { select: { profile: { select: { username: true } } } }
+      } })
+    ]);
+    return { page: query.data.page, pageSize: query.data.pageSize, total, reports: reports.map(report => ({
+      id: report.id, reporterId: report.reporterId, reporterUsername: report.reporter.profile?.username ?? "Kullanıcı",
+      targetUserId: report.targetUserId, targetUsername: report.target.profile?.username ?? "Kullanıcı",
+      reason: report.reason, details: report.details, status: report.status, createdAt: report.createdAt.toISOString()
+    })) };
+  });
+
+  app.patch("/api/v1/admin/reports/:reportId/review", { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } }, async (req, reply) => {
+    const adminId = await requireModerationAdmin(req, reply); if (!adminId) return;
+    const params = z.object({ reportId: z.string().uuid() }).safeParse(req.params);
+    const body = z.object({ status: z.enum(["REVIEWED", "DISMISSED"]) }).strict().safeParse(req.body);
+    if (!params.success || !body.success) return reply.code(400).send({ error: "INVALID_REPORT_REVIEW" });
+    const updated = await prisma.report.updateMany({ where: { id: params.data.reportId, status: "OPEN" }, data: { status: body.data.status } });
+    if (updated.count !== 1) return reply.code(409).send({ error: "REPORT_NOT_OPEN_OR_NOT_FOUND" });
+    req.log.info({ adminId, reportId: params.data.reportId, status: body.data.status }, "moderation report reviewed");
+    return { reviewed: true, reportId: params.data.reportId, status: body.data.status };
+  });
   app.post("/api/v1/social/actors/:actorRef/report", { config: { rateLimit: { max: 10, timeWindow: "1 hour" } } }, async (req, reply) => {
     const viewerId = await requireVerifiedUser(req, reply); if (!viewerId) return;
     const p = z.object({ actorRef: z.string().min(20).max(2048) }).safeParse(req.params);
