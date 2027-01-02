@@ -239,7 +239,6 @@ class RemoteAccountRepository(
             val auth = body(api.refreshToken(RefreshTokenRequestDto(old, device))) as AuthResponseDto
             val tokens = SessionTokens(auth.userId, auth.accessToken, auth.refreshToken, auth.accessExpiresAtMillis, device)
             sessionStore.saveSession(tokens)
-            runCatching { cacheWithMediaUrl(body(api.getCurrentUser("Bearer " + auth.accessToken)) as UserProfileDto, "Bearer " + auth.accessToken) }
             tokens
         }
     }
