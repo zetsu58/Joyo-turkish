@@ -497,8 +497,13 @@ app.put("/api/v1/users/me/avatar",async(req,reply)=>{
 
 app.post("/api/v1/users/me/freeze",async(req,reply)=>{
   const userId=await authenticatedUser(req,reply); if(!userId) return;
-  await prisma.user.update({where:{id:userId},data:{status:"FROZEN"}});
-  await prisma.refreshSession.updateMany({where:{userId,revokedAt:null},data:{revokedAt:new Date()}});
+  const frozenAt = new Date();
+  // Freeze and revoke sessions atomically so a partial failure cannot leave
+  // an account frozen while its existing access sessions remain usable.
+  await prisma.$transaction(async tx => {
+    await tx.user.update({where:{id:userId},data:{status:"FROZEN"}});
+    await tx.refreshSession.updateMany({where:{userId,revokedAt:null},data:{revokedAt:frozenAt}});
+  });
   return reply.code(204).send();
 });
 
